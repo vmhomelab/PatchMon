@@ -11,6 +11,7 @@ import {
 import { useEffect, useId, useState } from "react";
 import ModalPortal from "../../components/ui/ModalPortal";
 import { adminHostsAPI, formatDate, settingsAPI } from "../../utils/api";
+import { WINDOWS_SSL_BYPASS } from "../../utils/windowsInstall";
 import WaitingForConnection from "./WaitingForConnection";
 
 const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
@@ -108,9 +109,7 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 
 	const getWindowsInstallCommand = () => {
 		const installUrl = getInstallUrl();
-		const sslBlock = windowsIgnoreSsl
-			? "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }; "
-			: "";
+		const sslBlock = windowsIgnoreSsl ? WINDOWS_SSL_BYPASS : "";
 		if (windowsUseCurl) {
 			const curlInsecure = windowsIgnoreSsl ? " -k" : "";
 			return `${sslBlock}curl.exe${curlInsecure} -s -H "X-API-ID: ${effectiveApiId}" -H "X-API-KEY: ${effectiveApiKey}" -o "$env:TEMP\\patchmon-install.ps1" "${installUrl}"; if ($LASTEXITCODE -eq 0) { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; & "$env:TEMP\\patchmon-install.ps1" } else { Write-Error "curl failed with exit code $LASTEXITCODE" }`;

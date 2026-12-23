@@ -518,7 +518,7 @@ On FreeBSD the script drops `sudo`, because root usually runs the command direct
 
 On Windows the command is a PowerShell snippet that downloads the installer via `Invoke-WebRequest` and executes it. Two checkboxes adjust it:
 
-- **Self-signed certificate (SSL bypass)**: prepends code that forces TLS 1.2 and disables certificate validation for the download. Use only on lab or internal-CA environments.
+- **Self-signed certificate (SSL bypass)**: prepends code that forces TLS 1.2 and disables certificate validation for the installation and for the installed agent. Use only on lab or internal-CA environments.
 - **Use curl instead of Invoke-WebRequest (if download fails)**: switches to `curl.exe` for the download, useful when corporate endpoint-protection tooling breaks `Invoke-WebRequest`.
 
 The Windows command must be run in an **elevated PowerShell** (Run as Administrator).

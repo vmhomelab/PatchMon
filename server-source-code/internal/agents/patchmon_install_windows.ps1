@@ -83,7 +83,8 @@ $APIID         = $env:PATCHMON_API_ID
 $APIKey        = $env:PATCHMON_API_KEY
 $InstallPath   = "C:\Program Files\PatchMon"
 $ConfigPath    = "C:\ProgramData\PatchMon"
-$SkipSslVerify = ($env:PATCHMON_IGNORE_SSL -eq "true" -or $env:PATCHMON_IGNORE_SSL -eq "1")
+# The second variable is set by an install command copied with "Self-signed certificate" ticked.
+$SkipSslVerify = ($env:PATCHMON_IGNORE_SSL -eq "true" -or $env:PATCHMON_IGNORE_SSL -eq "1" -or $env:PATCHMON_SKIP_SSL_VERIFY -eq "true")
 $HostId        = if ($env:PATCHMON_HOST_ID -match '^[A-Za-z0-9-]{1,64}$') { $env:PATCHMON_HOST_ID } else { "" }
 
 # Check if running as Administrator
@@ -93,10 +94,16 @@ if (-not $isAdmin) {
     exit 1
 }
 
-# Honor server's ignore SSL setting (injected when Settings > Agent Updates > Ignore SSL is enabled)
+# Honor the server's ignore SSL setting or the choice made for this install command
 if ($SkipSslVerify) {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+    # Compiled, because .NET may check the certificate on a thread that has no PowerShell
+    # runspace, where a script block fails with "An unexpected error occurred on a send".
+    if (-not ("PatchMonTrustAll" -as [type])) {
+        Add-Type 'using System.Net; using System.Security.Cryptography.X509Certificates; public class PatchMonTrustAll : ICertificatePolicy { public bool CheckValidationResult(ServicePoint s, X509Certificate c, WebRequest r, int p) { return true; } }'
+    }
+    [Net.ServicePointManager]::ServerCertificateValidationCallback = $null
+    [Net.ServicePointManager]::CertificatePolicy = New-Object PatchMonTrustAll
 }
 
 # If BootstrapToken is provided, fetch credentials from server (secure one-time exchange)

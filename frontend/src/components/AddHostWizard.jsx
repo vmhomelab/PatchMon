@@ -11,6 +11,7 @@ import {
 	settingsAPI,
 } from "../utils/api";
 import { invalidateHostScope } from "../utils/queryScopes";
+import { WINDOWS_SSL_BYPASS } from "../utils/windowsInstall";
 import ServerUrlCorsWarning from "./ServerUrlCorsWarning";
 import ModalPortal from "./ui/ModalPortal";
 
@@ -106,9 +107,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		useCurl = false,
 	) => {
 		const installUrl = buildInstallUrl(false);
-		const sslBlock = includeSslBypass
-			? "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }; "
-			: "";
+		const sslBlock = includeSslBypass ? WINDOWS_SSL_BYPASS : "";
 		if (useCurl) {
 			const curlInsecure = includeSslBypass ? " -k" : "";
 			return `${sslBlock}curl.exe${curlInsecure} -s -H "X-API-ID: ${createdHost?.api_id}" -H "X-API-KEY: ${plaintextApiKey}" -o "$env:TEMP\\patchmon-install.ps1" "${installUrl}"; if ($LASTEXITCODE -eq 0) { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; & "$env:TEMP\\patchmon-install.ps1" } else { Write-Error "curl failed with exit code $LASTEXITCODE" }`;
