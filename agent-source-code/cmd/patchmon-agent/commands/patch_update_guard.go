@@ -80,3 +80,11 @@ func rejectPatchRun(patchRunID, reason string) {
 		logger.WithError(err).Warn("Failed to send patch failed output to server")
 	}
 }
+
+// onlyActiveRun reports whether the caller's own run is the only one, so a restart would not
+// interrupt a patch run, a script or an uninstall.
+func onlyActiveRun() bool {
+	patchUpdateMu.Lock()
+	defer patchUpdateMu.Unlock()
+	return activePatchRuns <= 1
+}

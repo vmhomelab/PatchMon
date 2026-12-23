@@ -35,12 +35,15 @@ function Find-ById($session, $ids) {
     return $map
 }
 
-function Invoke-Scan($session) {
+function Invoke-Scan($session, $blocked) {
     $searcher = $session.CreateUpdateSearcher()
     $res = $searcher.Search('IsInstalled=0 AND IsHidden=0')
     $inProgress = @{}
     if (Get-SystemRebootRequired) { $inProgress = Get-InProgressIds $session }
+    $count = 0
     foreach ($u in $res.Updates) {
+        if (Test-BlockedUpdate $u $blocked) { continue }
+        $count++
         $id = ([string]$u.Identity.UpdateID).ToLower()
         $ib = $u.InstallationBehavior
         Emit @{
@@ -61,7 +64,18 @@ function Invoke-Scan($session) {
     }
     $before = $false
     try { $before = [bool]$session.CreateUpdateInstaller().RebootRequiredBeforeInstallation } catch {}
-    Emit @{ type = 'result'; op = 'scan'; count = [int]$res.Updates.Count; reboot_required_before_install = $before }
+    Emit @{ type = 'result'; op = 'scan'; count = $count; reboot_required_before_install = $before }
+}
+
+function Set-UpdatesHidden($session, $kbs, $hidden) {
+    $changed = 0
+    $wanted = if ($hidden) { 0 } else { 1 }
+    foreach ($u in $session.CreateUpdateSearcher().Search("IsInstalled=0 AND IsHidden=$wanted").Updates) {
+        if (@($u.KBArticleIDs | Where-Object { $kbs -contains [string]$_ }).Count -eq 0) { continue }
+        $u.IsHidden = $hidden
+        $changed++
+    }
+    Emit @{ type = 'result'; op = 'hide'; count = $changed }
 }
 
 function Invoke-Download($session, $ids) {
@@ -155,7 +169,12 @@ try {
     $session = New-Object -ComObject Microsoft.Update.Session
     try { $session.ClientApplicationID = 'PatchMon' } catch {}
     switch ([string]$req.op) {
-        'scan' { Invoke-Scan $session }
+        'scan' { Invoke-Scan $session @($req.blocked) }
+        { $_ -in 'hide', 'unhide' } {
+            $kbs = @($req.blocked | Where-Object { ([string]$_) -match '^\d{6,8}\z' } | ForEach-Object { [string]$_ })
+            if ($kbs.Count -eq 0) { throw 'no valid KB numbers' }
+            Set-UpdatesHidden $session $kbs ([string]$req.op -eq 'hide')
+        }
         'download' {
             $ids = @($req.ids | Where-Object { ([string]$_) -match $guidPattern } | ForEach-Object { [string]$_ })
             if ($ids.Count -eq 0) { throw 'no valid update ids' }

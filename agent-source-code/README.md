@@ -122,6 +122,7 @@ integrations:
     docker_bench_enabled: false
   ssh-proxy-enabled: false
   rdp-proxy-enabled: false
+  powershell-enabled: false
 ```
 
 | Field | Description |
@@ -250,6 +251,15 @@ Enables browser-based RDP sessions through the agent (relaying traffic via the `
 ```yaml
 integrations:
   rdp-proxy-enabled: true
+```
+
+### PowerShell (Windows)
+
+Lets PatchMon users with the `can_run_scripts` permission run PowerShell on the host as SYSTEM. Must be enabled manually in `config.yml`; it cannot be pushed from the server. Rebooting the host and uninstalling Windows updates work without it.
+
+```yaml
+integrations:
+  powershell-enabled: true
 ```
 
 ## Agent Updates

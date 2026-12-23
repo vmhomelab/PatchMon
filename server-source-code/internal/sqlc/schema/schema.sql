@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS role_permissions (
     can_manage_automation BOOLEAN NOT NULL DEFAULT false,
     can_use_remote_access BOOLEAN NOT NULL DEFAULT false,
     can_manage_billing BOOLEAN NOT NULL DEFAULT false,
+    can_run_scripts BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP(3) NOT NULL
 );
@@ -350,6 +351,8 @@ CREATE TABLE IF NOT EXISTS host_packages (
     winget_store_app BOOLEAN,
     wua_browse_only BOOLEAN,
     wua_update_type TEXT,
+    installed_at TIMESTAMP(3),
+    publisher TEXT,
     UNIQUE(host_id, package_id)
 );
 
@@ -936,3 +939,34 @@ SELECT
 FROM host_packages hp
 GROUP BY hp.package_id;
 CREATE UNIQUE INDEX IF NOT EXISTS mv_package_stats_pkey ON mv_package_stats (package_id);
+
+-- host_commands: PowerShell scripts, restarts and Windows update removals sent to an agent
+CREATE TABLE IF NOT EXISTS host_commands (
+    id TEXT PRIMARY KEY,
+    host_id TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('powershell', 'reboot', 'uninstall_update', 'unblock_update')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'completed', 'failed', 'cancelled')),
+    script TEXT NOT NULL DEFAULT '',
+    kb TEXT NOT NULL DEFAULT '',
+    block_reinstall BOOLEAN NOT NULL DEFAULT false,
+    timeout_seconds INTEGER NOT NULL,
+    delay_seconds INTEGER NOT NULL DEFAULT 0,
+    output TEXT NOT NULL DEFAULT '',
+    exit_code BIGINT,
+    error_message TEXT,
+    reboot_required BOOLEAN,
+    triggered_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at TIMESTAMP(3),
+    completed_at TIMESTAMP(3)
+);
+
+CREATE INDEX IF NOT EXISTS idx_host_commands_host_created ON host_commands (host_id, created_at DESC);
+
+-- host_blocked_updates: Windows updates the agent keeps from being installed again
+CREATE TABLE IF NOT EXISTS host_blocked_updates (
+    host_id TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    kb TEXT NOT NULL,
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (host_id, kb)
+);

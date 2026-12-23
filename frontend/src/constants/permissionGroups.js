@@ -16,6 +16,7 @@ import {
 	Server,
 	Settings,
 	ShieldCheck,
+	SquareTerminal,
 	Terminal,
 	UserCog,
 	Users,
@@ -183,6 +184,13 @@ export const PERMISSION_GROUPS = [
 				label: "Export Data",
 				description: "Download and export data and reports",
 				icon: Download,
+			},
+			{
+				key: "can_run_scripts",
+				label: "Run PowerShell",
+				description:
+					"Run PowerShell commands and scripts as SYSTEM on Windows hosts that allow it",
+				icon: SquareTerminal,
 			},
 		],
 	},

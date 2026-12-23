@@ -84,6 +84,7 @@ func (m *Manager) GetPackages() ([]models.Package, error) {
 	if err != nil {
 		return nil, err
 	}
+	addInstallMeta(m.logger, packageManager, pkgs)
 	// Cleaning here, at the single collection choke point, keeps the canonical
 	// hash and the report payload consistent — both are derived downstream.
 	return textsan.CleanPackages(pkgs), nil

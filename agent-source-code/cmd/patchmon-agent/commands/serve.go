@@ -139,6 +139,11 @@ func syncIntegrationStatus(integrationResp *models.IntegrationStatusResponse) {
 		if integrationName == "compliance" && integrationResp.ComplianceMode != "" {
 			continue
 		}
+		// Only the host's administrator may allow scripts, never the server.
+		if integrationName == powerShellIntegration {
+			logger.Warn("Ignoring the server's value for " + powerShellIntegration + ", it can only be set in config.yml")
+			continue
+		}
 		configEnabled := cfgManager.IsIntegrationEnabled(integrationName)
 		if serverEnabled != configEnabled {
 			logger.WithFields(logutil.SanitizeMap(map[string]interface{}{
@@ -629,6 +634,10 @@ func runServiceLoop(stopCh <-chan struct{}) error {
 				} else {
 					logger.Debug("Compliance scan cancel requested but no scan is running")
 				}
+			case "run_command":
+				go runHostCommand(m.commandID)
+			case "command_stop":
+				stopHostCommand(m.commandID)
 			case "patch_run_stop":
 				if v, ok := patchRunCancels.Load(m.patchRunID); ok {
 					if cancelFn, ok := v.(context.CancelFunc); ok && cancelFn != nil {
@@ -1437,6 +1446,8 @@ type wsMsg struct {
 	rdpProxyHost      string // RDP target host (default localhost)
 	rdpProxyPort      int    // RDP target port (default 3389)
 	rdpProxyData      string // RDP input data (base64)
+	// run_command and command_stop
+	commandID string
 }
 
 // Input validation patterns for WebSocket message fields
@@ -1935,6 +1946,7 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 			Rows       int    `json:"rows"`        // Terminal rows
 			Data       string `json:"data"`        // SSH input data
 			// run_patch fields
+			CommandID      string                        `json:"command_id"` // For run_command and command_stop
 			PatchRunID     string                        `json:"patch_run_id"`
 			PatchType      string                        `json:"patch_type"`
 			PackageName    string                        `json:"package_name"`
@@ -1968,6 +1980,13 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 		case "docker_image_check":
 			logger.Info("docker_image_check received")
 			dispatchWSMessage(out, wsMsg{kind: "docker_image_check"})
+		case "run_command", "command_stop":
+			if !validCommandID(payload.CommandID) {
+				logger.WithField("type", logutil.Sanitize(payload.Type)).Warn("Command message has no valid command_id")
+				continue
+			}
+			logger.WithField("command_id", payload.CommandID).Info(payload.Type + " received")
+			dispatchWSMessage(out, wsMsg{kind: payload.Type, commandID: payload.CommandID})
 		case "run_patch":
 			if payload.PatchRunID == "" {
 				logger.Warn("run_patch missing patch_run_id")

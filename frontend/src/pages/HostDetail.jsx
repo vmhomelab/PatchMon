@@ -25,6 +25,7 @@ import {
 	Monitor,
 	Package,
 	Play,
+	Power,
 	RefreshCw,
 	Send,
 	Server,
@@ -52,6 +53,7 @@ import {
 	ConfigVersionValue,
 	HostIdentityBanners,
 } from "../components/host/HostIdentity";
+import RebootHostModal from "../components/host/RebootHostModal";
 import InlineEdit from "../components/InlineEdit";
 import InlineMultiGroupEdit from "../components/InlineMultiGroupEdit";
 import { PackageListDisplay } from "../components/PackageListDisplay";
@@ -93,6 +95,7 @@ import AgentActivityTab from "./hostdetail/AgentActivityTab";
 import CredentialsModal from "./hostdetail/CredentialsModal";
 import DeleteConfirmationModal from "./hostdetail/DeleteConfirmationModal";
 import PatchingRunOutput from "./hostdetail/PatchingRunOutput";
+import RemoteActionsTab from "./hostdetail/RemoteActionsTab";
 
 /**
  * Format a memory size (in GiB from the agent) for display.
@@ -131,7 +134,13 @@ const HostDetail = () => {
 	const location = useLocation();
 	const queryClient = useQueryClient();
 	const toast = useToast();
-	const { canManageHosts, canUseRemoteAccess, hasModule } = useAuth();
+	const {
+		canManageHosts,
+		canManagePatching,
+		canRunScripts,
+		canUseRemoteAccess,
+		hasModule,
+	} = useAuth();
 	const [showCredentialsModal, setShowCredentialsModal] = useState(false);
 
 	// Get plaintext API key from navigation state (only available immediately after host creation)
@@ -185,6 +194,8 @@ const HostDetail = () => {
 	// State for Apply pending config modal
 	const [showApplyConfigModal, setShowApplyConfigModal] = useState(false);
 	const [showPatchConfirmModal, setShowPatchConfirmModal] = useState(false);
+	const [showRebootModal, setShowRebootModal] = useState(false);
+	const [showMobileActions, setShowMobileActions] = useState(false);
 
 	// Ref to track component mount state for setTimeout cleanup
 	const isMountedRef = useRef(true);
@@ -250,6 +261,8 @@ const HostDetail = () => {
 			["compliance-setup-status", hostId],
 			["docker", "host", hostId],
 			["patching-runs", hostId],
+			["host-commands", hostId],
+			["host-installed-updates", hostId],
 		],
 		[hostId],
 	);
@@ -348,6 +361,8 @@ const HostDetail = () => {
 	const remoteAccessTabs = getRemoteAccessTabs({
 		isWindowsHost,
 		canUseRemoteAccess: canUseRemoteAccess(),
+		canUseRemoteActions:
+			canManageHosts() || canManagePatching() || canRunScripts(),
 	});
 	const isFreeBSDHost = hostIsFreeBSD(host);
 	const showSELinux = showsSELinuxStatus(host);
@@ -1981,6 +1996,22 @@ const HostDetail = () => {
 								<span className="sm:hidden">Patch</span>
 							</button>
 						)}
+						{canManageHosts() && isWindowsHost && (
+							<button
+								type="button"
+								onClick={() => setShowRebootModal(true)}
+								disabled={!wsStatus?.connected}
+								className="btn-outline flex items-center gap-2 text-sm whitespace-nowrap"
+								title={
+									wsStatus?.connected
+										? "Restart Windows on this host"
+										: "Agent is not connected"
+								}
+							>
+								<Power className="h-4 w-4" />
+								Reboot
+							</button>
+						)}
 						{reportMessage.text && (
 							<p className="text-xs mt-1.5 text-secondary-600 dark:text-white">
 								{reportMessage.text}
@@ -2028,6 +2059,13 @@ const HostDetail = () => {
 					</div>
 				</div>
 			</div>
+
+			{showRebootModal && (
+				<RebootHostModal
+					host={host}
+					onClose={() => setShowRebootModal(false)}
+				/>
+			)}
 
 			<HostIdentityBanners
 				host={host}
@@ -2118,6 +2156,32 @@ const HostDetail = () => {
 			<div className="flex-1 md:overflow-hidden">
 				{/* Mobile View - All sections as cards stacked vertically */}
 				<div className="md:hidden space-y-4 pb-4">
+					{remoteAccessTabs.actions && (
+						<div className="space-y-4">
+							{/* Mounted on demand: this block also exists, hidden, on desktop. */}
+							<button
+								type="button"
+								onClick={() => setShowMobileActions((open) => !open)}
+								aria-expanded={showMobileActions}
+								className="card p-4 w-full flex items-center justify-between text-lg font-semibold text-secondary-900 dark:text-white"
+							>
+								<span className="flex items-center gap-2">
+									<Terminal className="h-5 w-5 text-primary-600" />
+									Remote Actions
+								</span>
+								<span className="text-sm font-medium text-primary-600 dark:text-primary-400">
+									{showMobileActions ? "Hide" : "Show"}
+								</span>
+							</button>
+							{showMobileActions && (
+								<RemoteActionsTab
+									key={hostId}
+									host={host}
+									isConnected={Boolean(wsStatus?.connected)}
+								/>
+							)}
+						</div>
+					)}
 					{/* Host Info Card */}
 					<div className="card p-4">
 						<h3 className="text-lg font-semibold text-secondary-900 dark:text-white mb-4 flex items-center gap-2">
@@ -3145,6 +3209,19 @@ const HostDetail = () => {
 								)}
 							</button>
 						)}
+						{remoteAccessTabs.actions && (
+							<button
+								type="button"
+								onClick={() => handleTabChange("actions")}
+								className={`px-4 py-2 text-sm font-medium ${
+									activeTab === "actions"
+										? "text-primary-600 dark:text-primary-400 border-b-2 border-primary-500"
+										: "text-secondary-500 dark:text-white hover:text-secondary-700 dark:hover:text-primary-400"
+								}`}
+							>
+								Remote Actions
+							</button>
+						)}
 					</div>
 
 					<div className="p-4">
@@ -3897,6 +3974,14 @@ const HostDetail = () => {
 
 						{/* Agent Activity (merged Package Reports + Agent Queue) */}
 						{activeTab === "activity" && <AgentActivityTab hostId={hostId} />}
+
+						{activeTab === "actions" && remoteAccessTabs.actions && (
+							<RemoteActionsTab
+								key={hostId}
+								host={host}
+								isConnected={Boolean(wsStatus?.connected)}
+							/>
+						)}
 
 						{/* Terminal - Always mounted and open to preserve connection, hidden when not active.
 						    Gated by the ssh_terminal module (Max tier). When the module

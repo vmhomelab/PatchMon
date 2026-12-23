@@ -26,9 +26,10 @@ type wuaScriptBackend struct{}
 func newWUAScriptBackend() wuaBackend { return wuaScriptBackend{} }
 
 type wuaRequest struct {
-	Op  string   `json:"op"`
-	ID  string   `json:"id,omitempty"`
-	IDs []string `json:"ids,omitempty"`
+	Op      string   `json:"op"`
+	ID      string   `json:"id,omitempty"`
+	IDs     []string `json:"ids,omitempty"`
+	Blocked []string `json:"blocked,omitempty"`
 }
 
 func (wuaScriptBackend) exec(ctx context.Context, req wuaRequest, log func(string)) (wuaOutput, error) {
@@ -71,7 +72,7 @@ func (wuaScriptBackend) exec(ctx context.Context, req wuaRequest, log func(strin
 }
 
 func (b wuaScriptBackend) Scan(ctx context.Context, log func(string)) (wuaScan, error) {
-	out, err := b.exec(ctx, wuaRequest{Op: "scan"}, log)
+	out, err := b.exec(ctx, wuaRequest{Op: "scan", Blocked: readBlockedUpdates(blockedUpdatesPath())}, log)
 	if err != nil {
 		return wuaScan{}, err
 	}

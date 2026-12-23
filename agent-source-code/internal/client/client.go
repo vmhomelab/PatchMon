@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -458,6 +459,34 @@ func (c *Client) SendPatchFinal(ctx context.Context, patchRunID, stage, output, 
 func (c *Client) SendPatchRunItems(ctx context.Context, patchRunID string, items []models.PatchRunItem) error {
 	url := fmt.Sprintf("%s/api/%s/patching/runs/%s/items", c.config.PatchmonServer, c.config.APIVersion, patchRunID)
 	return c.postPatchJSON(ctx, url, map[string]interface{}{"items": items}, "patch items")
+}
+
+// ClaimHostCommand takes a pending command for this host, so it runs at most once. It returns
+// nil when the server no longer wants it run.
+func (c *Client) ClaimHostCommand(ctx context.Context, id string) (*models.HostCommand, error) {
+	var cmd models.HostCommand
+	resp, err := c.client.R().
+		SetContext(ctx).
+		SetHeader("X-API-ID", c.credentials.APIID).
+		SetHeader("X-API-KEY", c.credentials.APIKey).
+		SetResult(&cmd).
+		Post(fmt.Sprintf("%s/api/%s/agent-commands/%s/claim", c.config.PatchmonServer, c.config.APIVersion, id))
+	if err != nil {
+		return nil, fmt.Errorf("command claim request failed: %w", err)
+	}
+	switch resp.StatusCode() {
+	case http.StatusOK:
+		return &cmd, nil
+	case http.StatusConflict:
+		return nil, nil
+	}
+	return nil, fmt.Errorf("command claim request failed with status %d: %s", resp.StatusCode(), truncateResponse(resp.String(), 200))
+}
+
+// SendHostCommandOutput reports progress on, or the result of, a claimed command.
+func (c *Client) SendHostCommandOutput(ctx context.Context, id string, out models.HostCommandOutput) error {
+	url := fmt.Sprintf("%s/api/%s/agent-commands/%s/output", c.config.PatchmonServer, c.config.APIVersion, id)
+	return c.postPatchJSON(ctx, url, out, "command output")
 }
 
 func (c *Client) postPatchJSON(ctx context.Context, url string, body interface{}, what string) error {

@@ -755,6 +755,8 @@ $result | ConvertTo-Json -Compress -Depth 3
 			Category:       "Application",
 			CurrentVersion: version,
 			NeedsUpdate:    false,
+			InstalledAt:    normalizeInstallDate(p.InstallDate),
+			Publisher:      strings.TrimSpace(p.Publisher),
 		})
 	}
 	return packages
@@ -1186,6 +1188,7 @@ try {
   $pendingRebootIds = @{}
   if (Get-SystemRebootRequired) { $pendingRebootIds = Get-InProgressIds $session }
   foreach ($u in $results.Updates) {
+    if (Test-BlockedUpdate $u $blockedKBs) { continue }
     $secFlag = ($u.MsrcSeverity -eq "Critical" -or $u.MsrcSeverity -eq "Important")
     $kbs = @($u.KBArticleIDs | ForEach-Object { "KB$_" })
     $guid = ""
@@ -1229,6 +1232,7 @@ if ($comFailed) {
       Import-Module PSWindowsUpdate -ErrorAction Stop
       $wuList = Get-WUList -MicrosoftUpdate -ErrorAction Stop
       foreach ($u in $wuList) {
+        if ($u.KB -and $blockedKBs -contains ([string]$u.KB -replace '^KB', '')) { continue }
         $kb = if ($u.KB) { " ($($u.KB))" } else { "" }
         $result += @{
           Name             = "$($u.Title)$kb"
@@ -1254,7 +1258,7 @@ $result | ConvertTo-Json -Compress -Depth 4
 // getWindowsUpdates queries installed KB patches and pending Windows updates.
 // Uses Get-HotFix for installed; Microsoft.Update.Session for pending (may fail in Session 0).
 func (m *WindowsManager) getWindowsUpdates() ([]models.Package, wuSearch) {
-	cmd, cancel := boundedCommand(networkCollectorTimeout, winexec.PowerShellPath(), "-NoProfile", "-NonInteractive", "-Command", winexec.Script(wuaPendingScript+windowsUpdatesScript))
+	cmd, cancel := boundedCommand(networkCollectorTimeout, winexec.PowerShellPath(), "-NoProfile", "-NonInteractive", "-Command", winexec.Script(blockedKBsAssignment(readBlockedUpdates(blockedUpdatesPath()))+wuaPendingScript+windowsUpdatesScript))
 	defer cancel()
 	output, err := cmd.Output()
 	if err != nil {

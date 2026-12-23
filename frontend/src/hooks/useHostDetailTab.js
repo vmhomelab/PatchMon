@@ -14,6 +14,7 @@ export const HOST_DETAIL_TABS = [
 	"compliance",
 	"terminal",
 	"rdp",
+	"actions",
 ];
 
 const LEGACY_TABS = { history: "activity", queue: "activity" };

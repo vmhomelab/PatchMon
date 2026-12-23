@@ -344,6 +344,32 @@ type Host struct {
 	EnrolmentMachineID           *string            `json:"enrolment_machine_id"`
 }
 
+type HostBlockedUpdate struct {
+	HostID    string           `json:"host_id"`
+	Kb        string           `json:"kb"`
+	CreatedAt pgtype.Timestamp `json:"created_at"`
+}
+
+type HostCommand struct {
+	ID                string           `json:"id"`
+	HostID            string           `json:"host_id"`
+	Kind              string           `json:"kind"`
+	Status            string           `json:"status"`
+	Script            string           `json:"script"`
+	Kb                string           `json:"kb"`
+	BlockReinstall    bool             `json:"block_reinstall"`
+	TimeoutSeconds    int32            `json:"timeout_seconds"`
+	DelaySeconds      int32            `json:"delay_seconds"`
+	Output            string           `json:"output"`
+	ExitCode          *int64           `json:"exit_code"`
+	ErrorMessage      *string          `json:"error_message"`
+	RebootRequired    *bool            `json:"reboot_required"`
+	TriggeredByUserID *string          `json:"triggered_by_user_id"`
+	CreatedAt         pgtype.Timestamp `json:"created_at"`
+	StartedAt         pgtype.Timestamp `json:"started_at"`
+	CompletedAt       pgtype.Timestamp `json:"completed_at"`
+}
+
 type HostGroup struct {
 	ID          string           `json:"id"`
 	Name        string           `json:"name"`
@@ -383,6 +409,8 @@ type HostPackage struct {
 	WingetStoreApp     *bool            `json:"winget_store_app"`
 	WuaBrowseOnly      *bool            `json:"wua_browse_only"`
 	WuaUpdateType      *string          `json:"wua_update_type"`
+	InstalledAt        pgtype.Timestamp `json:"installed_at"`
+	Publisher          *string          `json:"publisher"`
 }
 
 type HostPendingConfig struct {
@@ -604,6 +632,7 @@ type RolePermission struct {
 	CanManageAutomation     bool             `json:"can_manage_automation"`
 	CanUseRemoteAccess      bool             `json:"can_use_remote_access"`
 	CanManageBilling        bool             `json:"can_manage_billing"`
+	CanRunScripts           bool             `json:"can_run_scripts"`
 	CreatedAt               pgtype.Timestamp `json:"created_at"`
 	UpdatedAt               pgtype.Timestamp `json:"updated_at"`
 }

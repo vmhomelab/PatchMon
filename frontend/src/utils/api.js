@@ -440,6 +440,32 @@ export const packagesAPI = {
 			.then((r) => r.data),
 };
 
+export const inventoryAPI = {
+	list: (params = {}) => api.get("/inventory", { params }),
+	// Fetched rather than linked to, so that an error shows up in the app.
+	exportCsv: async (params = {}) => {
+		const res = await api
+			.get("/inventory/export", { params, responseType: "blob", timeout: 0 })
+			.catch(async (err) => {
+				// With a blob response type the JSON error body arrives as a blob too.
+				if (err.response?.data instanceof Blob) {
+					try {
+						err.response.data = JSON.parse(await err.response.data.text());
+					} catch {
+						err.response.data = {};
+					}
+				}
+				throw err;
+			});
+		const url = URL.createObjectURL(res.data);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `patchmon-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+		link.click();
+		URL.revokeObjectURL(url);
+	},
+};
+
 // Utility functions
 export const isCorsError = (error) => {
 	// Check for browser-level CORS errors (when request is blocked before reaching server)
@@ -654,6 +680,17 @@ export const trustedDevicesAPI = {
 	list: () => api.get("/auth/trusted-devices"),
 	revoke: (id) => api.delete(`/auth/trusted-devices/${id}`),
 	revokeAll: () => api.delete("/auth/trusted-devices"),
+};
+
+/**
+ * Format an install date. Windows records only a day ("2025-03-04"), which must
+ * not move into the day before in a timezone west of UTC. Returns "" when unknown.
+ */
+export const formatInstallDate = (value) => {
+	if (!value) return "";
+	return /^\d{4}-\d{2}-\d{2}$/.test(value)
+		? formatDateOnly(value, "UTC")
+		: formatDate(value);
 };
 
 export const formatRelativeTime = (date) => {

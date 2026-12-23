@@ -36,8 +36,9 @@ func powerShellParseErrors(t *testing.T, script string) []string {
 
 func TestEmbeddedPowerShellScriptsParse(t *testing.T) {
 	scripts := map[string]string{
-		"Windows Update inventory": winexec.Script(wuaPendingScript + windowsUpdatesScript),
+		"Windows Update inventory": winexec.Script(blockedKBsAssignment([]string{"5005565"}) + wuaPendingScript + windowsUpdatesScript),
 		"wua.ps1":                  winexec.Script(wuaPendingScript + wuaScript),
+		"script runner":            powerShellFileCommand(`C:\O'Brien\s.ps1`),
 		"Store app query":          winexec.Script(storeAppxScript),
 		"store_update.ps1":         winexec.Script(storeUpdateScript),
 		"Store update queue":       winexec.Script(storeQueueScript),

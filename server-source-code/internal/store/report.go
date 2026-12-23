@@ -96,6 +96,9 @@ type ReportPackage struct {
 	WingetID          string   `json:"wingetId,omitempty"`
 	WingetPinned      bool     `json:"wingetPinned,omitempty"`
 	WingetStoreApp    bool     `json:"wingetStoreApp,omitempty"`
+	// InstalledAt is RFC 3339, or a bare YYYY-MM-DD where the host only records a day.
+	InstalledAt string `json:"installedAt,omitempty"`
+	Publisher   string `json:"publisher,omitempty"`
 }
 
 // ReportRepository is a single repository from the agent report.
@@ -1012,6 +1015,22 @@ type hostPackageRow struct {
 	WingetStoreApp     *bool    `json:"winget_store_app"`
 	WUABrowseOnly      *bool    `json:"wua_browse_only"`
 	WUAUpdateType      string   `json:"wua_update_type"`
+	InstalledAt        string   `json:"installed_at"`
+	Publisher          string   `json:"publisher"`
+}
+
+// installedAtColumn converts an agent's install date to the text of a UTC timestamp, or ""
+// when it is not a plausible date, so one odd value cannot fail a whole report.
+func installedAtColumn(s string) string {
+	for _, layout := range []string{time.RFC3339, time.DateOnly} {
+		if t, err := time.Parse(layout, s); err == nil {
+			if t = t.UTC(); t.Year() < 1980 || t.Year() > 2200 {
+				return ""
+			}
+			return t.Format("2006-01-02 15:04:05")
+		}
+	}
+	return ""
 }
 
 // buildHostPackagesPayload encodes host_packages rows as a jsonb array suitable
@@ -1058,6 +1077,8 @@ func buildHostPackagesPayload(
 			NeedsUpdate:        p.NeedsUpdate,
 			IsSecurityUpdate:   p.IsSecurityUpdate,
 			SourceRepositoryID: sourceRepoID,
+			InstalledAt:        installedAtColumn(p.InstalledAt),
+			Publisher:          p.Publisher,
 		}
 		if IsValidWingetID(p.WingetID) {
 			row.WingetID = p.WingetID
