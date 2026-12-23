@@ -1,0 +1,103 @@
+name: Push image to Docker Hub
+
+# Started by hand: Actions > Push image to Docker Hub > Run workflow.
+# Needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, e.g. 2.2.0. Agents update only to a higher one.
+        required: true
+        type: string
+      latest:
+        description: Also tag it as latest
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      VERSION: ${{ inputs.version }}
+      LATEST: ${{ inputs.latest }}
+    steps:
+      # First, so that a missing or wrong secret fails before the long build.
+      - name: Check secrets
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error::Add the secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Registry of the base image; it takes Docker Hub credentials.
+      - name: Log in to Docker Hardened Images
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: "package.json"
+          cache: "npm"
+
+      - name: Set up Go
+        uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417
+        with:
+          go-version-file: "server-source-code/go.mod"
+          cache-dependency-path: "*/go.sum"
+
+      - name: Build binaries
+        run: ./docker/build.sh --version "$VERSION" --no-image
+
+      - name: Choose tags
+        id: tags
+        run: |
+          # Docker Hub names are lower case even if the account is typed otherwise.
+          image="$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')/patchmon-server"
+          {
+            echo "tags<<EOF"
+            echo "$image:$VERSION"
+            if [ "$LATEST" = "true" ]; then echo "$image:latest"; fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      - name: Build and push image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          file: docker/server.Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          provenance: false
+          # gzip for the same reason as in docker.yml: the base image ships zstd layers.
+          outputs: type=image,compression=gzip,force-compression=true
