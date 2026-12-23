@@ -24,6 +24,9 @@ type Package struct {
 	WingetID          string   `json:"wingetId,omitempty"`
 	WingetPinned      bool     `json:"wingetPinned,omitempty"`
 	WingetStoreApp    bool     `json:"wingetStoreApp,omitempty"`
+	// InstalledAt is RFC 3339 UTC, or a bare YYYY-MM-DD where the host only records a day.
+	InstalledAt string `json:"installedAt,omitempty"`
+	Publisher   string `json:"publisher,omitempty"`
 }
 
 // Repository represents a software repository

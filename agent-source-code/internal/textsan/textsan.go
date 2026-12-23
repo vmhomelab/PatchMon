@@ -47,6 +47,8 @@ func CleanPackages(pkgs []models.Package) []models.Package {
 		p.WUAKb = Clean(p.WUAKb)
 		p.WUASeverity = Clean(p.WUASeverity)
 		p.WUASupportURL = Clean(p.WUASupportURL)
+		p.InstalledAt = Clean(p.InstalledAt)
+		p.Publisher = Clean(p.Publisher)
 		for j := range p.WUACategories {
 			p.WUACategories[j] = Clean(p.WUACategories[j])
 		}

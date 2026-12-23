@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	BookOpen,
+	Boxes,
 	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
@@ -101,6 +102,7 @@ const FULL_WIDTH_SEARCH_ROUTES = [
 	"/hosts",
 	"/repositories",
 	"/packages",
+	"/inventory",
 	"/reporting",
 	"/automation",
 	"/compliance",
@@ -291,6 +293,11 @@ const Layout = ({ children }) => {
 					name: "Packages",
 					href: "/packages",
 					icon: Package,
+				});
+				assetItems.push({
+					name: "Inventory",
+					href: "/inventory",
+					icon: Boxes,
 				});
 			}
 
@@ -533,6 +540,7 @@ const Layout = ({ children }) => {
 		if (path === "/") return "Dashboard";
 		if (path === "/hosts") return "Hosts";
 		if (path === "/packages") return "Packages";
+		if (path === "/inventory") return "Inventory";
 		if (path === "/reporting") return "Reporting";
 		if (path === "/repositories" || path.startsWith("/repositories/"))
 			return "Repositories";

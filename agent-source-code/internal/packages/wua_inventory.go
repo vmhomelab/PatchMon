@@ -32,6 +32,7 @@ type wuaRawUpdate struct {
 	BrowseOnly        bool     `json:"BrowseOnly"`
 	TypeCode          int      `json:"TypeCode"`
 	PendingReboot     bool     `json:"PendingReboot"`
+	WUADateInstalled  string   `json:"WUADateInstalled"`
 }
 
 func wuaRawToPackage(u wuaRawUpdate) (models.Package, bool) {
@@ -48,6 +49,8 @@ func wuaRawToPackage(u wuaRawUpdate) (models.Package, bool) {
 		WUACategories:     u.WUACategories,
 		WUASupportURL:     u.WUASupportURL,
 		WUARevisionNumber: u.WUARevisionNumber,
+		InstalledAt:       normalizeInstallDate(u.WUADateInstalled),
+		Publisher:         "Microsoft",
 	}
 	if u.Title != "" {
 		pkg.Name = wuaDisplayName(u.Title, u.KBIDs)

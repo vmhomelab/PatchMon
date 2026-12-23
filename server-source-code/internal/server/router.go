@@ -280,6 +280,8 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	// for the stop-run endpoint. Kept as optional dependencies so unrelated
 	// call-sites don't need to thread them.
 	patchingHandler.SetStreamDependencies(patchstream.NewHub(), registry)
+	hostCommandsHandler := handler.NewHostCommandsHandler(store.NewHostCommandsStore(dbProvider), hostsStore, permissionsStore, auditLogsStore, registry, log)
+	inventoryHandler := handler.NewInventoryHandler(store.NewInventoryStore(dbProvider))
 	windowsUpdatesHandler := handler.NewWindowsUpdatesHandler(hostsStore, dbProvider)
 
 	aiSvc := ai.NewService(enc)
@@ -336,6 +338,9 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 		// Patching agent output (API key auth)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/patching/runs/{id}/output", patchingHandler.ServePatchOutput)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/patching/runs/{id}/items", patchingHandler.ServePatchItems)
+		// Host commands: the agent claims a command and reports its output (API key auth)
+		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/agent-commands/{id}/claim", hostCommandsHandler.AgentClaim)
+		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/agent-commands/{id}/output", hostCommandsHandler.AgentOutput)
 		// Auto-enrollment (public, token in headers for enroll, query params for script)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/auto-enrollment/enroll", autoEnrollmentHandler.Enroll)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Get("/auto-enrollment/script", autoEnrollmentHandler.ServeScript)
@@ -659,6 +664,20 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching_policies")).Delete("/patching/policies/{id}/exclusions/{hostId}", patchingHandler.RemovePolicyExclusion)
 			// Windows Update metadata for a host (UI-facing). Part of the patching feature set.
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/windows-updates/{hostId}", windowsUpdatesHandler.ListForHost)
+
+			// Host commands. Cancel checks the permission for the kind of command itself.
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-commands", hostCommandsHandler.List)
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-commands/{id}", hostCommandsHandler.Get)
+			r.With(middleware.RequireAnyPermission(permissionsStore, "can_run_scripts", "can_manage_hosts", "can_manage_patching")).Post("/host-commands/{id}/cancel", hostCommandsHandler.Cancel)
+			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore)).Post("/host-commands/powershell", hostCommandsHandler.RunPowerShell)
+			r.With(middleware.RequirePermission("can_manage_hosts", permissionsStore)).Post("/host-commands/reboot", hostCommandsHandler.Reboot)
+			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Post("/host-commands/uninstall-update", hostCommandsHandler.UninstallUpdate)
+			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Post("/host-commands/unblock-update", hostCommandsHandler.UnblockUpdate)
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/hosts/{hostId}/installed-updates", hostCommandsHandler.InstalledUpdates)
+
+			// Software inventory of all hosts.
+			r.With(middleware.RequirePermission("can_view_packages", permissionsStore)).Get("/inventory", inventoryHandler.List)
+			r.With(middleware.RequirePermission("can_view_packages", permissionsStore), middleware.RequirePermission("can_export_data", permissionsStore)).Get("/inventory/export", inventoryHandler.Export)
 
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-groups", hostGroupsHandler.List)
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-groups/{id}", hostGroupsHandler.GetByID)

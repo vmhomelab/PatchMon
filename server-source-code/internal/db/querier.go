@@ -13,6 +13,8 @@ import (
 type Querier interface {
 	AbortPendingPatchRunItems(ctx context.Context, arg AbortPendingPatchRunItemsParams) error
 	ActivateScheduledPatchRun(ctx context.Context, id string) (int64, error)
+	AppendHostCommandOutput(ctx context.Context, arg AppendHostCommandOutputParams) (int64, error)
+	BlockHostUpdate(ctx context.Context, arg BlockHostUpdateParams) error
 	// Bulk insert N host_packages rows in a single statement. Replaces the legacy
 	// InsertHostPackage and InsertHostPackageWithWUA per-row inserts — one path
 	// now covers Linux/FreeBSD (all wua_* columns NULL) and Windows (wua_* set).
@@ -103,6 +105,8 @@ type Querier interface {
 	// per-row round-trip — the alternative was a SELECT loop in Go.
 	BulkUpsertPackages(ctx context.Context, payload []byte) ([]BulkUpsertPackagesRow, error)
 	CancelActiveComplianceScansByHost(ctx context.Context, arg CancelActiveComplianceScansByHostParams) (int64, error)
+	CancelPendingHostCommand(ctx context.Context, id string) (int64, error)
+	ClaimHostCommand(ctx context.Context, arg ClaimHostCommandParams) (HostCommand, error)
 	ClearHostComplianceHashOnEnable(ctx context.Context, arg ClearHostComplianceHashOnEnableParams) error
 	// Force a fresh docker payload on next check-in by NULLing the hash whenever
 	// the operator re-enables docker. If the agent was already streaming docker
@@ -239,10 +243,15 @@ type Querier interface {
 	DismissHostIdentityConflict(ctx context.Context, id string) (int64, error)
 	ExistsByUsernameOrEmail(ctx context.Context, arg ExistsByUsernameOrEmailParams) (bool, error)
 	ExistsPatchPolicyExclusion(ctx context.Context, arg ExistsPatchPolicyExclusionParams) (bool, error)
+	FailPendingHostCommand(ctx context.Context, arg FailPendingHostCommandParams) (int64, error)
+	// An agent picks a command up within seconds and always reports within its time limit, so a
+	// command past either deadline was lost, for example because the host restarted.
+	FailStaleHostCommands(ctx context.Context, arg FailStaleHostCommandsParams) error
 	FindSessionByUserAndDevice(ctx context.Context, arg FindSessionByUserAndDeviceParams) (UserSession, error)
 	FindSessionByUserAndDeviceID(ctx context.Context, arg FindSessionByUserAndDeviceIDParams) (UserSession, error)
 	FindSessionWithTfaBypass(ctx context.Context, arg FindSessionWithTfaBypassParams) (FindSessionWithTfaBypassRow, error)
 	FindValidTrustedDevice(ctx context.Context, arg FindValidTrustedDeviceParams) (UserTrustedDevice, error)
+	FinishHostCommand(ctx context.Context, arg FinishHostCommandParams) (HostCommand, error)
 	GetAcceptedVersionsByUserID(ctx context.Context, userID string) ([]string, error)
 	GetAlertActionByName(ctx context.Context, name string) (AlertAction, error)
 	GetAlertByID(ctx context.Context, id string) (GetAlertByIDRow, error)
@@ -307,6 +316,7 @@ type Querier interface {
 	// and the six per-section hashes the server compares against incoming agent
 	// hashes.
 	GetHostCheckin(ctx context.Context, apiID string) (GetHostCheckinRow, error)
+	GetHostCommand(ctx context.Context, id string) (GetHostCommandRow, error)
 	// Cheap host-only counts for the sidebar / navbar widgets. Replaces the
 	// old pattern of fetching the entire host list and computing counts in
 	// the browser. $1 = stale threshold, $2 = down threshold (timestamps).
@@ -469,6 +479,7 @@ type Querier interface {
 	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error
 	InsertDashboardPreference(ctx context.Context, arg InsertDashboardPreferenceParams) error
 	InsertDockerImageFromContainer(ctx context.Context, arg InsertDockerImageFromContainerParams) (string, error)
+	InsertHostCommand(ctx context.Context, arg InsertHostCommandParams) error
 	// ON CONFLICT: callers may pass the same group id twice, and the delete has
 	// already run by then.
 	InsertHostGroupMembership(ctx context.Context, arg InsertHostGroupMembershipParams) error
@@ -506,6 +517,8 @@ type Querier interface {
 	ListDockerHostsPaginated(ctx context.Context, arg ListDockerHostsPaginatedParams) ([]ListDockerHostsPaginatedRow, error)
 	ListDockerImageChecksByHost(ctx context.Context, hostID string) ([]ListDockerImageChecksByHostRow, error)
 	ListExistingHostApiIDs(ctx context.Context, dollar_1 []string) ([]string, error)
+	ListHostBlockedUpdates(ctx context.Context, hostID string) ([]ListHostBlockedUpdatesRow, error)
+	ListHostCommands(ctx context.Context, arg ListHostCommandsParams) ([]ListHostCommandsRow, error)
 	ListHostGroups(ctx context.Context) ([]HostGroup, error)
 	ListHostGroupsWithHostCount(ctx context.Context) ([]ListHostGroupsWithHostCountRow, error)
 	ListHostOptions(ctx context.Context, arg ListHostOptionsParams) ([]ListHostOptionsRow, error)
@@ -514,6 +527,7 @@ type Querier interface {
 	ListHostsForPackage(ctx context.Context, arg ListHostsForPackageParams) ([]ListHostsForPackageRow, error)
 	ListHostsPaginated(ctx context.Context, arg ListHostsPaginatedParams) ([]ListHostsPaginatedRow, error)
 	ListImages(ctx context.Context, arg ListImagesParams) ([]DockerImage, error)
+	ListInstalledHostUpdates(ctx context.Context, hostID string) ([]ListInstalledHostUpdatesRow, error)
 	ListJobHistoryByApiID(ctx context.Context, arg ListJobHistoryByApiIDParams) ([]JobHistory, error)
 	ListNeedingUpdates(ctx context.Context) ([]ListNeedingUpdatesRow, error)
 	ListNetworks(ctx context.Context, arg ListNetworksParams) ([]DockerNetwork, error)
@@ -584,6 +598,8 @@ type Querier interface {
 	// only one of them updates a row here, and the loser must be told so rather
 	// than going on to create a second patch run and enqueue a second task.
 	MarkValidationApproved(ctx context.Context, arg MarkValidationApprovedParams) (int64, error)
+	// Keeps the newest commands of a host; one still in progress is never removed.
+	PruneHostCommands(ctx context.Context, arg PruneHostCommandsParams) error
 	ReissueHostApiKey(ctx context.Context, arg ReissueHostApiKeyParams) (int64, error)
 	RequeuePatchRun(ctx context.Context, arg RequeuePatchRunParams) (int64, error)
 	ResetUserTfa(ctx context.Context, id string) (bool, error)
@@ -604,6 +620,7 @@ type Querier interface {
 	SkipScheduledPatchRun(ctx context.Context, arg SkipScheduledPatchRunParams) (int64, error)
 	ToggleHostRepository(ctx context.Context, arg ToggleHostRepositoryParams) error
 	TouchTrustedDeviceLastUsed(ctx context.Context, arg TouchTrustedDeviceLastUsedParams) error
+	UnblockHostUpdate(ctx context.Context, arg UnblockHostUpdateParams) error
 	UpdateAlert(ctx context.Context, id string) error
 	UpdateAlertAssignment(ctx context.Context, arg UpdateAlertAssignmentParams) error
 	UpdateAlertResolved(ctx context.Context, arg UpdateAlertResolvedParams) error

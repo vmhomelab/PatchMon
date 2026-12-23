@@ -19,16 +19,19 @@ import {
 	Server,
 	Shield,
 	Square,
+	Undo2,
 	Wrench,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import UninstallUpdateModal from "../components/host/UninstallUpdateModal";
 import PatchWizard from "../components/PatchWizard";
 import Tooltip from "../components/ui/Tooltip";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import { usePageRefresh } from "../hooks/usePageRefresh";
 import { formatRelativeTime, packagesAPI } from "../utils/api";
+import { INSTALLED_KB_PATTERN } from "../utils/hostCommandsApi";
 import {
 	isPacmanHost,
 	PACMAN_SELECTED_PATCH_UNSUPPORTED,
@@ -156,7 +159,8 @@ const PackageDetail = () => {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const toast = useToast();
-	const { canManageHosts } = useAuth();
+	const { canManageHosts, canManagePatching, hasModule } = useAuth();
+	const [showUninstall, setShowUninstall] = useState(false);
 	const [activeTab, setActiveTab] = useState("hosts");
 	const [searchTerm, setSearchTerm] = useState("");
 	const [currentPage, setCurrentPage] = useState(1);
@@ -412,18 +416,40 @@ const PackageDetail = () => {
 						<span className="badge-success">Up to Date</span>
 					)}
 				</div>
-				<button
-					type="button"
-					onClick={() => handleRefresh()}
-					disabled={isRefreshing}
-					className="btn-outline flex items-center gap-2 text-sm sm:text-base self-start sm:self-auto"
-				>
-					<RefreshCw
-						className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-					/>
-					Refresh
-				</button>
+				<div className="flex items-center gap-2 self-start sm:self-auto">
+					{INSTALLED_KB_PATTERN.test(pkg.name) &&
+						canManagePatching() &&
+						hasModule("patching") && (
+							<button
+								type="button"
+								onClick={() => setShowUninstall(true)}
+								className="btn-outline flex items-center gap-2 text-sm sm:text-base"
+							>
+								<Undo2 className="h-4 w-4" />
+								Uninstall update
+							</button>
+						)}
+					<button
+						type="button"
+						onClick={() => handleRefresh()}
+						disabled={isRefreshing}
+						className="btn-outline flex items-center gap-2 text-sm sm:text-base"
+					>
+						<RefreshCw
+							className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+						/>
+						Refresh
+					</button>
+				</div>
 			</div>
+
+			{showUninstall && (
+				<UninstallUpdateModal
+					kb={pkg.name}
+					packageId={decodedPackageId}
+					onClose={() => setShowUninstall(false)}
+				/>
+			)}
 
 			{/* Package Stats Cards */}
 			<div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

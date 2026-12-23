@@ -39,12 +39,31 @@ var reportCmd = &cobra.Command{
 			return err
 		}
 
+		if !reportJSON {
+			learnServerCapabilities()
+		}
 		return sendReport(reportJSON)
 	},
 }
 
 func init() {
 	reportCmd.Flags().BoolVar(&reportJSON, "json", false, "Output the JSON report payload to stdout instead of sending to server")
+}
+
+// learnServerCapabilities pings once, because a one-off report would otherwise leave out
+// every field that needs a capable server and so clear it there. serve learns them on startup.
+func learnServerCapabilities() {
+	if err := cfgManager.LoadCredentials(); err != nil {
+		return // sendReport reports this one
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	resp, err := client.New(cfgManager, logger).Ping(ctx, nil)
+	if err != nil {
+		logger.WithError(err).Warn("Could not ask the server which report fields it supports")
+		return
+	}
+	recordServerCapabilities(resp)
 }
 
 // collectedReport holds the result of one full local data collection. Used

@@ -44,6 +44,21 @@ func TrimBOM(b []byte) []byte {
 	return bytes.TrimPrefix(b, bom)
 }
 
+// SystemTool returns the path of a program under %SystemRoot%\System32, so the agent never
+// resolves one through PATH while running as SYSTEM. A 32-bit agent on 64-bit Windows gets
+// the 64-bit copy, since DISM refuses to service the system from a 32-bit process.
+func SystemTool(elem ...string) string {
+	root := os.Getenv("SystemRoot")
+	if root == "" {
+		root = `C:\Windows`
+	}
+	native := filepath.Join(append([]string{root, "Sysnative"}, elem...)...)
+	if _, err := os.Stat(native); err == nil {
+		return native
+	}
+	return filepath.Join(append([]string{root, "System32"}, elem...)...)
+}
+
 // PowerShellPath returns Windows PowerShell under %SystemRoot%, so the agent never resolves
 // powershell.exe through PATH while running as SYSTEM.
 func PowerShellPath() string {

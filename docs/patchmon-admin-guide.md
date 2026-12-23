@@ -68,6 +68,8 @@ PatchMon uses a lightweight agent model:
 | **Compliance Scanning** | OpenSCAP CIS Benchmark scans and Docker Bench for Security (scheduled or on-demand) |
 | **Docker Monitoring** | Container discovery and status tracking across your hosts |
 | **Agent System** | Lightweight agents with outbound-only communication. No attack surface on your servers. |
+| **Software Inventory** | Every installed program on every Linux, FreeBSD and Windows host, with version, publisher and install date, searchable and exportable as CSV |
+| **Windows Remote Actions** | Uninstall and block Windows updates, run PowerShell, and reboot Windows hosts from the browser |
 | **Remote Access** | In-browser RDP via Guacamole and SSH terminal with AI-assisted analysis |
 | **AI Analysis** | AI-powered assistance inside the SSH terminal |
 | **Users & Auth** | Multi-user accounts with roles, permissions, and RBAC |
@@ -220,6 +222,7 @@ The Roles editor is where custom roles are authored. A role is a named bundle of
 - `can_view_dashboard`, `can_view_hosts`, `can_view_users`, `can_view_packages`, `can_view_reports`, `can_view_notification_logs`
 - `can_manage_hosts`, `can_manage_users`, `can_manage_settings`, `can_manage_alerts`, `can_manage_notifications`, `can_manage_compliance`, `can_manage_patching`, `can_manage_automation`, `can_manage_docker`
 - `can_use_remote_access` (SSH terminal and RDP)
+- `can_run_scripts` (PowerShell on Windows hosts), `can_export_data`
 
 The `superadmin`, `admin` and `user` roles cannot be edited. The other two built-in roles, `host_manager` and `readonly`, can be edited like custom roles but cannot be deleted. The editor lets you create and edit additional roles alongside them and assign users to them, within the limits described under role escalation protection below.
 
@@ -678,6 +681,7 @@ If there's a pending patch run awaiting a fresh post-patch report, you'll see an
 | **Apply** | Appears only when pending config changes (e.g. integration toggles) need to be pushed to the agent. | Yes |
 | **Fetch Report** | Sends a WebSocket command asking the agent to collect and submit a fresh report now. | Yes |
 | **Patch all** | Opens the Patching wizard pre-scoped to this host. On Windows hosts it needs agent 2.1.4 or later (see [Windows patching](#windows-patching)). | Yes |
+| **Reboot** | Windows hosts only. Asks for confirmation and a delay, then restarts Windows. Needs `can_manage_hosts`. See [Remote Actions](#remote-actions). | Yes |
 | **Deploy Agent** (key icon) | Opens the Credentials modal with the install command and API credentials. | No |
 | **Refresh** (circular arrow) | Re-fetches host data from the PatchMon server (UI only). | No |
 | **Delete host** (trash icon) | Opens a confirmation dialog and then removes the host record. | No |
@@ -713,6 +717,7 @@ The tab strip is context-aware. Some tabs only appear under certain conditions:
 | **Compliance** | Conditional | Only when the host has reported the compliance integration. Gated by the `compliance` module. |
 | **Terminal** | Yes | Browser-based SSH. Windows hosts need OpenSSH Server enabled. Gated by the `ssh_terminal` module. |
 | **RDP** | Windows hosts only | Browser-based RDP via Guacamole. Gated by the `rdp` module. |
+| **Remote Actions** | Windows hosts only | Reboot, PowerShell, and uninstalling Windows updates. Shown to roles that may do at least one of them. |
 
 Each tab below is described as what you see and what you can do.
 
@@ -884,6 +889,47 @@ Browser-based RDP session using a Guacamole (`guacd`) gateway on the PatchMon se
 
 Visible only on Windows hosts, gated by the `rdp` module, and requires the agent-side `rdp-proxy-enabled` switch to be on in `config.yml`.
 
+### Remote Actions (Windows only) {#remote-actions}
+
+Everything on this tab is carried out by the PatchMon agent on the host, so the host must be connected and run an agent version that supports it. An older agent does not pick the command up, and the entry in **History** ends as failed.
+
+| Action | Permission | Needs a switch in the host's `config.yml`? |
+|--------|------------|:---:|
+| Reboot | `can_manage_hosts` | No |
+| PowerShell | `can_run_scripts` | Yes, `powershell-enabled: true` |
+| Uninstall an update, block it, allow it again | `can_manage_patching` (and the `patching` module) | No |
+
+#### Reboot
+
+Choose when Windows should restart, from immediately to in one hour. Windows closes all programs; unsaved work of signed-in users is lost. The agent refuses while a patch run or another command is running, so that an installation is never cut off.
+
+#### PowerShell
+
+Type a command, paste a whole script, or load a `.ps1` file (up to 256 KB), pick a time limit, and click **Run** (or press Ctrl+Enter). The output appears while the script runs. **Stop** ends it.
+
+- **It is off by default.** Someone with administrator rights on the host has to set `powershell-enabled: true` there. The PatchMon server cannot switch it on. See the PowerShell section of the Agent Configuration Reference in the operator guide.
+- **It runs as SYSTEM**, with full rights on the host, in Windows PowerShell. It has no desktop and cannot answer prompts; a script that waits for input ends at its time limit.
+- **Do not put passwords in a script.** The script and its output are stored on the server and are visible to everyone with `can_run_scripts`. Other roles that can see the host see only that a script ran.
+- Very long output is shortened.
+
+#### Uninstalling a Windows update {#uninstall-windows-update}
+
+If an update causes problems, find its KB number under **Installed Windows updates** and click **Uninstall**. To remove it from several hosts at once, open the KB on the **Packages** page, click **Uninstall update**, and select the hosts.
+
+**Do not install this update again** is ticked by default. The agent then hides the update in Windows Update and leaves it out of PatchMon patch runs. It is listed under **Blocked updates**, where **Allow again** lifts the block.
+
+What to know before you use it:
+
+- The host loses the fixes in that update, including security fixes.
+- Removal can take up to an hour and usually needs a restart to finish. PatchMon tells you, but does not restart the host by itself.
+- Windows does not allow every update to be removed. Servicing stack updates and updates marked as permanent stay installed, and the entry in **History** shows the reason Windows gave.
+- A block applies to one KB number. Next month's cumulative update has a new number, contains the same changes, and is offered again. If the problem persists, block that one too, or pause patching with a [patch policy](#patch-policies-and-scheduling).
+- Only operating system updates can be removed this way. Driver, Defender and Office updates cannot.
+
+#### History
+
+The last 25 actions on this host, with who started them and when. Click an entry for its output. The server keeps the newest 200 per host.
+
 ### Credentials Modal (Deploy Agent)
 
 Click **Deploy Agent** (key icon) in the page header to open the modal. Two tabs:
@@ -921,6 +967,9 @@ Quick reference for the most-asked "how do I…" questions:
 | Re-copy the install command | **Deploy Agent** (key icon) → **Quick Install** |
 | Rotate the API key | **Deploy Agent** → **API Credentials** → **Regenerate** |
 | Patch this single host | Page header → **Patch all** (opens wizard scoped to host) |
+| Restart a Windows host | Page header → **Reboot** |
+| Run a PowerShell command or script | **Remote Actions** tab → **PowerShell** |
+| Remove a Windows update that causes problems | **Remote Actions** tab → **Installed Windows updates** → **Uninstall** |
 | Permanently remove the host | Page header → trash icon |
 
 ### Mobile Layout
@@ -1258,6 +1307,30 @@ From there, you can drill into individual packages, set up a patch run, or narro
 - **Drilling down into patch state.** The **Hosts** page is the better starting point when you care about which *hosts* are behind on updates. Use the Packages page when you care about which *packages* expose the fleet.
 - **Windows hosts.** Package reporting covers installed applications (enriched with winget update data) and Windows Updates; Chocolatey is not used. **Patch all** and **Patch selected** work on Windows hosts running agent 2.1.4 or later. Windows Update rows show a **Windows Update** source and apps a **winget** source; apps winget does not recognise are listed as **Not patchable**. See [Windows patching](#windows-patching).
 - **Arch Linux hosts.** Only **Patch all** is available. On a package's detail page an Arch host shows **Patch all only** instead of a **Patch** button. See [Arch Linux patching](#arch-patching).
+
+### The Inventory Page {#software-inventory}
+
+**Assets → Inventory** (`/inventory`) answers "what is installed where". Where the Packages page shows one row per package, Inventory shows one row per installation: every program on every Linux, FreeBSD and Windows host. Windows updates are left out, since they are not programs.
+
+**Requires:** `can_view_packages`. The CSV export also needs `can_export_data`.
+
+| Column | What it shows |
+|--------|---------------|
+| **Name** | Program or package name. Opens the package page. |
+| **Version** | The installed version. |
+| **Publisher** | The publisher on Windows, the maintainer or vendor on Linux and FreeBSD. |
+| **Installed at** | When this version was installed. |
+| **Host** | Opens the host. |
+| **Status** | Up to date, update available, or security update. |
+| **Source** | The repository, where known. |
+
+Search covers name, version, publisher and host. Filter by operating system or by **Only with updates**, and click a column heading to sort. **Export CSV** downloads every row that matches the filters, not only the current page.
+
+About the install date:
+
+- It is the date of the last install **or upgrade**, not of the first install.
+- Windows records only a day for most programs, and some installers record nothing. Alpine does not record a date at all. Those rows show **-**.
+- Publisher and date appear once the host runs an agent that reports them and has checked in.
 
 ### Related Pages
 
@@ -4974,6 +5047,7 @@ Organisation-wide control.
 | `can_manage_settings` | Manage Settings | System configuration, OIDC / SSO (the provider and role mapping also need `can_manage_superusers`), AI, alert config, enrollment tokens |
 | `can_manage_notifications` | Manage Notifications | Configure notification destinations and routing rules |
 | `can_export_data` | Export Data | Download and export data and reports |
+| `can_run_scripts` | Run PowerShell | Run PowerShell commands and scripts as SYSTEM on Windows hosts that allow it, and read their output |
 
 > **Billing:** On PatchMon Cloud there is also a `can_manage_billing` permission that governs access to the Billing page. On self-hosted instances this permission exists in the schema but the Billing page is not enabled by default.
 
@@ -4985,7 +5059,7 @@ Organisation-wide control.
 2. Go to **Settings → Roles**.
 3. You'll see a matrix: rows are permissions (grouped by tier), columns are roles. A green tick means the role has that permission.
 
-Each column header also shows an `n/N` counter showing the number of permissions that role currently holds out of the total 20.
+Each column header also shows an `n/N` counter showing the number of permissions that role currently holds out of the total 21.
 
 ---
 

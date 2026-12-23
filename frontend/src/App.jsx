@@ -25,6 +25,7 @@ import Compliance from "./pages/Compliance";
 import Dashboard from "./pages/Dashboard";
 import Docker from "./pages/Docker";
 import Hosts from "./pages/Hosts";
+import Inventory from "./pages/Inventory";
 import Login from "./pages/Login";
 import Packages from "./pages/Packages";
 import Patching from "./pages/Patching";
@@ -181,6 +182,14 @@ function AppRoutes() {
 						element={
 							<ProtectedRoute requirePermission="can_view_packages">
 								<Packages />
+							</ProtectedRoute>
+						}
+					/>
+					<Route
+						path="/inventory"
+						element={
+							<ProtectedRoute requirePermission="can_view_packages">
+								<Inventory />
 							</ProtectedRoute>
 						}
 					/>
