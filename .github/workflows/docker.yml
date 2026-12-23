@@ -10,8 +10,8 @@ on:
       - main
     tags:
       - 'v*'
-  pull_request_target:
-    types: [opened, synchronize, labeled]
+  # Fork: no pull_request_target trigger. GitHub blocks it by default in public
+  # repositories, so every PR would get a startup_failure run.
   workflow_dispatch:
     inputs:
       push:
@@ -65,9 +65,11 @@ jobs:
     # adds exactly `approved-for-build` (an exact `==`, not a substring match),
     # never on mere label presence, so a push after approval cannot reuse it.
     if: |
+      !github.event.repository.fork && (
       github.event_name != 'pull_request_target' ||
       github.event.pull_request.head.repo.full_name == github.repository ||
       (github.event.action == 'labeled' && github.event.label.name == 'approved-for-build')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -140,9 +142,11 @@ jobs:
     # event. This job runs `npm ci`, i.e. fork-controlled lifecycle scripts, so
     # it must stay read-only and secret-free.
     if: |
+      !github.event.repository.fork && (
       github.event_name != 'pull_request_target' ||
       github.event.pull_request.head.repo.full_name == github.repository ||
       (github.event.action == 'labeled' && github.event.label.name == 'approved-for-build')
+      )
     steps:
       - name: Checkout repository
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
