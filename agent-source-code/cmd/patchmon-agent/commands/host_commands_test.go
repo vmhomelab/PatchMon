@@ -133,6 +133,7 @@ func TestClaimHostCommand(t *testing.T) {
 	cfg.PatchmonServer = srv.URL
 	cfg.APIVersion = "v1"
 	cfg.CredentialsFile = filepath.Join(dir, "credentials.yml")
+	cfg.LogFile = filepath.Join(dir, "agent.log")
 	if err := m.SaveCredentials("id", "key"); err != nil {
 		t.Fatal(err)
 	}
