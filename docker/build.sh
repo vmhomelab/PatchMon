@@ -16,6 +16,8 @@
 #                                          # the auto-update path)
 #   ./docker/build.sh --tag mytag          # image tag (default: local)
 #   ./docker/build.sh --skip-agents        # reuse whatever is in agents-prebuilt/
+#   ./docker/build.sh --no-image           # stop after the binaries; the image
+#                                          # is built elsewhere (CI)
 # =============================================================================
 
 set -euo pipefail
@@ -26,6 +28,7 @@ cd "$ROOT"
 VERSION=""
 IMAGE_TAG="local"
 SKIP_AGENTS="false"
+NO_IMAGE="false"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -34,7 +37,8 @@ while [ $# -gt 0 ]; do
     --version) VERSION="${2:-}"; shift 2 ;;
     --tag)     IMAGE_TAG="${2:-}"; shift 2 ;;
     --skip-agents) SKIP_AGENTS="true"; shift ;;
-    -h|--help) sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --no-image) NO_IMAGE="true"; shift ;;
+    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -112,6 +116,11 @@ for arch in amd64 arm64; do
       -o "../server-prebuilt/patchmon-server-linux-${arch}" ./cmd/server )
   echo "    linux/${arch}"
 done
+
+if [ "$NO_IMAGE" = "true" ]; then
+  echo "==> Binaries ready, skipping the image"
+  exit 0
+fi
 
 echo "==> Building image patchmon-server:${IMAGE_TAG}"
 docker build \

@@ -261,6 +261,14 @@ docker build -f docker/server.Dockerfile --target development --provenance=false
 docker build -f docker/server.Dockerfile --provenance=false --sbom=false -t patchmon-server:latest .
 ```
 
+## Pushing to Your Own Docker Hub Account
+
+The workflow **Push image to Docker Hub** builds the server image for amd64 and arm64 and pushes it to `<your account>/patchmon-server`. It is meant for forks and only runs when you start it.
+
+1. On Docker Hub, create a personal access token with **Read & Write** access.
+2. On GitHub, open **Settings > Secrets and variables > Actions** and add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+3. Open **Actions > Push image to Docker Hub > Run workflow** and enter a version such as `2.2.0`. It must be higher than the version you run now, otherwise installed agents do not update.
+
 ## Development Commands
 
 ### Hot Reload Development
