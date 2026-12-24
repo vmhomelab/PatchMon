@@ -9,12 +9,19 @@ import {
 	Search,
 	Server,
 } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import {
+	ContainerUpdateScope,
+	UpdateContainerButton,
+} from "../../components/docker/UpdateContainer";
 import UpdateStatusBadge from "../../components/docker/UpdateStatusBadge";
+import CommandHistory from "../../components/host/CommandHistory";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import api, { adminHostsAPI, formatError } from "../../utils/api";
 import { getSourceDisplayName, shortImageId } from "../../utils/docker";
+import { hostCommandsAPI, isCommandActive } from "../../utils/hostCommandsApi";
 
 const thClass =
 	"px-3 sm:px-4 py-2 text-left text-xs font-medium text-secondary-500 dark:text-white uppercase tracking-wider whitespace-nowrap";
@@ -22,8 +29,30 @@ const tdClass = "px-3 sm:px-4 py-2 whitespace-nowrap text-sm";
 const linkClass =
 	"font-medium text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300";
 
-const HostDetail = () => {
-	const { id } = useParams();
+const UpdateHistory = ({ hostId }) => {
+	const [openId, setOpenId] = useState(null);
+	const { data } = useQuery({
+		queryKey: ["host-commands", hostId, "list"],
+		queryFn: () => hostCommandsAPI.list(hostId),
+		refetchInterval: (query) =>
+			(query.state.data?.commands || []).some(isCommandActive) ? 2000 : 15000,
+	});
+	const updates = (data?.commands || []).filter(
+		(c) => c.kind === "docker_update",
+	);
+	if (updates.length === 0) return null;
+	return (
+		<CommandHistory
+			title="Container updates"
+			hostId={hostId}
+			commands={updates}
+			openId={openId}
+			setOpenId={setOpenId}
+		/>
+	);
+};
+
+const HostView = ({ id, onUpdate }) => {
 	const { canManageHosts } = useAuth();
 	const toast = useToast();
 
@@ -273,7 +302,13 @@ const HostDetail = () => {
 							>
 								{container.image_name}:{container.image_tag}
 							</p>
-							<UpdateStatusBadge status={container.update_status} />
+							<div className="flex items-center justify-between gap-2">
+								<UpdateStatusBadge status={container.update_status} />
+								<UpdateContainerButton
+									container={{ ...container, host_id: id }}
+									onClick={onUpdate}
+								/>
+							</div>
 						</div>
 					))}
 				</div>
@@ -325,13 +360,19 @@ const HostDetail = () => {
 										<UpdateStatusBadge status={container.update_status} />
 									</td>
 									<td className={`${tdClass} font-medium`}>
-										<Link
-											to={`/docker/containers/${container.id}`}
-											className={`${linkClass} inline-flex items-center`}
-										>
-											View
-											<ExternalLink className="ml-1 h-4 w-4" />
-										</Link>
+										<div className="flex items-center gap-3">
+											<Link
+												to={`/docker/containers/${container.id}`}
+												className={`${linkClass} inline-flex items-center`}
+											>
+												View
+												<ExternalLink className="ml-1 h-4 w-4" />
+											</Link>
+											<UpdateContainerButton
+												container={{ ...container, host_id: id }}
+												onClick={onUpdate}
+											/>
+										</div>
 									</td>
 								</tr>
 							))}
@@ -339,6 +380,8 @@ const HostDetail = () => {
 					</table>
 				</div>
 			</div>
+
+			<UpdateHistory hostId={id} />
 
 			{/* Images */}
 			<div className="card">
@@ -450,6 +493,15 @@ const HostDetail = () => {
 				</div>
 			</div>
 		</div>
+	);
+};
+
+const HostDetail = () => {
+	const { id } = useParams();
+	return (
+		<ContainerUpdateScope>
+			{(openUpdate) => <HostView id={id} onUpdate={openUpdate} />}
+		</ContainerUpdateScope>
 	);
 };
 

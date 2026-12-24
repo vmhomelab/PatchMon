@@ -280,7 +280,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	// for the stop-run endpoint. Kept as optional dependencies so unrelated
 	// call-sites don't need to thread them.
 	patchingHandler.SetStreamDependencies(patchstream.NewHub(), registry)
-	hostCommandsHandler := handler.NewHostCommandsHandler(store.NewHostCommandsStore(dbProvider), hostsStore, permissionsStore, auditLogsStore, registry, log)
+	hostCommandsHandler := handler.NewHostCommandsHandler(store.NewHostCommandsStore(dbProvider), hostsStore, dockerStore, permissionsStore, auditLogsStore, registry, log)
 	inventoryHandler := handler.NewInventoryHandler(store.NewInventoryStore(dbProvider))
 	windowsUpdatesHandler := handler.NewWindowsUpdatesHandler(hostsStore, dbProvider)
 
@@ -668,7 +668,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			// Host commands. Cancel checks the permission for the kind of command itself.
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-commands", hostCommandsHandler.List)
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-commands/{id}", hostCommandsHandler.Get)
-			r.With(middleware.RequireAnyPermission(permissionsStore, "can_run_scripts", "can_manage_hosts", "can_manage_patching")).Post("/host-commands/{id}/cancel", hostCommandsHandler.Cancel)
+			r.With(middleware.RequireAnyPermission(permissionsStore, "can_run_scripts", "can_manage_hosts", "can_manage_patching", "can_manage_docker")).Post("/host-commands/{id}/cancel", hostCommandsHandler.Cancel)
 			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore)).Post("/host-commands/powershell", hostCommandsHandler.RunPowerShell)
 			r.With(middleware.RequirePermission("can_manage_hosts", permissionsStore)).Post("/host-commands/reboot", hostCommandsHandler.Reboot)
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Post("/host-commands/uninstall-update", hostCommandsHandler.UninstallUpdate)
@@ -742,6 +742,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("docker")).Get("/docker/containers", dockerHandler.ListContainers)
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("docker")).Get("/docker/containers/{id}", dockerHandler.GetContainer)
 			r.With(middleware.RequirePermission("can_manage_docker", permissionsStore), hostctx.RequireModule("docker")).Delete("/docker/containers/{id}", dockerHandler.DeleteContainer)
+			r.With(middleware.RequirePermission("can_manage_docker", permissionsStore), hostctx.RequireModule("docker")).Post("/docker/containers/{id}/update", hostCommandsHandler.UpdateContainer)
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("docker")).Get("/docker/images", dockerHandler.ListImages)
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("docker")).Get("/docker/images/{id}", dockerHandler.GetImage)
 			r.With(middleware.RequirePermission("can_manage_docker", permissionsStore), hostctx.RequireModule("docker")).Delete("/docker/images/{id}", dockerHandler.DeleteImage)

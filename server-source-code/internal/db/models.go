@@ -368,6 +368,8 @@ type HostCommand struct {
 	CreatedAt         pgtype.Timestamp `json:"created_at"`
 	StartedAt         pgtype.Timestamp `json:"started_at"`
 	CompletedAt       pgtype.Timestamp `json:"completed_at"`
+	ContainerID       string           `json:"container_id"`
+	ContainerName     string           `json:"container_name"`
 }
 
 type HostGroup struct {

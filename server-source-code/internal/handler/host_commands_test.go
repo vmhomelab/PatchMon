@@ -66,17 +66,19 @@ func newHostCommandFixture(t *testing.T) *hostCommandFixture {
 	for _, p := range []models.RolePermission{
 		{Role: "scripts", CanViewHosts: true, CanRunScripts: true},
 		{Role: "patcher", CanViewHosts: true, CanManagePatching: true},
+		{Role: "docker", CanViewHosts: true, CanManageDocker: true},
 	} {
 		if err := perms.UpsertRole(context.Background(), &p); err != nil {
 			t.Fatal(err)
 		}
 	}
-	h := NewHostCommandsHandler(store.NewHostCommandsStore(d), store.NewHostsStore(d), perms, store.NewAuditLogsStore(d), f.agents, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := NewHostCommandsHandler(store.NewHostCommandsStore(d), store.NewHostsStore(d), store.NewDockerStore(d), perms, store.NewAuditLogsStore(d), f.agents, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	f.router = chi.NewRouter()
 	f.router.Post("/powershell", h.RunPowerShell)
 	f.router.Post("/reboot", h.Reboot)
 	f.router.Post("/uninstall-update", h.UninstallUpdate)
 	f.router.Post("/unblock-update", h.UnblockUpdate)
+	f.router.Post("/containers/{id}/update", h.UpdateContainer)
 	f.router.Get("/commands", h.List)
 	f.router.Get("/commands/{id}", h.Get)
 	f.router.Post("/commands/{id}/cancel", h.Cancel)
@@ -280,5 +282,43 @@ func TestLostHostCommandsFail(t *testing.T) {
 		if _, c := f.do("GET", "/commands/"+id, "admin", "", nil); c["status"] != want {
 			t.Errorf("status = %v, want %s (%v)", c["status"], want, c["error_message"])
 		}
+	}
+}
+
+func TestDockerContainerUpdateCommand(t *testing.T) {
+	f := newHostCommandFixture(t)
+	add := func(host string, stale bool) string {
+		id := uuid.New().String()
+		if _, err := f.d.Exec(context.Background(), `INSERT INTO docker_containers (id, host_id, container_id, name, image_name, status, created_at, updated_at, image_stale) VALUES ($1, $2, $3, 'web', 'nginx', 'running', NOW(), NOW(), $4)`,
+			id, host, "docker-"+id, stale); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	current, outdated := add(f.linux, false), add(f.linux, true)
+
+	if code, _ := f.do("POST", "/containers/missing/update", "docker", "", nil); code != http.StatusNotFound {
+		t.Errorf("unknown container = %d", code)
+	}
+	if code, out := f.do("POST", "/containers/"+current+"/update", "docker", "", nil); code != http.StatusConflict {
+		t.Errorf("a container without a known update = %d %v", code, out)
+	}
+	code, out := f.do("POST", "/containers/"+outdated+"/update", "docker", "", nil)
+	if code != http.StatusAccepted {
+		t.Fatalf("update = %d %v", code, out)
+	}
+	id := out["commands"].([]any)[0].(map[string]any)["id"].(string)
+	if _, cmd := f.do("POST", "/agent/"+id+"/claim", "", f.linux, nil); cmd["kind"] != "docker_update" || cmd["container_id"] != "docker-"+outdated {
+		t.Errorf("claim = %v", cmd)
+	}
+	if code, _ := f.do("POST", "/commands/"+id+"/cancel", "docker", "", nil); code != http.StatusConflict {
+		t.Errorf("a running update was cancelled: %d", code)
+	}
+	f.do("POST", "/agent/"+id+"/output", "", f.linux, map[string]any{"stage": "completed", "output": "log lines"})
+	if _, c := f.do("GET", "/commands/"+id, "docker", "", nil); c["output"] != "log lines" || c["container_name"] != "web" || c["status"] != "completed" {
+		t.Errorf("result = %v", c)
+	}
+	if _, c := f.do("GET", "/commands/"+id, "patcher", "", nil); c["output"] != "" || c["output_hidden"] != true {
+		t.Errorf("another role sees the output: %v", c)
 	}
 }

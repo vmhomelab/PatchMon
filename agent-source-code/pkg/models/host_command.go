@@ -6,6 +6,7 @@ const (
 	HostCommandReboot          = "reboot"
 	HostCommandUninstallUpdate = "uninstall_update"
 	HostCommandUnblockUpdate   = "unblock_update"
+	HostCommandDockerUpdate    = "docker_update"
 )
 
 // Stages of a command result. Progress output is appended; a final stage replaces it.
@@ -23,6 +24,7 @@ type HostCommand struct {
 	Script         string `json:"script,omitempty"`
 	KB             string `json:"kb,omitempty"`
 	BlockReinstall bool   `json:"block_reinstall,omitempty"`
+	ContainerID    string `json:"container_id,omitempty"`
 	TimeoutSeconds int    `json:"timeout_seconds"`
 	DelaySeconds   int    `json:"delay_seconds"`
 }

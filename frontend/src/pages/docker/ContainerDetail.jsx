@@ -7,14 +7,16 @@ import {
 	RefreshCw,
 	Server,
 } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+	ContainerUpdateScope,
+	UpdateContainerButton,
+} from "../../components/docker/UpdateContainer";
 import UpdateStatusBadge from "../../components/docker/UpdateStatusBadge";
 import api, { formatRelativeTime } from "../../utils/api";
 import { getSourceDisplayName, shortImageId } from "../../utils/docker";
 
-const ContainerDetail = () => {
-	const { id } = useParams();
-
+const ContainerView = ({ id, onUpdate }) => {
 	const { data, isLoading, error } = useQuery({
 		queryKey: ["docker", "container", id],
 		queryFn: async () => {
@@ -108,6 +110,13 @@ const ContainerDetail = () => {
 						<p className="mt-1 text-sm text-secondary-600 dark:text-white">
 							Container ID: {container.container_id.substring(0, 12)}
 						</p>
+					</div>
+					<div className="ml-auto pl-4">
+						<UpdateContainerButton
+							container={{ ...container, host_id: container.host?.id }}
+							onClick={onUpdate}
+							className="btn-primary inline-flex items-center gap-2"
+						/>
 					</div>
 				</div>
 			</div>
@@ -378,6 +387,33 @@ const ContainerDetail = () => {
 				</div>
 			)}
 		</div>
+	);
+};
+
+const ContainerDetail = () => {
+	const { id } = useParams();
+	const navigate = useNavigate();
+
+	// An update replaces the container, so its page has a new address afterwards.
+	const openReplacement = async (updated, ended) => {
+		if (!ended) return;
+		try {
+			const { data } = await api.get("/docker/containers", {
+				params: { hostId: updated.host_id, search: updated.name, limit: 100 },
+			});
+			const current = data.containers.find((c) => c.name === updated.name);
+			if (current && current.id !== id) {
+				navigate(`/docker/containers/${current.id}`, { replace: true });
+			}
+		} catch {
+			// The page itself reports when the container cannot be loaded.
+		}
+	};
+
+	return (
+		<ContainerUpdateScope onClosed={openReplacement}>
+			{(openUpdate) => <ContainerView id={id} onUpdate={openUpdate} />}
+		</ContainerUpdateScope>
 	);
 };
 

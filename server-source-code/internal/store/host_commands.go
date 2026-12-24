@@ -16,6 +16,7 @@ const (
 	HostCommandReboot          = "reboot"
 	HostCommandUninstallUpdate = "uninstall_update"
 	HostCommandUnblockUpdate   = "unblock_update"
+	HostCommandDockerUpdate    = "docker_update"
 )
 
 // Statuses of a host command.
@@ -55,6 +56,8 @@ type NewHostCommand struct {
 	Script         string
 	KB             string
 	BlockReinstall bool
+	ContainerID    string
+	ContainerName  string
 	TimeoutSeconds int32
 	DelaySeconds   int32
 	UserID         string
@@ -74,6 +77,8 @@ func (s *HostCommandsStore) Create(ctx context.Context, hostID string, c NewHost
 		TimeoutSeconds:    c.TimeoutSeconds,
 		DelaySeconds:      c.DelaySeconds,
 		TriggeredByUserID: nilIfEmpty(c.UserID),
+		ContainerID:       c.ContainerID,
+		ContainerName:     c.ContainerName,
 	}); err != nil {
 		return "", err
 	}
