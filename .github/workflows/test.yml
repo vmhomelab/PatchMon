@@ -390,7 +390,7 @@ jobs:
         working-directory: agent-source-code
         env:
           PATCHMON_WINDOWS_INTEGRATION: "1"
-        run: go test -count=1 -timeout 30m -v ./internal/packages/... ./internal/winexec/... ./internal/repositories/... ./internal/system/...
+        run: go test -count=1 -timeout 30m -v ./internal/packages/... ./internal/winexec/... ./internal/repositories/... ./internal/system/... ./internal/hardware/...
 
       # Runs the installer's certificate bypass in Windows PowerShell 5.1 against
       # a server with a self-signed certificate.
