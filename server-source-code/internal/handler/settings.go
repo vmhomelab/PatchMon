@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/PatchMon/PatchMon/server-source-code/internal/agentregistry"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/ai"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/config"
 	hostctx "github.com/PatchMon/PatchMon/server-source-code/internal/context"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/middleware"
@@ -258,6 +259,7 @@ func (h *SettingsHandler) AIStatus(w http.ResponseWriter, r *http.Request) {
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"ai_enabled":     false,
 			"ai_api_key_set": false,
+			"ai_configured":  false,
 		})
 		return
 	}
@@ -273,6 +275,7 @@ func (h *SettingsHandler) AIStatus(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, map[string]interface{}{
 		"ai_enabled":     s.AiEnabled,
 		"ai_api_key_set": apiKeySet,
+		"ai_configured":  ai.CheckConfigured(s) == nil && apiKeySet == (s.AiAPIKey != nil && *s.AiAPIKey != ""),
 	})
 }
 
@@ -1129,8 +1132,8 @@ func applySettingsUpdate(s *models.Settings, req map[string]interface{}, enc *ut
 		s.AiEnabled = v
 	}
 	if v, ok := getReqString(req, "ai_provider", "aiProvider"); ok {
-		if v == "openrouter" || v == "anthropic" || v == "openai" || v == "gemini" {
-			s.AiProvider = v
+		if ai.IsProvider(v) {
+			ai.SetProvider(s, v)
 		}
 	}
 	if v, ok := getReqString(req, "ai_model", "aiModel"); ok {

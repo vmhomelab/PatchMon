@@ -766,13 +766,18 @@ export const searchAPI = {
 };
 
 // AI Terminal Assistant API
+// Must exceed the server's 130s limit: a self-hosted model can be slow, and its
+// first answer waits until the model is loaded.
+const AI_TIMEOUT_MS = 135000;
+
 export const aiAPI = {
 	getStatus: () => api.get("/ai/status"), // Available to all authenticated users
 	getProviders: () => api.get("/ai/providers"),
 	getSettings: () => api.get("/ai/settings"), // Admin only
 	updateSettings: (data) => api.put("/ai/settings", data),
-	testConnection: () => api.post("/ai/test"),
-	assist: (data) => api.post("/ai/assist", data),
+	getModels: () => api.get("/ai/models", { timeout: 15000 }), // Admin only
+	testConnection: () => api.post("/ai/test", null, { timeout: AI_TIMEOUT_MS }),
+	assist: (data) => api.post("/ai/assist", data, { timeout: AI_TIMEOUT_MS }),
 	complete: (data) => api.post("/ai/complete", data),
 };
 

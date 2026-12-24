@@ -312,7 +312,7 @@ Auto-enrolment tokens and per-integration API credentials:
 **Path:** `/settings/ai-terminal`
 **Requires:** `ai` module (Max tier)
 
-Configure the AI provider used by the in-browser SSH terminal's assist feature. Supported providers: OpenAI, Anthropic, Google Gemini, OpenRouter. Credentials are encrypted at rest using `AI_ENCRYPTION_KEY` (see Environment Variables Reference). The page includes a "Test connection" button so you can confirm the key works before saving.
+Configure the AI provider used by the in-browser SSH terminal's assist feature. Supported providers: OpenAI, Anthropic, Google Gemini, OpenRouter, and self-hosted models through Ollama or any OpenAI-compatible server. Credentials are encrypted at rest using `AI_ENCRYPTION_KEY` (see Environment Variables Reference). The page includes a "Test connection" button so you can confirm the key works before saving.
 
 ---
 
@@ -4877,13 +4877,13 @@ Server logs include `rdp-ticket` and `rdp session opened` lines with the session
 
 The **AI Terminal Assistant** is an optional chat panel inside PatchMon's [Web SSH Terminal](#web-ssh-terminal). Operators open it alongside the terminal to ask questions about what they are seeing ("why did `apt` fail?", "how do I restart this service?", "explain this stack trace") and get answers from an LLM of their choice. The assistant can also turn code snippets in its replies into paste-to-terminal actions, so you stay inside a single window.
 
-The assistant uses PatchMon as a proxy to a supported third-party AI provider (OpenRouter, Anthropic, OpenAI, or Google Gemini). The provider, model, and API key are configured once at the system level; individual operators don't have to set anything up.
+The assistant uses PatchMon as a proxy to a supported third-party AI provider (OpenRouter, Anthropic, OpenAI, or Google Gemini) or to a model you host yourself (see [Local models](#ai-local-models)). The provider, model, and API key are configured once at the system level; individual operators don't have to set anything up.
 
 Web SSH shipped in 1.4.0, and the AI assistant in the same release.
 
 ### Supported providers
 
-Four providers are supported in 2.0, each with a curated list of models:
+Four cloud providers are supported, each with a curated list of models:
 
 | Provider | Default model | Additional models |
 |----------|---------------|-------------------|
@@ -4893,6 +4893,13 @@ Four providers are supported in 2.0, each with a curated list of models:
 | **Google Gemini** | `gemini-3.5-flash-lite` | Gemini 3.6 Flash, Gemini 3.8 Flash |
 
 If a saved model has since been retired by its provider, PatchMon uses that provider's default model instead, so the assistant keeps working without you re-saving the settings. A saved model that is no longer in the list but still served by its provider (for example Gemini 2.5, which Google now offers only to accounts that used it before) stays selected until you pick another.
+
+Two more options connect to models you host yourself. Their model list comes from your server:
+
+| Provider | Use it for |
+|----------|------------|
+| **Ollama (local)** | An [Ollama](https://ollama.com) server with any model it runs, such as Llama, Qwen, Mistral or Hermes |
+| **OpenAI-compatible server (local)** | LM Studio, vLLM, llama.cpp, Hermes Agent, and other servers that offer `/v1/chat/completions` |
 
 Pick one provider per PatchMon deployment. To change providers, edit the AI settings. The API key is cleared automatically when you switch, and you'll be asked to enter a new one for the new provider.
 
@@ -4919,7 +4926,7 @@ Use the **Provider** dropdown. The **Model** dropdown below it repopulates with 
 
 #### 2. Enter your API key
 
-Each provider issues its own key:
+For a local model, follow [Local models](#ai-local-models) instead. Each cloud provider issues its own key:
 
 | Provider | Get your key from |
 |----------|-------------------|
@@ -4939,6 +4946,40 @@ Click **Test Connection**. The server sends a one-sentence round-trip to the con
 #### 4. Enable the assistant
 
 Flip the **Enable AI Assistant** toggle at the top of the page. Until this is on, the chat panel inside the SSH terminal is hidden for everyone.
+
+### Local models {#ai-local-models}
+
+1. Choose **Ollama (local)** or **OpenAI-compatible server (local)** as the provider.
+2. Enter the **Server URL** and click **Save**. PatchMon adds `/v1` when the address has no path.
+
+   | Server | Typical address |
+   |--------|-----------------|
+   | Ollama | `http://192.168.1.50:11434` |
+   | LM Studio | `http://192.168.1.50:1234` |
+   | vLLM | `http://192.168.1.50:8000` |
+   | llama.cpp (`llama-server`) | `http://192.168.1.50:8080` |
+   | Hermes Agent | `http://192.168.1.50:8642` |
+
+3. Pick a **Model**. PatchMon loads the list from your server; if the server offers none, type the name.
+4. Enter an **API Key** only if your server asks for one.
+5. Click **Test Connection**, then turn on **Enable AI Assistant**.
+
+**The PatchMon server opens the connection, not your browser.** If PatchMon runs in Docker, `localhost` means the PatchMon container. Use the IP address of the machine that runs the model. If the model runs on the Docker host itself, `http://host.docker.internal:11434` also works; the supplied `docker-compose.yml` maps that name. In an older compose file, add this to the `server` service:
+
+```yaml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
+
+**Ollama only listens on 127.0.0.1 by default.** Set `OLLAMA_HOST=0.0.0.0:11434` on its machine so PatchMon can reach it, and restrict the port with a firewall, because Ollama has no login of its own. The other servers have similar settings for the listening address.
+
+**Context window.** The assistant sends up to about 3 000 characters of terminal output plus the chat history. If answers ignore what is on the screen, raise Ollama's context window with `OLLAMA_CONTEXT_LENGTH=8192`.
+
+**Speed.** The first answer can take a while because the model has to be loaded. PatchMon waits up to 2 minutes. If a reverse proxy in front of PatchMon gives up earlier (nginx waits 60 seconds by default), raise its read timeout.
+
+**Hermes models and Hermes Agent are different things.** The Hermes models from Nous Research run in Ollama like any other model. Hermes Agent is a separate program that needs its API server enabled and an API key. It can run commands on its own machine while it answers, and PatchMon sends it terminal output, so for the terminal assistant a plain model is the safer choice.
+
+Addresses in the link-local range (`169.254.0.0/16`), which includes cloud metadata services, are rejected, and redirects are not followed.
 
 ### Using the assistant in a terminal
 
@@ -4961,7 +5002,7 @@ Each request to `/api/v1/ai/assist` includes:
 - The **conversation history**: up to the last 10 messages (user + assistant) from the current chat session, each trimmed to 2 000 characters.
 - The **question**: your current message, 1–2 000 characters.
 
-The question is then proxied to the provider you configured (OpenRouter, Anthropic, OpenAI, or Gemini). PatchMon does not retain the request beyond the normal server access log.
+The question is then proxied to the provider or local server you configured. PatchMon does not retain the request beyond the normal server access log.
 
 Command-completion requests (when you pause while typing into the terminal, if completion is enabled) send:
 
@@ -4971,10 +5012,11 @@ Command-completion requests (when you pause while typing into the terminal, if c
 
 #### Privacy considerations
 
-- Terminal output you capture in the buffer **is** sent to the third-party provider as context. If you've just run a command that shows sensitive data (API keys, secrets, customer data), clear the terminal or don't ask the assistant about it.
+- Terminal output you capture in the buffer **is** sent to the configured provider as context. With a local model it goes only to the server you entered. If you've just run a command that shows sensitive data (API keys, secrets, customer data), clear the terminal or don't ask the assistant about it.
 - Your provider's terms of service govern what they may do with the request. Review the provider's data-processing policy before enabling on production hosts. OpenRouter, Anthropic, OpenAI, and Gemini all publish policies.
 - API key secrecy: keys are encrypted at rest and never echoed back over the API. Admins with database access could still read the encrypted value; rotate `SESSION_SECRET` carefully.
-- All provider traffic leaves the PatchMon server over HTTPS directly to the provider's endpoint. PatchMon does not route it through any intermediate service.
+- Traffic to a local model uses the address you entered. With `http://` it is not encrypted, so keep it inside a network you trust.
+- All cloud provider traffic leaves the PatchMon server over HTTPS directly to the provider's endpoint. PatchMon does not route it through any intermediate service.
 
 If these trade-offs are not acceptable for a particular environment, leave the assistant disabled. The normal SSH terminal works fine without it.
 
@@ -4992,7 +5034,7 @@ Rate limiting is per PatchMon user, not per IP. It exists to protect your provid
 - Per-message trim: 2 000 characters.
 - Completion input: 2–500 characters.
 - Completion context: 5 000 characters.
-- `max_tokens` per assistant reply: **1024**.
+- `max_tokens` per assistant reply: **1024**; **4096** for local models, whose reasoning counts against the limit.
 - Assistant `temperature`: **0.7** (creative but focused).
 - Completion `temperature`: **0.3** (conservative).
 
@@ -5008,10 +5050,12 @@ These values match the product defaults in `internal/ai/service.go` and are not 
 
 | Symptom | Likely cause |
 |---------|-------------|
-| AI panel does not appear in the terminal | AI module not included in your subscription, or AI not enabled in settings, or no API key set. |
+| AI panel does not appear in the terminal | AI module not included in your subscription, or AI not enabled in settings, or no API key set (for a local model: no server URL or model). |
 | *"AI assistant is not enabled"* in the panel | Toggle is off in settings. |
 | *"AI API key not configured"* | Key field is empty or decryption failed. Re-enter the key. |
 | *"Rate limit exceeded. Please wait a moment."* | 30 requests/minute cap hit for your user. Back off and retry. |
+| *"could not reach the AI server"* | Wrong address, a firewall, or the model server only listens on `127.0.0.1`. From Docker, do not use `localhost`. |
+| *"the AI server did not answer in time"* | The model is too large for the hardware. Try a smaller one. |
 | Test connection fails with `401` from provider | API key is wrong or revoked. Re-issue and re-enter. |
 | Test connection fails with `404 model not found` | The model listed in PatchMon is not available on your account. Switch to a different model in the dropdown. |
 | Replies are truncated mid-sentence | Response hit the 1024-token cap. Ask a narrower follow-up or paste a smaller context. |

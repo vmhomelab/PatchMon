@@ -34,6 +34,9 @@ services:
     environment:
       # guacd runs in this container's network namespace (see the guacd service).
       GUACD_ADDRESS: "127.0.0.1:4822"
+    # Lets the server reach services on the Docker host, such as a local AI model.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${PORT:-3000}:${PORT:-3000}"
     networks:
