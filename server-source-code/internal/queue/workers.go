@@ -573,6 +573,8 @@ const undispatchedPatchRunExpiry = 24 * time.Hour
 
 var undispatchedPatchRunExpiredMsg = "Marked as timed_out: the run was not dispatched to the agent within 24 hours of becoming due"
 
+const scriptsNotPickedUpMsg = "The agent did not start the run, so nothing was installed. It is too old for scripts before and after patching and needs an update."
+
 // PatchRunCleanupHandler handles patch-run-cleanup jobs.
 type PatchRunCleanupHandler struct {
 	defaultDB *database.DB
@@ -630,6 +632,13 @@ func (h *PatchRunCleanupHandler) resolveStallTimeoutMin() int {
 }
 
 func (h *PatchRunCleanupHandler) cleanupDB(ctx context.Context, d *database.DB, stallMin int, contextHost string) error {
+	unclaimed, err := d.Queries.FailUnclaimedPatchRuns(ctx, scriptsNotPickedUpMsg)
+	if err != nil {
+		return err
+	}
+	for _, r := range unclaimed {
+		h.logTimedOut(contextHost, "scripts_not_claimed", r.ID, r.HostID, r.HostName, stallMin)
+	}
 	// Inactivity window, not total runtime: the query matches on updated_at,
 	// which every streamed progress chunk bumps. A run that is still producing
 	// output is never swept, however long it takes.

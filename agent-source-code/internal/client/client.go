@@ -4,6 +4,7 @@ package client
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -487,6 +488,36 @@ func (c *Client) ClaimHostCommand(ctx context.Context, id string) (*models.HostC
 func (c *Client) SendHostCommandOutput(ctx context.Context, id string, out models.HostCommandOutput) error {
 	url := fmt.Sprintf("%s/api/%s/agent-commands/%s/output", c.config.PatchmonServer, c.config.APIVersion, id)
 	return c.postPatchJSON(ctx, url, out, "command output")
+}
+
+// ClaimPatchScripts fetches the scripts of a patch run. The server hands them out once, and
+// only while the run is active.
+func (c *Client) ClaimPatchScripts(ctx context.Context, patchRunID string) ([]models.PatchScript, error) {
+	var body struct {
+		Scripts []models.PatchScript `json:"scripts"`
+	}
+	resp, err := c.client.R().
+		SetContext(ctx).
+		SetHeader("X-API-ID", c.credentials.APIID).
+		SetHeader("X-API-KEY", c.credentials.APIKey).
+		SetResult(&body).
+		Post(fmt.Sprintf("%s/api/%s/patching/runs/%s/scripts/claim", c.config.PatchmonServer, c.config.APIVersion, patchRunID))
+	if err != nil {
+		return nil, fmt.Errorf("patch script request failed: %w", err)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("patch script request failed with status %d: %s", resp.StatusCode(), truncateResponse(resp.String(), 200))
+	}
+	if len(body.Scripts) == 0 {
+		return nil, errors.New("the server sent no scripts")
+	}
+	return body.Scripts, nil
+}
+
+// SendPatchScriptOutput reports the start, progress or result of a script of a patch run.
+func (c *Client) SendPatchScriptOutput(ctx context.Context, patchRunID, phase string, out models.HostCommandOutput) error {
+	url := fmt.Sprintf("%s/api/%s/patching/runs/%s/scripts/%s", c.config.PatchmonServer, c.config.APIVersion, patchRunID, phase)
+	return c.postPatchJSON(ctx, url, out, "patch script output")
 }
 
 func (c *Client) postPatchJSON(ctx context.Context, url string, body interface{}, what string) error {

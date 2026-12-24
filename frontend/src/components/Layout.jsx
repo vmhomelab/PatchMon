@@ -331,6 +331,7 @@ const Layout = ({ children }) => {
 							? getRequiredTier("patching_policies")
 							: null,
 					},
+					{ name: "Scripts", href: "/patching?tab=scripts" },
 				];
 				opsItems.push({
 					name: "Patching",

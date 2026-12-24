@@ -1948,6 +1948,12 @@ UPDATE patch_runs
 SET status = 'timed_out', error_message = $1, completed_at = NOW(), updated_at = NOW()
 WHERE patch_runs.status = 'running'
   AND patch_runs.updated_at < $2
+  -- A script before or after patching, such as a backup, may be silent up to its own time limit.
+  AND NOT EXISTS (
+      SELECT 1 FROM patch_run_scripts s
+      WHERE s.patch_run_id = patch_runs.id AND s.status = 'running'
+        AND s.started_at > NOW() - make_interval(secs => s.timeout_seconds) - INTERVAL '10 minutes'
+  )
 RETURNING id, host_id, (SELECT COALESCE(NULLIF(h.friendly_name, ''), h.hostname, '') FROM hosts h WHERE h.id = patch_runs.host_id)::text AS host_name
 `
 

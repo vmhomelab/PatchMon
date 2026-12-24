@@ -88,3 +88,22 @@ export const hasExtraDependencies = (run) =>
 export const runInitiator = (run) =>
 	run?.triggered_by_username ||
 	(run?.schedule_name ? `Schedule: ${run.schedule_name}` : "");
+
+const AFTER_SCRIPT_START_MS = 5 * 60 * 1000;
+
+/**
+ * True while a script of the run is running or can still start. After a user has stopped
+ * a run, the script after patching starts once the host has ended the installation.
+ */
+export function scriptsUnfinished(run) {
+	const scripts = run?.scripts || [];
+	if (scripts.some((s) => s.status === "running")) return true;
+	const before = scripts.find((s) => s.phase === "before");
+	const after = scripts.find((s) => s.phase === "after");
+	return (
+		run?.status === "cancelled" &&
+		after?.status === "pending" &&
+		(before ? before.status === "completed" : run.started_at) &&
+		Date.now() - Date.parse(run.completed_at) < AFTER_SCRIPT_START_MS
+	);
+}

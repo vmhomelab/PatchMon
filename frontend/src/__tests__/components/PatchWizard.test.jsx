@@ -31,6 +31,10 @@ vi.mock("../../contexts/ToastContext", () => ({
 	}),
 }));
 
+vi.mock("../../contexts/AuthContext", () => ({
+	useAuth: () => ({ canRunScripts: () => true }),
+}));
+
 vi.mock("../../utils/api", () => ({
 	formatDate: (value) => String(value),
 	packagesAPI: { getHosts: vi.fn() },
@@ -41,6 +45,9 @@ vi.mock("../../utils/patchingApi", () => ({
 		trigger: vi.fn(),
 		approveRun: vi.fn(),
 		getPreviewRun: vi.fn(),
+		getScriptSets: vi.fn(async () => [
+			{ id: "set1", name: "Backup", has_unix: true, has_windows: true },
+		]),
 	},
 	pollDryRunUntilDone: vi.fn(),
 	STILL_RUNNING_MESSAGE: "Validation is still running on the host.",
@@ -1299,5 +1306,38 @@ describe("PatchWizard validation lifecycle", () => {
 				).toBeInTheDocument(),
 			);
 		});
+	});
+});
+
+describe("PatchWizard scripts", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		patchingAPI.getPreviewRun.mockResolvedValue({});
+	});
+
+	it("sends the chosen scripts with every run", async () => {
+		patchingAPI.trigger.mockResolvedValue({ patch_run_id: "r1" });
+		renderWizard(HOSTS.slice(0, 2), { initialStep: 0 });
+		fireEvent.change(
+			await screen.findByLabelText("Scripts before and after patching"),
+			{ target: { value: "set1" } },
+		);
+		for (let next; (next = screen.queryByRole("button", { name: "Next" })); ) {
+			await clickAndSettle(next);
+		}
+		expect(screen.getByText("Backup")).toBeInTheDocument();
+		await clickAndSettle(confirmButton());
+		await waitFor(() => expect(triggeredHosts()).toEqual(["h1", "h2"]));
+		for (const call of patchingAPI.trigger.mock.calls) {
+			expect(call[4]).toEqual({ script_set_id: "set1" });
+		}
+	});
+
+	it("does not offer scripts when approving a run", async () => {
+		renderApproveWizard([{ ...HOSTS[0], validation_run_id: "v1" }], ["v1"]);
+		await act(async () => {});
+		expect(
+			screen.queryByLabelText("Scripts before and after patching"),
+		).toBeNull();
 	});
 });

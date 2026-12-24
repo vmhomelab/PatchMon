@@ -48,8 +48,10 @@ type hostCommandActions struct {
 }
 
 var windowsHostCommandActions = hostCommandActions{
-	powerShell: packages.RunPowerShellScript,
-	restart:    packages.RestartWindows,
+	powerShell: func(ctx context.Context, script string, log func(string)) (int64, error) {
+		return packages.RunPowerShellScript(ctx, script, nil, log)
+	},
+	restart: packages.RestartWindows,
 	uninstall: func(ctx context.Context, kb string, block bool, log func(string)) (bool, error) {
 		return packages.NewUpdateUninstaller(log).Uninstall(ctx, kb, block)
 	},
@@ -231,17 +233,27 @@ func powerShellDisabledMessage() string {
 
 // sendHostCommandResult keeps trying for a few minutes: a script may have restarted the network.
 func sendHostCommandResult(httpClient *client.Client, id string, result models.HostCommandOutput) {
+	if err := sendWithRetries(func(ctx context.Context) error {
+		return httpClient.SendHostCommandOutput(ctx, id, result)
+	}); err != nil {
+		logger.WithError(err).WithField("command_id", logutil.Sanitize(id)).Warn("Could not send the command result")
+	}
+}
+
+var sendRetryDelay = 15 * time.Second
+
+func sendWithRetries(send func(context.Context) error) error {
 	var err error
 	for attempt := range 5 {
-		time.Sleep(time.Duration(attempt) * 15 * time.Second)
+		time.Sleep(time.Duration(attempt) * sendRetryDelay)
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		err = httpClient.SendHostCommandOutput(ctx, id, result)
+		err = send(ctx)
 		cancel()
 		if err == nil {
-			return
+			return nil
 		}
 	}
-	logger.WithError(err).WithField("command_id", logutil.Sanitize(id)).Warn("Could not send the command result")
+	return err
 }
 
 // commandSink collects a command's output and sends what is new at intervals.

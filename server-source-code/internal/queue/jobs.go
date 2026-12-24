@@ -877,7 +877,17 @@ func (h *RunPatchHandler) ProcessTask(ctx context.Context, t *asynq.Task) error 
 			return nil
 		}
 	}
-	msg, err := json.Marshal(buildRunPatchMessage(p, run, windows, pending))
+	message := buildRunPatchMessage(p, run, windows, pending)
+	if !p.DryRun {
+		hasScripts, err := h.patchRuns.HasScripts(ctx, p.PatchRunID)
+		if err != nil {
+			return err
+		}
+		if hasScripts {
+			message["type"] = runPatchWithScriptsMessage
+		}
+	}
+	msg, err := json.Marshal(message)
 	if err != nil {
 		return err
 	}
@@ -920,6 +930,10 @@ func splitDispatchableItems(items []db.PatchRunItem) (valid []db.PatchRunItem, i
 	}
 	return valid, invalidIDs
 }
+
+// runPatchWithScriptsMessage starts a run whose scripts the agent has to fetch. Agents that do
+// not know scripts must not mistake it for a normal run and patch without the script before it.
+const runPatchWithScriptsMessage = "run_patch_with_scripts"
 
 type runPatchTarget struct {
 	Kind string `json:"kind"`

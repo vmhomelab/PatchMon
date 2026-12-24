@@ -14,6 +14,7 @@ type Querier interface {
 	AbortPendingPatchRunItems(ctx context.Context, arg AbortPendingPatchRunItemsParams) error
 	ActivateScheduledPatchRun(ctx context.Context, id string) (int64, error)
 	AppendHostCommandOutput(ctx context.Context, arg AppendHostCommandOutputParams) (int64, error)
+	AppendPatchRunScriptOutput(ctx context.Context, arg AppendPatchRunScriptOutputParams) (int64, error)
 	BlockHostUpdate(ctx context.Context, arg BlockHostUpdateParams) error
 	// Bulk insert N host_packages rows in a single statement. Replaces the legacy
 	// InsertHostPackage and InsertHostPackageWithWUA per-row inserts — one path
@@ -107,6 +108,8 @@ type Querier interface {
 	CancelActiveComplianceScansByHost(ctx context.Context, arg CancelActiveComplianceScansByHostParams) (int64, error)
 	CancelPendingHostCommand(ctx context.Context, id string) (int64, error)
 	ClaimHostCommand(ctx context.Context, arg ClaimHostCommandParams) (HostCommand, error)
+	// Hands the scripts of a running patch run to its host, once.
+	ClaimPatchRunScripts(ctx context.Context, arg ClaimPatchRunScriptsParams) ([]ClaimPatchRunScriptsRow, error)
 	// Moves a due schedule on to its next time. Matching the time the caller read makes sure
 	// that a schedule starts once, and not at all when it was edited or switched off meanwhile.
 	ClaimPatchSchedule(ctx context.Context, arg ClaimPatchScheduleParams) (int64, error)
@@ -119,6 +122,8 @@ type Querier interface {
 	ClearScheduledAt(ctx context.Context, id string) error
 	ClearUserOidcLink(ctx context.Context, id string) error
 	ConsumeTfaBackupCode(ctx context.Context, arg ConsumeTfaBackupCodeParams) (int64, error)
+	// An approved run gets the scripts that were chosen for the validated one.
+	CopyPatchRunScripts(ctx context.Context, arg CopyPatchRunScriptsParams) error
 	CountActiveAdmins(ctx context.Context) (int64, error)
 	CountActiveRepositories(ctx context.Context) (int32, error)
 	CountAdmins(ctx context.Context) (int64, error)
@@ -187,6 +192,7 @@ type Querier interface {
 	// patch_runs
 	CreatePatchRun(ctx context.Context, arg CreatePatchRunParams) error
 	CreatePatchSchedule(ctx context.Context, arg CreatePatchScheduleParams) (PatchSchedule, error)
+	CreatePatchScriptSet(ctx context.Context, arg CreatePatchScriptSetParams) (PatchScriptSet, error)
 	CreateScheduledReport(ctx context.Context, arg CreateScheduledReportParams) (ScheduledReport, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateTrustedDevice(ctx context.Context, arg CreateTrustedDeviceParams) error
@@ -231,6 +237,7 @@ type Querier interface {
 	DeletePatchRun(ctx context.Context, id string) error
 	DeletePatchRunItems(ctx context.Context, patchRunID string) error
 	DeletePatchSchedule(ctx context.Context, id string) (int64, error)
+	DeletePatchScriptSet(ctx context.Context, id string) (int64, error)
 	DeletePendingConfig(ctx context.Context, hostID string) error
 	DeletePreviousFinishedScansByHostAndProfile(ctx context.Context, arg DeletePreviousFinishedScansByHostAndProfileParams) error
 	DeleteRepositoriesByIDs(ctx context.Context, dollar_1 []string) error
@@ -253,11 +260,16 @@ type Querier interface {
 	// An agent picks a command up within seconds and always reports within its time limit, so a
 	// command past either deadline was lost, for example because the host restarted.
 	FailStaleHostCommands(ctx context.Context, arg FailStaleHostCommandsParams) error
+	// An agent fetches the scripts right after it starts a run. One that never does is too old to
+	// know them, and it has ignored the whole run.
+	FailUnclaimedPatchRuns(ctx context.Context, errorMessage string) ([]FailUnclaimedPatchRunsRow, error)
 	FindSessionByUserAndDevice(ctx context.Context, arg FindSessionByUserAndDeviceParams) (UserSession, error)
 	FindSessionByUserAndDeviceID(ctx context.Context, arg FindSessionByUserAndDeviceIDParams) (UserSession, error)
 	FindSessionWithTfaBypass(ctx context.Context, arg FindSessionWithTfaBypassParams) (FindSessionWithTfaBypassRow, error)
 	FindValidTrustedDevice(ctx context.Context, arg FindValidTrustedDeviceParams) (UserTrustedDevice, error)
 	FinishHostCommand(ctx context.Context, arg FinishHostCommandParams) (HostCommand, error)
+	// Also accepts a script whose start was never reported because the server was away.
+	FinishPatchRunScript(ctx context.Context, arg FinishPatchRunScriptParams) (int64, error)
 	GetAcceptedVersionsByUserID(ctx context.Context, userID string) ([]string, error)
 	GetAlertActionByName(ctx context.Context, name string) (AlertAction, error)
 	GetAlertByID(ctx context.Context, id string) (GetAlertByIDRow, error)
@@ -424,6 +436,7 @@ type Querier interface {
 	GetPatchRunByID(ctx context.Context, id string) (GetPatchRunByIDRow, error)
 	GetPatchRunByIDSimple(ctx context.Context, id string) (PatchRun, error)
 	GetPatchSchedule(ctx context.Context, id string) (PatchSchedule, error)
+	GetPatchScriptSet(ctx context.Context, id string) (PatchScriptSet, error)
 	GetPendingConfig(ctx context.Context, hostID string) (HostPendingConfig, error)
 	GetPendingUpdateCountsPerHost(ctx context.Context) ([]GetPendingUpdateCountsPerHostRow, error)
 	GetRecentComplianceScans(ctx context.Context) ([]GetRecentComplianceScansRow, error)
@@ -494,6 +507,7 @@ type Querier interface {
 	InsertJobHistory(ctx context.Context, arg InsertJobHistoryParams) error
 	InsertNotificationDeliveryLog(ctx context.Context, arg InsertNotificationDeliveryLogParams) (NotificationDeliveryLog, error)
 	InsertPatchRunItems(ctx context.Context, arg InsertPatchRunItemsParams) error
+	InsertPatchRunScript(ctx context.Context, arg InsertPatchRunScriptParams) error
 	InsertReleaseNotesAcceptance(ctx context.Context, arg InsertReleaseNotesAcceptanceParams) (string, error)
 	InsertScheduledReportRun(ctx context.Context, arg InsertScheduledReportRunParams) (ScheduledReportRun, error)
 	InsertSystemStatistics(ctx context.Context, arg InsertSystemStatisticsParams) error
@@ -555,6 +569,7 @@ type Querier interface {
 	ListPatchPolicyExclusions(ctx context.Context, patchPolicyID string) ([]ListPatchPolicyExclusionsRow, error)
 	ListPatchRunItemKeys(ctx context.Context, patchRunID string) ([]ListPatchRunItemKeysRow, error)
 	ListPatchRunItems(ctx context.Context, patchRunID string) ([]PatchRunItem, error)
+	ListPatchRunScripts(ctx context.Context, patchRunID string) ([]PatchRunScript, error)
 	// The 'status' filter accepts an exact status value. The pseudo-value
 	// 'active' matches the in-flight runs that block a host: queued, pending_validation, running.
 	ListPatchRuns(ctx context.Context, arg ListPatchRunsParams) ([]ListPatchRunsRow, error)
@@ -572,6 +587,7 @@ type Querier interface {
 	ListPatchRunsOrderByStatusDesc(ctx context.Context, arg ListPatchRunsOrderByStatusDescParams) ([]ListPatchRunsOrderByStatusDescRow, error)
 	ListPatchScheduleHosts(ctx context.Context, arg ListPatchScheduleHostsParams) ([]ListPatchScheduleHostsRow, error)
 	ListPatchSchedules(ctx context.Context) ([]PatchSchedule, error)
+	ListPatchScriptSets(ctx context.Context) ([]PatchScriptSet, error)
 	ListPendingPatchRunItems(ctx context.Context, patchRunID string) ([]PatchRunItem, error)
 	ListPendingSecurityUpdates(ctx context.Context, hostID string) ([]ListPendingSecurityUpdatesRow, error)
 	ListRecentPatchRuns(ctx context.Context, arg ListRecentPatchRunsParams) ([]ListRecentPatchRunsRow, error)
@@ -612,6 +628,7 @@ type Querier interface {
 	// than going on to create a second patch run and enqueue a second task.
 	MarkValidationApproved(ctx context.Context, arg MarkValidationApprovedParams) (int64, error)
 	MovePatchSchedule(ctx context.Context, arg MovePatchScheduleParams) error
+	PatchRunHasScripts(ctx context.Context, patchRunID string) (bool, error)
 	// Keeps the newest commands of a host; one still in progress is never removed.
 	PruneHostCommands(ctx context.Context, arg PruneHostCommandsParams) error
 	ReissueHostApiKey(ctx context.Context, arg ReissueHostApiKeyParams) (int64, error)
@@ -633,6 +650,7 @@ type Querier interface {
 	SetTemporaryPassword(ctx context.Context, arg SetTemporaryPasswordParams) error
 	SetupCompleted(ctx context.Context) (*bool, error)
 	SkipScheduledPatchRun(ctx context.Context, arg SkipScheduledPatchRunParams) (int64, error)
+	StartPatchRunScript(ctx context.Context, arg StartPatchRunScriptParams) (int64, error)
 	ToggleHostRepository(ctx context.Context, arg ToggleHostRepositoryParams) error
 	TouchTrustedDeviceLastUsed(ctx context.Context, arg TouchTrustedDeviceLastUsedParams) error
 	UnblockHostUpdate(ctx context.Context, arg UnblockHostUpdateParams) error
@@ -716,6 +734,7 @@ type Querier interface {
 	// a duplicate of the streamed progress.
 	UpdatePatchRunValidated(ctx context.Context, arg UpdatePatchRunValidatedParams) error
 	UpdatePatchSchedule(ctx context.Context, arg UpdatePatchScheduleParams) (PatchSchedule, error)
+	UpdatePatchScriptSet(ctx context.Context, arg UpdatePatchScriptSetParams) (PatchScriptSet, error)
 	UpdateRepository(ctx context.Context, arg UpdateRepositoryParams) error
 	UpdateScheduledReport(ctx context.Context, arg UpdateScheduledReportParams) (ScheduledReport, error)
 	UpdateScheduledReportRunTimes(ctx context.Context, arg UpdateScheduledReportRunTimesParams) error

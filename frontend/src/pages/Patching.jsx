@@ -19,6 +19,7 @@ import {
 	Server,
 	Shield,
 	Square,
+	SquareTerminal,
 	Trash2,
 	User,
 	Users,
@@ -36,6 +37,7 @@ import { CompactPackageSummary } from "../components/PackageListDisplay";
 import { PatchRunStatusBadge } from "../components/PatchRunStatusBadge";
 import PatchWizard from "../components/PatchWizard";
 import SchedulesTab from "../components/patching/SchedulesTab";
+import ScriptsTab from "../components/patching/ScriptsTab";
 import {
 	PatchingActivePolicies,
 	PatchingPendingApproval,
@@ -62,6 +64,7 @@ const PATCHING_TABS = [
 	{ id: "runs", label: "Runs & History", icon: History },
 	{ id: "schedules", label: "Schedules", icon: CalendarClock },
 	{ id: "policies", label: "Policies", icon: Shield },
+	{ id: "scripts", label: "Scripts", icon: SquareTerminal },
 ];
 
 const ValidatedBadge = () => (
@@ -78,7 +81,9 @@ const Patching = () => {
 	const { hasModule } = useAuth();
 	const policiesLocked = !hasModule("patching_policies");
 	const urlTab = searchParams.get("tab");
-	const initialTab = ["runs", "schedules", "policies"].includes(urlTab)
+	const initialTab = ["runs", "schedules", "policies", "scripts"].includes(
+		urlTab,
+	)
 		? urlTab
 		: "overview";
 	const initialStatus = searchParams.get("status") || "";
@@ -90,7 +95,7 @@ const Patching = () => {
 	useEffect(() => {
 		if (
 			urlTab &&
-			["overview", "runs", "schedules", "policies"].includes(urlTab)
+			["overview", "runs", "schedules", "policies", "scripts"].includes(urlTab)
 		) {
 			setActiveTab(urlTab);
 		}
@@ -550,6 +555,7 @@ const Patching = () => {
 				) : (
 					<PoliciesTab />
 				))}
+			{activeTab === "scripts" && <ScriptsTab />}
 
 			{/* Flow 7: Approve wizard - single-row Approve/Skip & Patch and
 			    bulk Approve selected both route through here. Step 3 only

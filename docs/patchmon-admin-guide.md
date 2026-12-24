@@ -222,7 +222,7 @@ The Roles editor is where custom roles are authored. A role is a named bundle of
 - `can_view_dashboard`, `can_view_hosts`, `can_view_users`, `can_view_packages`, `can_view_reports`, `can_view_notification_logs`
 - `can_manage_hosts`, `can_manage_users`, `can_manage_settings`, `can_manage_alerts`, `can_manage_notifications`, `can_manage_compliance`, `can_manage_patching`, `can_manage_automation`, `can_manage_docker`
 - `can_use_remote_access` (SSH terminal and RDP)
-- `can_run_scripts` (PowerShell on Windows hosts), `can_export_data`
+- `can_run_scripts` (PowerShell on Windows hosts, scripts before and after patching), `can_export_data`
 
 The `superadmin`, `admin` and `user` roles cannot be edited. The other two built-in roles, `host_manager` and `readonly`, can be edited like custom roles but cannot be deleted. The editor lets you create and edit additional roles alongside them and assign users to them, within the limits described under role escalation protection below.
 
@@ -1920,6 +1920,8 @@ The wizard has a fixed six-step sequence, but it auto-skips steps that have no d
 | 5 | **Approval** | `patch_package` only. Choose "Approve & Patch now" or "Submit for approval". Hidden in Approve mode. |
 | 6 | **Submit** | Always shown. Final per-host summary and the fire button. |
 
+The first step you see also offers [scripts before and after patching](#patch-scripts), if any exist and your role has `can_run_scripts`.
+
 Navigation is forward-only through the wizard; the **Back** button steps through enabled steps and skips the hidden ones.
 
 ---
@@ -2166,6 +2168,7 @@ A schedule installs updates regularly, without anyone starting or approving the 
 | Host groups, hosts | Who is patched. Group membership is looked up at every start, so new members are included automatically. |
 | Updates | Security updates only, or all updates. Applications on Windows (winget) are a separate choice. |
 | Restart hosts that need it afterwards | Restarts a host after a successful run if the host reports that a restart is needed. Also needs the `can_manage_hosts` permission. |
+| Scripts before and after patching | Runs [scripts](#patch-scripts) on each host around the installation. Creating, changing and starting such a schedule also needs the `can_run_scripts` permission. |
 | Skip hosts that stay offline longer than | A host that is offline at the start is patched when it comes back within this time. After that, its run is cancelled until the next time. |
 
 **Run now** starts an active schedule within a minute. The list shows the next run, what the last run did, and why hosts were skipped. The runs themselves are under **Runs & History**, with the schedule under *Initiated by*.
@@ -2181,6 +2184,35 @@ What to know before you use it:
 - When the clocks change, a schedule still runs once. A time that does not exist that night, such as 02:30, moves one hour later.
 
 Viewing schedules needs `can_view_hosts`, changing and starting them needs `can_manage_patching`. Both need the `patching_policies` module.
+
+---
+
+### Scripts Before and After Patching {#patch-scripts}
+
+PatchMon can run a script on a host right before it installs updates and another one right after, for example a backup first and a check of the services afterwards. Create the scripts under **Patching → Scripts**, then choose them in the first step of the patch wizard or in a [recurring schedule](#recurring-patch-schedules).
+
+One entry holds up to four scripts: before and after, each for Linux and FreeBSD (shell) and for Windows (PowerShell). Each host uses the ones for its operating system. **A host without a script for its operating system is patched without one.**
+
+**Every host has to allow scripts first.** Someone with administrator rights on the host sets `patch-scripts-enabled: true` in its `config.yml` and restarts the agent. The PatchMon server cannot switch it on. See the section on scripts in the Agent Configuration Reference in the operator guide.
+
+| What happens | Result |
+|---|---|
+| The host does not allow scripts, or its agent is too old | The run fails, nothing is installed |
+| The script before patching ends with an exit code other than 0, or reaches its time limit | The run fails, nothing is installed, the script after patching does not run |
+| Patching fails or is stopped | The script after patching still runs |
+| The script after patching fails | The run is marked as failed although the updates are installed. A schedule does not restart the host. |
+
+What to know before you use them:
+
+- **Scripts have full rights** on the host (root or SYSTEM). They cannot answer prompts.
+- **Do not put passwords in a script.** Scripts and their output are stored on the server and are visible to everyone with `can_run_scripts`. Other roles see only that a script ran and how it ended.
+- On Linux and FreeBSD a script runs with `/bin/sh`, or with the interpreter named in its first line, such as `#!/bin/bash`. Only the exit code of the script counts, so start it with `set -e` if any failing command should stop the run.
+- The script after patching finds the result in the environment variable `PATCHMON_PATCH_RESULT`: `completed`, `failed` or `cancelled`. Both scripts get the ID of the run in `PATCHMON_PATCH_RUN_ID`.
+- The script after patching runs **before** a restart, not after it.
+- A run keeps the scripts it was created with. Later changes only apply to new runs. A validation (dry run) never executes them.
+- Scripts that a schedule uses cannot be deleted.
+
+The scripts of a run and their output are shown on the page of the run. Creating, changing and choosing scripts, and approving a run that has some, needs `can_run_scripts`.
 
 ---
 
@@ -5149,7 +5181,7 @@ Organisation-wide control.
 | `can_manage_settings` | Manage Settings | System configuration, OIDC / SSO (the provider and role mapping also need `can_manage_superusers`), AI, alert config, enrollment tokens |
 | `can_manage_notifications` | Manage Notifications | Configure notification destinations and routing rules |
 | `can_export_data` | Export Data | Download and export data and reports |
-| `can_run_scripts` | Run PowerShell | Run PowerShell commands and scripts as SYSTEM on Windows hosts that allow it, and read their output |
+| `can_run_scripts` | Run Scripts | Run PowerShell commands on Windows hosts, and scripts before and after patching on any host, with full rights on hosts that allow it, and read their output |
 
 > **Billing:** On PatchMon Cloud there is also a `can_manage_billing` permission that governs access to the Billing page. On self-hosted instances this permission exists in the schema but the Billing page is not enabled by default.
 

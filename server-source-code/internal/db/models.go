@@ -592,6 +592,21 @@ type PatchRunItem struct {
 	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
 }
 
+type PatchRunScript struct {
+	PatchRunID     string           `json:"patch_run_id"`
+	Phase          string           `json:"phase"`
+	SetName        string           `json:"set_name"`
+	Script         string           `json:"script"`
+	TimeoutSeconds int32            `json:"timeout_seconds"`
+	Status         string           `json:"status"`
+	Output         string           `json:"output"`
+	ExitCode       *int64           `json:"exit_code"`
+	ErrorMessage   *string          `json:"error_message"`
+	ClaimedAt      pgtype.Timestamp `json:"claimed_at"`
+	StartedAt      pgtype.Timestamp `json:"started_at"`
+	CompletedAt    pgtype.Timestamp `json:"completed_at"`
+}
+
 type PatchSchedule struct {
 	ID                 string           `json:"id"`
 	Name               string           `json:"name"`
@@ -609,6 +624,19 @@ type PatchSchedule struct {
 	LastResult         []byte           `json:"last_result"`
 	CreatedAt          pgtype.Timestamp `json:"created_at"`
 	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
+	ScriptSetID        *string          `json:"script_set_id"`
+}
+
+type PatchScriptSet struct {
+	ID             string           `json:"id"`
+	Name           string           `json:"name"`
+	UnixBefore     string           `json:"unix_before"`
+	UnixAfter      string           `json:"unix_after"`
+	WindowsBefore  string           `json:"windows_before"`
+	WindowsAfter   string           `json:"windows_after"`
+	TimeoutSeconds int32            `json:"timeout_seconds"`
+	CreatedAt      pgtype.Timestamp `json:"created_at"`
+	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
 }
 
 type ReleaseNotesAcceptance struct {

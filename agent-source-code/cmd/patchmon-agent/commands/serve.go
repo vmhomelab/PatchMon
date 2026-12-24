@@ -140,8 +140,8 @@ func syncIntegrationStatus(integrationResp *models.IntegrationStatusResponse) {
 			continue
 		}
 		// Only the host's administrator may allow scripts, never the server.
-		if integrationName == powerShellIntegration {
-			logger.Warn("Ignoring the server's value for " + powerShellIntegration + ", it can only be set in config.yml")
+		if integrationName == powerShellIntegration || integrationName == patchScriptsIntegration {
+			logger.Warn("Ignoring the server's value for " + integrationName + ", it can only be set in config.yml")
 			continue
 		}
 		configEnabled := cfgManager.IsIntegrationEnabled(integrationName)
@@ -519,9 +519,9 @@ func runServiceLoop(stopCh <-chan struct{}) error {
 					defer endPatchRun()
 					var err error
 					if runtime.GOOS == "windows" {
-						err = runPatchWindows(msg.patchRunID, msg.windowsPatch, msg.patchParseError)
+						err = runPatchWindows(msg.patchRunID, msg.windowsPatch, msg.patchParseError, msg.withScripts)
 					} else {
-						err = runPatch(msg.patchRunID, msg.patchType, msg.packageNames, msg.dryRun)
+						err = runPatch(msg.patchRunID, msg.patchType, msg.packageNames, msg.dryRun, msg.withScripts)
 					}
 					switch {
 					case errors.Is(err, errPatchRunStopped):
@@ -1438,6 +1438,7 @@ type wsMsg struct {
 	patchType       string
 	packageNames    []string
 	dryRun          bool
+	withScripts     bool // Fetch the run's scripts and run them before and after patching
 	windowsPatch    packages.WindowsPatchRequest
 	patchParseError string
 	sshProxyData    string // SSH input data
@@ -1987,7 +1988,8 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 			}
 			logger.WithField("command_id", payload.CommandID).Info(payload.Type + " received")
 			dispatchWSMessage(out, wsMsg{kind: payload.Type, commandID: payload.CommandID})
-		case "run_patch":
+		case "run_patch", "run_patch_with_scripts":
+			withScripts := payload.Type == "run_patch_with_scripts"
 			if payload.PatchRunID == "" {
 				logger.Warn("run_patch missing patch_run_id")
 				continue
@@ -2022,6 +2024,7 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 					patchRunID:      payload.PatchRunID,
 					patchType:       patchType,
 					dryRun:          payload.DryRun,
+					withScripts:     withScripts,
 					windowsPatch:    req,
 					patchParseError: parseErr,
 				})
@@ -2063,6 +2066,7 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 				patchType:    patchType,
 				packageNames: packageNames,
 				dryRun:       payload.DryRun,
+				withScripts:  withScripts,
 			})
 		case "compliance_scan":
 			// Validate profile ID to prevent command injection
@@ -2662,15 +2666,20 @@ func patchTypeRefusal(pkgManager, patchType string, dryRun bool) string {
 	return ""
 }
 
+const patchTimeout = 30 * time.Minute
+
 // runPatch runs package manager update and upgrade (patch_all) or install (patch_package).
 // Supports apt-get (Debian/Ubuntu), dnf, yum (RHEL-based), pkg (FreeBSD), pacman (Arch),
 // apk (Alpine) and zypper (openSUSE, SLES). When dryRun is true, simulates and sends dry_run_completed instead of completed.
-func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+// withScripts runs the scripts that the server holds for this run before and after patching.
+func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withScripts bool) error {
+	stopCtx, stop := context.WithCancel(context.Background())
+	defer stop()
+	ctx, cancel := context.WithTimeout(stopCtx, patchTimeout)
 	defer cancel()
 
 	// Register cancel fn so the server can request an interrupt via "patch_run_stop".
-	patchRunCancels.Store(patchRunID, cancel)
+	patchRunCancels.Store(patchRunID, stop)
 	defer patchRunCancels.Delete(patchRunID)
 
 	httpClient := client.New(cfgManager, logger)
@@ -2770,6 +2779,15 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) 
 	fullOutput.Grow(8192)
 	sink := newStreamSink(httpClient, patchRunID, &fullOutput)
 
+	var stepErr error
+	var scripts *patchScripts
+	if withScripts && !dryRun {
+		scripts, stepErr = startPatchScripts(stopCtx, httpClient, patchRunID, sink.WriteString)
+		// The scripts have their own time limit.
+		ctx, cancel = context.WithTimeout(stopCtx, patchTimeout)
+		defer cancel()
+	}
+
 	// runStep streams a single package-manager command's output and returns
 	// (terminalError, shouldAbort). If isDryRunStep is true, exit-1 from tools
 	// that use it to signal "changes pending" is accepted as success.
@@ -2796,9 +2814,7 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) 
 		return fmt.Errorf(errFmt, err), true
 	}
 
-	var stepErr error
-
-	if includeFreeBSDBase {
+	if stepErr == nil && includeFreeBSDBase {
 		if err, abort := runStep(false, "freebsd-update fetch", "freebsd-update fetch failed: %w", freeBSDUpdateBin, "fetch", "--not-running-from-cron"); abort {
 			stepErr = err
 		}
@@ -2810,11 +2826,13 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) 
 	}
 
 	ownRunner := pkgManager == "apk" || pkgManager == "zypper"
-	switch pkgManager {
-	case "apk":
-		stepErr = runPatchAPK(ctx, sink, env, patchType, packageNames, dryRun)
-	case "zypper":
-		stepErr = runPatchZypper(ctx, sink, env, patchType, packageNames, dryRun)
+	if stepErr == nil {
+		switch pkgManager {
+		case "apk":
+			stepErr = runPatchAPK(ctx, sink, env, patchType, packageNames, dryRun)
+		case "zypper":
+			stepErr = runPatchZypper(ctx, sink, env, patchType, packageNames, dryRun)
+		}
 	}
 
 	needsPkgTransaction := !ownRunner && (pkgManager != "pkg" || patchType == "patch_all" || len(freeBSDPkgTargets) > 0)
@@ -2948,6 +2966,12 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) 
 		}
 	}
 
+	patchErr := stepErr
+	if scripts != nil {
+		_, stopped := patchRunStopped.Load(patchRunID)
+		stepErr = joinScriptError(patchErr, scripts.finish(stopCtx, stopped, patchErr))
+	}
+
 	// Drain any remaining buffered output before deciding the final stage.
 	sink.Flush()
 
@@ -2978,7 +3002,9 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) 
 		if err := httpClient.SendPatchOutput(finalCtx, patchRunID, "failed", fullOutput.String(), stepErr.Error()); err != nil {
 			logger.WithError(err).Warn("Failed to send patch failed output to server")
 		}
-		return stepErr
+		if patchErr != nil {
+			return stepErr
+		}
 	default:
 		stage := "completed"
 		if dryRun {
@@ -2991,27 +3017,33 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun bool) 
 	}
 
 	// Post-patch inventory report: runs after success AND after user-triggered
-	// stop (a cancelled run may leave packages in a partially-changed state).
-	if !dryRun && (wasStopped || stepErr == nil) {
-		logger.Info("Sending post-patch report to refresh package lists...")
-		reportDone := make(chan error, 1)
-		go func() { reportDone <- sendReport(false) }()
-		select {
-		case err := <-reportDone:
-			if err != nil {
-				logger.WithError(err).Warn("Post-patch report failed")
-			} else {
-				logger.Info("Post-patch report sent successfully")
-			}
-		case <-time.After(2 * time.Minute):
-			logger.Warn("Post-patch report timed out after 2 minutes; will retry on next scheduled report")
-		}
+	// stop (a cancelled run may leave packages in a partially-changed state), and
+	// when only the script after patching failed.
+	if !dryRun && (wasStopped || patchErr == nil) {
+		sendPostPatchReport()
 	}
 
 	if wasStopped {
 		return errPatchRunStopped
 	}
-	return nil
+	return stepErr
+}
+
+// sendPostPatchReport refreshes the inventory after a run. Replaced in tests.
+var sendPostPatchReport = func() {
+	logger.Info("Sending post-patch report to refresh package lists...")
+	reportDone := make(chan error, 1)
+	go func() { reportDone <- sendReport(false) }()
+	select {
+	case err := <-reportDone:
+		if err != nil {
+			logger.WithError(err).Warn("Post-patch report failed")
+		} else {
+			logger.Info("Post-patch report sent successfully")
+		}
+	case <-time.After(2 * time.Minute):
+		logger.Warn("Post-patch report timed out after 2 minutes; will retry on next scheduled report")
+	}
 }
 
 // The final stage gets its own deadline, started after the run: a run lasts far longer.
@@ -3022,12 +3054,10 @@ var (
 
 // runPatchWindows runs a Windows patch run. A stop cancels searches and downloads between
 // items but never an install in progress.
-func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseErr string) error {
-	runCtx, runCancel := context.WithTimeout(context.Background(), packages.WindowsRunLimit(req))
-	defer runCancel()
-	stopCtx, stopCancel := context.WithCancel(runCtx)
-	defer stopCancel()
-	patchRunCancels.Store(patchRunID, stopCancel)
+func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseErr string, withScripts bool) error {
+	userCtx, userStop := context.WithCancel(context.Background())
+	defer userStop()
+	patchRunCancels.Store(patchRunID, userStop)
 	defer patchRunCancels.Delete(patchRunID)
 
 	httpClient := client.New(cfgManager, logger)
@@ -3042,7 +3072,7 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 		return errors.New(parseErr)
 	}
 
-	if err := httpClient.SendPatchOutput(runCtx, patchRunID, "started", "", ""); err != nil {
+	if err := httpClient.SendPatchOutput(userCtx, patchRunID, "started", "", ""); err != nil {
 		logger.WithError(err).Warn("Failed to send patch started to server")
 	}
 
@@ -3069,7 +3099,24 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 	apps := func() []models.Package {
 		return packages.NewWindowsManager(logger).UpdatableWingetApps()
 	}
-	res := runWindowsPatch(runCtx, stopCtx, req, hooks, apps)
+	var scripts *patchScripts
+	var scriptErr error
+	if withScripts && !req.DryRun {
+		scripts, scriptErr = startPatchScripts(userCtx, httpClient, patchRunID, sink.WriteString)
+	}
+	var res packages.WindowsPatchResult
+	patched := scriptErr == nil
+	if patched {
+		res = patchWindowsWithin(userCtx, req, hooks, apps)
+	}
+	if scripts != nil {
+		var patchErr error
+		if res.Stage == "failed" {
+			patchErr = errors.New(res.ErrorMessage)
+		}
+		scriptErr = scripts.finish(userCtx, hooks.Stopped(), patchErr)
+	}
+	addScriptError(&res, scriptErr, hooks.Stopped())
 	_, wasStopped := patchRunStopped.LoadAndDelete(patchRunID)
 
 	var stageErr error
@@ -3080,7 +3127,7 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 	sink.Flush()
 
 	var reboot *bool
-	if !req.DryRun {
+	if !req.DryRun && patched {
 		reboot = &res.RebootRequired
 	}
 	finalCtx, finalCancel := context.WithTimeout(context.Background(), windowsFinalTimeout)
@@ -3091,19 +3138,7 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 	}
 
 	if !req.DryRun {
-		logger.Info("Sending post-patch report to refresh package lists...")
-		reportDone := make(chan error, 1)
-		go func() { reportDone <- sendReport(false) }()
-		select {
-		case err := <-reportDone:
-			if err != nil {
-				logger.WithError(err).Warn("Post-patch report failed")
-			} else {
-				logger.Info("Post-patch report sent successfully")
-			}
-		case <-time.After(2 * time.Minute):
-			logger.Warn("Post-patch report timed out after 2 minutes; will retry on next scheduled report")
-		}
+		sendPostPatchReport()
 	}
 
 	switch {
@@ -3113,6 +3148,38 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 		return stageErr
 	}
 	return finalErr
+}
+
+// patchWindowsWithin runs the installation within its time limit, which leaves out the scripts.
+func patchWindowsWithin(userCtx context.Context, req packages.WindowsPatchRequest, hooks packages.WindowsPatchHooks, apps func() []models.Package) packages.WindowsPatchResult {
+	runCtx, runCancel := context.WithTimeout(context.Background(), packages.WindowsRunLimit(req))
+	defer runCancel()
+	stopCtx, stopCancel := context.WithCancel(runCtx)
+	defer stopCancel()
+	defer context.AfterFunc(userCtx, stopCancel)()
+	return runWindowsPatch(runCtx, stopCtx, req, hooks, apps)
+}
+
+// addScriptError turns the result into a failed one, or a stopped one, when a script did not
+// succeed. An empty stage means that nothing was installed.
+func addScriptError(res *packages.WindowsPatchResult, scriptErr error, stopped bool) {
+	if scriptErr == nil {
+		return
+	}
+	message := scriptErr.Error()
+	switch res.Stage {
+	case "completed":
+		message = joinScriptError(nil, scriptErr).Error()
+		if res.ErrorMessage != "" {
+			message += ". " + res.ErrorMessage
+		}
+	case "failed":
+		message = joinScriptError(errors.New(res.ErrorMessage), scriptErr).Error()
+	}
+	res.Stage, res.ErrorMessage = "failed", message
+	if stopped {
+		res.Stage, res.ErrorMessage = "cancelled", "stopped by user"
+	}
 }
 
 // applyConfig applies a full config update from the server and restarts the service.

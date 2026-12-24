@@ -5,11 +5,16 @@ import SchedulesTab from "../../components/patching/SchedulesTab";
 import { adminHostsAPI, hostGroupsAPI } from "../../utils/api";
 import { patchingAPI } from "../../utils/patchingApi";
 
-const auth = vi.hoisted(() => ({ hosts: true, patching: true }));
+const auth = vi.hoisted(() => ({
+	hosts: true,
+	patching: true,
+	scripts: true,
+}));
 vi.mock("../../contexts/AuthContext", () => ({
 	useAuth: () => ({
 		canManageHosts: () => auth.hosts,
 		canManagePatching: () => auth.patching,
+		canRunScripts: () => auth.scripts,
 	}),
 }));
 vi.mock("../../contexts/ToastContext", () => ({
@@ -55,8 +60,11 @@ const renderTab = () =>
 
 describe("SchedulesTab", () => {
 	beforeEach(() => {
-		Object.assign(auth, { hosts: true, patching: true });
+		Object.assign(auth, { hosts: true, patching: true, scripts: true });
 		vi.spyOn(patchingAPI, "getSchedules").mockResolvedValue([SCHEDULE]);
+		vi.spyOn(patchingAPI, "getScriptSets").mockResolvedValue([
+			{ id: "set1", name: "Backup", has_unix: true, has_windows: false },
+		]);
 		vi.spyOn(hostGroupsAPI, "list").mockResolvedValue({
 			data: [{ id: "g1", name: "Docker hosts" }],
 		});
@@ -82,6 +90,13 @@ describe("SchedulesTab", () => {
 		expect(submit).toBeDisabled();
 		fireEvent.click(screen.getByLabelText("Docker hosts"));
 		fireEvent.click(screen.getByLabelText("Wed"));
+		fireEvent.change(
+			await screen.findByLabelText("Scripts before and after patching"),
+			{ target: { value: "set1" } },
+		);
+		expect(
+			screen.getByText(/Windows hosts are patched without a script/),
+		).toBeInTheDocument();
 		fireEvent.click(submit);
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledWith({
@@ -94,6 +109,7 @@ describe("SchedulesTab", () => {
 				include_apps: false,
 				reboot_if_needed: false,
 				start_window_minutes: 120,
+				script_set_id: "set1",
 			}),
 		);
 	});
@@ -140,5 +156,15 @@ describe("SchedulesTab", () => {
 		renderTab();
 		expect(await screen.findByText("nas: Busy")).toBeInTheDocument();
 		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("starts a schedule with scripts only for roles that may run them", async () => {
+		auth.scripts = false;
+		patchingAPI.getSchedules.mockResolvedValue([
+			{ ...SCHEDULE, script_set_id: "set1" },
+		]);
+		renderTab();
+		expect(await screen.findByText("Scripts: Backup")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Run now" })).toBeDisabled();
 	});
 });

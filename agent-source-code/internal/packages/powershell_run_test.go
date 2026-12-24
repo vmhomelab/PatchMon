@@ -42,7 +42,7 @@ func TestRunPowerShellIn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out strings.Builder
-			code, err := runPowerShellIn(context.Background(), exe, t.TempDir(), tc.script, func(s string) { out.WriteString(s) })
+			code, err := runPowerShellIn(context.Background(), exe, t.TempDir(), tc.script, nil, func(s string) { out.WriteString(s) })
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -66,7 +66,7 @@ func TestRunPowerShellInStreamsAndStops(t *testing.T) {
 	runCtx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	start := time.Now()
-	_, err := runPowerShellIn(runCtx, exe, t.TempDir(), "'started'\nStart-Sleep 60", func(s string) {
+	_, err := runPowerShellIn(runCtx, exe, t.TempDir(), "'started'\nStart-Sleep 60", nil, func(s string) {
 		if s == "started\n" {
 			stop(stopped)
 		}

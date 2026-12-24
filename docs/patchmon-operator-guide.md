@@ -5057,6 +5057,7 @@ sudo systemctl restart patchmon-agent  # restart to apply changes
 | `integrations.compliance` | No (synced from server) |
 | `integrations.ssh-proxy-enabled` | Yes (manual config only) |
 | `integrations.powershell-enabled` | Yes (manual config only) |
+| `integrations.patch-scripts-enabled` | Yes (manual config only) |
 | Credentials (`api_id` / `api_key`) | Yes |
 
 ### Agent Updates
@@ -5870,8 +5871,8 @@ report_offset: 0
 # will push the change to the agent via WebSocket. The agent then
 # updates config.yml and restarts the relevant service.
 #
-# EXCEPTION: ssh-proxy-enabled, rdp-proxy-enabled and powershell-enabled CANNOT be
-# pushed from the server. They must be set manually in this file (see below).
+# EXCEPTION: ssh-proxy-enabled, rdp-proxy-enabled, powershell-enabled and
+# patch-scripts-enabled CANNOT be pushed from the server. They must be set manually in this file (see below).
 integrations:
   # Docker integration: monitors containers, images, volumes, networks.
   # Can be toggled from the PatchMon UI (Settings → Integrations).
@@ -5911,6 +5912,13 @@ integrations:
   #     Cannot be pushed from the server. No effect on Linux and FreeBSD.
   # Default: false
   powershell-enabled: false
+
+  # Patch scripts: allows PatchMon users to run scripts on this host before and
+  # after it is patched.
+  #     SECURITY: Scripts run as root or SYSTEM. Requires manual configuration.
+  #     Cannot be pushed from the server.
+  # Default: false
+  patch-scripts-enabled: false
 
 # ─── Docker Image Update Check ───────────────────────────────────────
 # Checks each image's registry for a newer image behind the same tag.
@@ -6271,6 +6279,48 @@ Restart-Service -Name PatchMonAgent
 
 To disable it again, set the value back to `false` and restart the agent.
 
+#### Scripts Before and After Patching (`patch-scripts-enabled`)
+
+| | |
+|---|---|
+| **Type** | Boolean |
+| **Default** | `false` |
+| **Server-pushable** | No (manual edit required) |
+| **Platform** | Linux, FreeBSD, Windows |
+
+Allows PatchMon users whose role has `can_run_scripts` to have scripts run on this host before and after it is patched, for example a backup and a check of its services. Scripts run as root, on Windows as SYSTEM.
+
+Whoever can use this controls the host completely, so `patch-scripts-enabled` **cannot be toggled from the PatchMon UI or pushed from the server**. While it is off, a patch run with scripts fails and installs nothing. Patch runs without scripts do not depend on this switch. It is separate from `powershell-enabled`: neither switch turns on the other.
+
+##### How to Enable Patch Scripts
+
+1. Open the config file as root or Administrator: `/etc/patchmon/config.yml`, on Windows `C:\ProgramData\PatchMon\config.yml`.
+
+2. In the `integrations` section, set:
+
+```yaml
+integrations:
+  patch-scripts-enabled: true
+```
+
+3. Restart the agent:
+
+```bash
+# Linux with systemd
+sudo systemctl restart patchmon-agent
+
+# Alpine (OpenRC)
+sudo rc-service patchmon-agent restart
+
+# FreeBSD
+sudo service patchmon_agent restart
+
+# Windows (PowerShell as Administrator)
+Restart-Service -Name PatchMonAgent
+```
+
+To disable it again, set the value back to `false` and restart the agent.
+
 ### Docker Image Update Check (`docker_update_check`) {#docker-image-update-check-docker_update_check}
 
 Controls the Docker image update check. The check asks each image's registry which image its tag points at now and compares that with the image on the host, so PatchMon can show **Update available**, **Up to date** and the other statuses described in the Admin Guide (Docker Inventory Tour, Image Update Checks). It only requests the image digest: it never pulls an image, and the requests do not count towards Docker Hub pull rate limits. It does not look for newer version tags.
@@ -6405,6 +6455,7 @@ The agent updates `config.yml` automatically in several scenarios. These are in-
 | `ssh-proxy-enabled` | Security: requires manual host-level action |
 | `rdp-proxy-enabled` | Security: requires manual host-level action |
 | `powershell-enabled` | Security: requires manual host-level action |
+| `patch-scripts-enabled` | Security: requires manual host-level action |
 | `log_level` | Only changed by manual edit or `--log-level` CLI flag |
 | `log_file` | Only changed by manual edit |
 | `credentials_file` | Only changed by manual edit or `config set-api` |
@@ -6417,7 +6468,7 @@ The agent updates `config.yml` automatically in several scenarios. These are in-
 
 When the agent calls `SaveConfig()` internally, it writes **all parameters** back to the file. This means:
 
-- Your `ssh-proxy-enabled`, `rdp-proxy-enabled` and `powershell-enabled` settings are **preserved** across server-driven updates.
+- Your `ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled` and `patch-scripts-enabled` settings are **preserved** across server-driven updates.
 - New integrations added in agent updates are **automatically added** to the file with their defaults (you will see them appear after an agent update).
 - The file format may be slightly reorganised by the YAML serialiser (key ordering may change), but all values are preserved.
 - The agent rewrites the file every time it loads it, from the settings it knows about. **Comments, and keys the agent does not recognise, are not kept.** The installer's `# Generated on` header disappears on the agent's first start; keep notes about a host elsewhere.
@@ -6527,7 +6578,7 @@ If you notice settings being changed unexpectedly, check:
 3. **Reinstallation**: A reinstall only overwrites config if the existing ping test fails.
 4. **Comments and unknown keys**: the agent rewrites the file from the settings it knows about every time it loads it, so comments and unrecognised keys are removed. This is expected.
 
-Your `ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled`, `log_level`, `skip_ssl_verify`, and file path settings are **never overwritten** by server sync.
+Your `ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled`, `patch-scripts-enabled`, `log_level`, `skip_ssl_verify`, and file path settings are **never overwritten** by server sync.
 
 #### Viewing Debug Logs
 
