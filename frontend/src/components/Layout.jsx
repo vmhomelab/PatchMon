@@ -313,8 +313,9 @@ const Layout = ({ children }) => {
 		if (canViewHosts() || canViewReports()) {
 			const opsItems = [];
 
-			// Patching is a Plus-tier feature (module key: "patching"). Sub-tab
-			// "Policies" additionally requires the patching_policies module.
+			// Patching is a Plus-tier feature (module key: "patching"). Sub-tabs
+			// "Schedules" and "Policies" additionally require the
+			// patching_policies module.
 			// Locked items stay visible with a TierBadge so users can discover
 			// and upgrade; the route renders an upgrade screen via <ModuleGate>.
 			if (canViewHosts()) {
@@ -323,6 +324,14 @@ const Layout = ({ children }) => {
 				const patchingChildren = [
 					{ name: "Overview", href: "/patching?tab=overview" },
 					{ name: "Runs & History", href: "/patching?tab=runs" },
+					{
+						name: "Schedules",
+						href: "/patching?tab=schedules",
+						lockedModule: policiesLocked ? "patching_policies" : null,
+						lockedTier: policiesLocked
+							? getRequiredTier("patching_policies")
+							: null,
+					},
 					{
 						name: "Policies",
 						href: "/patching?tab=policies",
