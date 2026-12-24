@@ -422,8 +422,10 @@ const RunDetail = () => {
 	const hasExtraDeps = hasExtraDependencies(run);
 	const notice = runMessageNotice(run);
 
-	const hasPolicy = Boolean(run.policy_name || run.policy_snapshot);
-	const showDefaultPolicy = !hasPolicy && !run.dry_run;
+	// A schedule decides itself when its runs start, so no policy applies.
+	const hasPolicy =
+		!run.schedule_name && Boolean(run.policy_name || run.policy_snapshot);
+	const showDefaultPolicy = !hasPolicy && !run.dry_run && !run.schedule_name;
 
 	const handleCopyOutput = async () => {
 		try {
@@ -582,7 +584,7 @@ const RunDetail = () => {
 							<div className="grid grid-cols-2 gap-4">
 								<SummaryRow label="Initiated by" icon={User}>
 									<span className="break-words">
-										{run.triggered_by_username || "—"}
+										{runInitiator(run) || "—"}
 									</span>
 								</SummaryRow>
 								<SummaryRow label="Approved by" icon={User}>

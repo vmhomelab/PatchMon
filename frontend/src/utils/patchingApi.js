@@ -177,6 +177,22 @@ export const patchingAPI = {
 			.get("/patching/preview-run", { params: { host_id } })
 			.then((res) => res.data),
 
+	// Recurring schedules
+	getSchedules: () =>
+		api.get("/patching/schedules").then((res) => res.data.schedules),
+	createSchedule: (data) =>
+		api.post("/patching/schedules", data).then((res) => res.data),
+	updateSchedule: (id, data) =>
+		api
+			.put(`/patching/schedules/${encodeURIComponent(id)}`, data)
+			.then((res) => res.data),
+	deleteSchedule: (id) =>
+		api.delete(`/patching/schedules/${encodeURIComponent(id)}`),
+	runSchedule: (id) =>
+		api
+			.post(`/patching/schedules/${encodeURIComponent(id)}/run`)
+			.then((res) => res.data),
+
 	// Policies
 	getPolicies: () => api.get("/patching/policies").then((res) => res.data),
 	getPolicyById: (id) =>

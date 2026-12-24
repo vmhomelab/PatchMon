@@ -162,10 +162,10 @@ func TestHostCommandRejections(t *testing.T) {
 	f := newHostCommandFixture(t)
 	f.agents.online["api-"+f.other] = false
 	code, out := f.do("POST", "/reboot", "admin", "", map[string]any{"host_ids": []string{f.win, f.linux, f.other, "missing", f.win}})
-	if code != http.StatusAccepted || len(out["commands"].([]any)) != 1 || len(out["rejected"].([]any)) != 3 {
+	if code != http.StatusAccepted || len(out["commands"].([]any)) != 2 || len(out["rejected"].([]any)) != 2 {
 		t.Fatalf("mixed hosts = %d %v", code, out)
 	}
-	if code, out = f.do("POST", "/reboot", "admin", "", map[string]any{"host_ids": []string{f.linux}}); code != http.StatusConflict || out["error"] == nil {
+	if code, out = f.do("POST", "/powershell", "admin", "", map[string]any{"host_ids": []string{f.linux}, "script": "x"}); code != http.StatusConflict || out["error"] == nil {
 		t.Errorf("no usable host = %d %v", code, out)
 	}
 	for path, body := range map[string]map[string]any{

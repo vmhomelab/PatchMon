@@ -3,6 +3,8 @@ package store
 import (
 	"regexp"
 	"strings"
+
+	"github.com/PatchMon/PatchMon/server-source-code/internal/util"
 )
 
 // WUA update types the agent reports in wuaType.
@@ -26,6 +28,18 @@ func IsValidWingetID(id string) bool {
 func IsValidWUAGuid(id string) bool {
 	return wuaGUIDPattern.MatchString(id)
 }
+
+// MinWindowsPatchAgentVersion is the oldest agent that may be sent a Windows patch run.
+const MinWindowsPatchAgentVersion = "2.1.4"
+
+// WindowsAgentCanPatch reports whether an agent is new enough for Windows patch runs. The
+// "-0" makes pre-releases of the minimum version pass.
+func WindowsAgentCanPatch(agentVersion *string) bool {
+	return agentVersion != nil && *agentVersion != "" && util.CompareVersions(*agentVersion, MinWindowsPatchAgentVersion+"-0") >= 0
+}
+
+// WindowsAgentTooOldMessage tells the user what to do when WindowsAgentCanPatch is false.
+const WindowsAgentTooOldMessage = "Update the PatchMon agent on this host to v" + MinWindowsPatchAgentVersion + " or later to patch Windows"
 
 // IsWindowsOSType applies the same Windows host test as the frontend.
 func IsWindowsOSType(osType string) bool {

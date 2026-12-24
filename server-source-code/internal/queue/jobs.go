@@ -52,6 +52,8 @@ const (
 	QueueComplianceScanCleanup   = "compliance-scan-cleanup"
 	QueueSSGUpdateCheck          = "ssg-update-check"
 	QueueScheduledReports        = "scheduled-reports"
+	TypePatchSchedules           = "patch-schedules"
+	QueuePatchSchedules          = "patch-schedules"
 	TypeUpdateThresholdMonitor   = "update-threshold-monitor"
 	QueueUpdateThresholdMonitor  = "update-threshold-monitor"
 	TypePatchRunCleanup          = "patch-run-cleanup"
@@ -745,6 +747,22 @@ func activateIfScheduled(ctx context.Context, runs scheduledRunStore, log *slog.
 	return activated, nil
 }
 
+const scheduleWindowMissedReason = "Skipped: the host could not be reached within the start window of its patch schedule"
+
+// expireScheduleRun gives up a run whose schedule only allows it to start within a window, so
+// that a host that comes online hours later is not patched in the middle of the day.
+func (h *RunPatchHandler) expireScheduleRun(ctx context.Context, p RunPatchPayload) (bool, error) {
+	run, err := h.patchRuns.GetByID(ctx, p.PatchRunID)
+	if err != nil || run == nil || run.Status != "queued" || !run.StartBefore.Valid || time.Now().Before(run.StartBefore.Time) {
+		return false, err
+	}
+	if _, err := h.patchRuns.Cancel(ctx, p.PatchRunID, scheduleWindowMissedReason); err != nil {
+		return false, err
+	}
+	h.log.Info("run_patch: start window of the schedule passed, skipped run", "api_id", p.ApiID, "patch_run_id", p.PatchRunID)
+	return true, nil
+}
+
 // ProcessTask implements asynq.Handler.
 func (h *RunPatchHandler) ProcessTask(ctx context.Context, t *asynq.Task) error {
 	var p RunPatchPayload
@@ -762,6 +780,10 @@ func (h *RunPatchHandler) ProcessTask(ctx context.Context, t *asynq.Task) error 
 
 	proceed, err := activateIfScheduled(ctx, h.patchRuns, h.log, p)
 	if err != nil || !proceed {
+		return err
+	}
+
+	if expired, err := h.expireScheduleRun(ctx, p); err != nil || expired {
 		return err
 	}
 

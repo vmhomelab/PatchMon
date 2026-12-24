@@ -69,7 +69,7 @@ PatchMon uses a lightweight agent model:
 | **Docker Monitoring** | Container discovery and status tracking across your hosts |
 | **Agent System** | Lightweight agents with outbound-only communication. No attack surface on your servers. |
 | **Software Inventory** | Every installed program on every Linux, FreeBSD and Windows host, with version, publisher and install date, searchable and exportable as CSV |
-| **Windows Remote Actions** | Uninstall and block Windows updates, run PowerShell, and reboot Windows hosts from the browser |
+| **Windows Remote Actions** | Uninstall and block Windows updates, run PowerShell, and reboot hosts from the browser |
 | **Remote Access** | In-browser RDP via Guacamole and SSH terminal with AI-assisted analysis |
 | **AI Analysis** | AI-powered assistance inside the SSH terminal |
 | **Users & Auth** | Multi-user accounts with roles, permissions, and RBAC |
@@ -683,7 +683,7 @@ If there's a pending patch run awaiting a fresh post-patch report, you'll see an
 | **Apply** | Appears only when pending config changes (e.g. integration toggles) need to be pushed to the agent. | Yes |
 | **Fetch Report** | Sends a WebSocket command asking the agent to collect and submit a fresh report now. | Yes |
 | **Patch all** | Opens the Patching wizard pre-scoped to this host. On Windows hosts it needs agent 2.1.4 or later (see [Windows patching](#windows-patching)). | Yes |
-| **Reboot** | Windows hosts only. Asks for confirmation and a delay, then restarts Windows. Needs `can_manage_hosts`. See [Remote Actions](#remote-actions). | Yes |
+| **Reboot** | Asks for confirmation and a delay, then restarts the host. Needs `can_manage_hosts`. See [Remote Actions](#remote-actions). | Yes |
 | **Deploy Agent** (key icon) | Opens the Credentials modal with the install command and API credentials. | No |
 | **Refresh** (circular arrow) | Re-fetches host data from the PatchMon server (UI only). | No |
 | **Delete host** (trash icon) | Opens a confirmation dialog and then removes the host record. | No |
@@ -719,7 +719,7 @@ The tab strip is context-aware. Some tabs only appear under certain conditions:
 | **Compliance** | Conditional | Only when the host has reported the compliance integration. Gated by the `compliance` module. |
 | **Terminal** | Yes | Browser-based SSH. Windows hosts need OpenSSH Server enabled. Gated by the `ssh_terminal` module. |
 | **RDP** | Windows hosts only | Browser-based RDP via Guacamole. Gated by the `rdp` module. |
-| **Remote Actions** | Windows hosts only | Reboot, PowerShell, and uninstalling Windows updates. Shown to roles that may do at least one of them. |
+| **Remote Actions** | All hosts | Reboot. On Windows also PowerShell and uninstalling Windows updates. Shown to roles that may do at least one of them. |
 
 Each tab below is described as what you see and what you can do.
 
@@ -891,9 +891,11 @@ Browser-based RDP session using a Guacamole (`guacd`) gateway on the PatchMon se
 
 Visible only on Windows hosts, gated by the `rdp` module, and requires the agent-side `rdp-proxy-enabled` switch to be on in `config.yml`.
 
-### Remote Actions (Windows only) {#remote-actions}
+### Remote Actions {#remote-actions}
 
 Everything on this tab is carried out by the PatchMon agent on the host, so the host must be connected and run an agent version that supports it. An older agent does not pick the command up, and the entry in **History** ends as failed.
+
+On Linux and FreeBSD hosts the tab offers **Reboot** and the history. The other actions are for Windows.
 
 | Action | Permission | Needs a switch in the host's `config.yml`? |
 |--------|------------|:---:|
@@ -903,7 +905,7 @@ Everything on this tab is carried out by the PatchMon agent on the host, so the 
 
 #### Reboot
 
-Choose when Windows should restart, from immediately to in one hour. Windows closes all programs; unsaved work of signed-in users is lost. The agent refuses while a patch run or another command is running, so that an installation is never cut off.
+Choose when the host should restart, from immediately to in one hour. All programs and containers on the host are stopped; unsaved work of signed-in users is lost. On Linux and FreeBSD the agent must be from the same release as the server or newer. An older one answers that the command is only available on Windows. The agent refuses while a patch run or another command is running, so that an installation is never cut off.
 
 #### PowerShell
 
@@ -969,7 +971,7 @@ Quick reference for the most-asked "how do I…" questions:
 | Re-copy the install command | **Deploy Agent** (key icon) → **Quick Install** |
 | Rotate the API key | **Deploy Agent** → **API Credentials** → **Regenerate** |
 | Patch this single host | Page header → **Patch all** (opens wizard scoped to host) |
-| Restart a Windows host | Page header → **Reboot** |
+| Restart a host | Page header → **Reboot** |
 | Run a PowerShell command or script | **Remote Actions** tab → **PowerShell** |
 | Remove a Windows update that causes problems | **Remote Actions** tab → **Installed Windows updates** → **Uninstall** |
 | Permanently remove the host | Page header → trash icon |
@@ -2122,7 +2124,7 @@ PatchMon allows one queued, validating or running patch run per host at a time, 
 
 A **patch policy** controls *when* an approved patch run actually fires on a host. Policies let you carve out maintenance windows, build in a delay for "I might change my mind" runs, or force an immediate execution on anything that matters. Assignments and exclusions let you apply a policy broadly (to a host group) while still carving specific hosts out of it.
 
-A policy never starts a run by itself, and PatchMon has no recurring patch schedule. A policy only affects runs that a user triggers (from the Patching wizard, **Patch all** on a host, or the Packages page): it decides whether each run executes immediately, after a delay, or at the next fixed time. Assigning a policy with a fixed time of 01:00 to a host therefore does nothing until someone queues a run for that host.
+A policy never starts a run by itself. To patch hosts regularly, use a [recurring schedule](#recurring-patch-schedules). A policy only affects runs that a user triggers (from the Patching wizard, **Patch all** on a host, or the Packages page): it decides whether each run executes immediately, after a delay, or at the next fixed time. Assigning a policy with a fixed time of 01:00 to a host therefore does nothing until someone queues a run for that host.
 
 This page walks through the policy model, how effective policies are resolved, the Settings UI, and how policies interact with run triggers.
 
@@ -2151,6 +2153,34 @@ There are two equivalent entry points, both showing the same policy list with th
 - **Settings → Patch Management**: the admin-centric view, identical in function, kept so patch policies are discoverable alongside other operational settings.
 
 Both pages are backed by the same `/api/v1/patching/policies` endpoints, so any change you make in one is visible immediately in the other.
+
+---
+
+### Recurring Schedules {#recurring-patch-schedules}
+
+A schedule installs updates regularly, without anyone starting or approving the run. Open **Patching → Schedules** and click **Create schedule**.
+
+| Setting | What it does |
+|---|---|
+| Repeat and time | Every day, on chosen weekdays, or on one day of the month (1 to 28). The time is in the organization timezone. |
+| Host groups, hosts | Who is patched. Group membership is looked up at every start, so new members are included automatically. |
+| Updates | Security updates only, or all updates. Applications on Windows (winget) are a separate choice. |
+| Restart hosts that need it afterwards | Restarts a host after a successful run if the host reports that a restart is needed. Also needs the `can_manage_hosts` permission. |
+| Skip hosts that stay offline longer than | A host that is offline at the start is patched when it comes back within this time. After that, its run is cancelled until the next time. |
+
+**Run now** starts an active schedule within a minute. The list shows the next run, what the last run did, and why hosts were skipped. The runs themselves are under **Runs & History**, with the schedule under *Initiated by*.
+
+What to know before you use it:
+
+- **Patch policies do not apply** to runs of a schedule. The schedule alone decides when they start.
+- **Security updates only** installs what the host's last report listed as pending security updates. Arch Linux hosts are skipped, because Arch does not support partial upgrades.
+- **All hosts of a schedule start at the same time.** Use several schedules at different times for hosts that must not be down together, such as cluster members.
+- **The host that runs PatchMon** can be part of a schedule too. If it restarts, PatchMon is away for that time, so give it a schedule of its own, later than the others.
+- **Restarts** happen one minute after the host has reported that it needs one, and no later than 6 hours after the run was started. A host whose run failed is not restarted. The restart is listed in the host's **Remote Actions** tab.
+- If the PatchMon server was off at the start time, the schedule is made up for within the time set for offline hosts. Otherwise it is marked as missed.
+- When the clocks change, a schedule still runs once. A time that does not exist that night, such as 02:30, moves one hour later.
+
+Viewing schedules needs `can_view_hosts`, changing and starting them needs `can_manage_patching`. Both need the `patching_policies` module.
 
 ---
 

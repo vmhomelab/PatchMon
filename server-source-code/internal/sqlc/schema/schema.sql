@@ -799,7 +799,10 @@ CREATE TABLE IF NOT EXISTS patch_runs (
     updated_at TIMESTAMP(3) NOT NULL,
     reboot_required BOOLEAN,
     windows_include_updates BOOLEAN,
-    windows_include_apps BOOLEAN
+    windows_include_apps BOOLEAN,
+    schedule_name TEXT,
+    start_before TIMESTAMP(3),
+    reboot_if_needed BOOLEAN NOT NULL DEFAULT false
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS patch_runs_one_active_per_host
@@ -971,4 +974,24 @@ CREATE TABLE IF NOT EXISTS host_blocked_updates (
     kb TEXT NOT NULL,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (host_id, kb)
+);
+
+-- patch_schedules
+CREATE TABLE IF NOT EXISTS patch_schedules (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    cron_expr TEXT NOT NULL,
+    timezone TEXT NOT NULL,
+    host_ids TEXT[] NOT NULL DEFAULT '{}',
+    host_group_ids TEXT[] NOT NULL DEFAULT '{}',
+    security_only BOOLEAN NOT NULL DEFAULT false,
+    include_apps BOOLEAN NOT NULL DEFAULT true,
+    reboot_if_needed BOOLEAN NOT NULL DEFAULT false,
+    start_window_minutes INTEGER NOT NULL DEFAULT 120,
+    next_run_at TIMESTAMP(3) NOT NULL,
+    last_run_at TIMESTAMP(3),
+    last_result JSONB,
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

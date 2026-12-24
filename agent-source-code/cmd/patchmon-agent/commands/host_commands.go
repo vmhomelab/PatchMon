@@ -58,6 +58,8 @@ var windowsHostCommandActions = hostCommandActions{
 	},
 }
 
+var unixHostCommandActions = hostCommandActions{restart: scheduleUnixRestart}
+
 var dockerHostCommandActions = hostCommandActions{
 	container: func(ctx context.Context, containerID string, log func(string)) error {
 		d := docker.New(logger)
@@ -114,6 +116,8 @@ func runHostCommand(id string) {
 		result = executeHostCommand(ctx, *cmd, dockerHostCommandActions, sink.Write)
 	case runtime.GOOS == "windows":
 		result = executeHostCommand(ctx, *cmd, windowsHostCommandActions, sink.Write)
+	case cmd.Kind == models.HostCommandReboot:
+		result = executeHostCommand(ctx, *cmd, unixHostCommandActions, sink.Write)
 	default:
 		result = models.HostCommandOutput{Stage: models.HostCommandFailed, ErrorMessage: "This command is only available on Windows hosts."}
 	}
@@ -182,7 +186,7 @@ func executeHostCommand(ctx context.Context, cmd models.HostCommand, do hostComm
 		}
 		delay := max(time.Duration(cmd.DelaySeconds)*time.Second, minRestartDelay)
 		if err = do.restart(ctx, delay, log); err == nil {
-			log(fmt.Sprintf("Windows restarts in %d seconds.\n", int(delay/time.Second)))
+			log(fmt.Sprintf("The host restarts in %d seconds.\n", int(delay/time.Second)))
 		}
 	case models.HostCommandUninstallUpdate:
 		var reboot bool

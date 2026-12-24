@@ -50,9 +50,9 @@ const RebootHostModal = ({ host, onClose }) => {
 						</h3>
 					</div>
 					<p className="text-sm text-secondary-700 dark:text-white mb-4">
-						Windows closes all programs and restarts. Unsaved work of signed-in
-						users is lost. The agent refuses while a patch run or another
-						command is running.
+						All programs and containers on the host are stopped, and unsaved
+						work of signed-in users is lost. The agent refuses while a patch run
+						or another command is running.
 					</p>
 					<label
 						htmlFor="reboot-delay"
