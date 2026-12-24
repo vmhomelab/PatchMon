@@ -1,7 +1,7 @@
 /**
  * Shared community/social links component.
  * Fetches links from GET /api/v1/community/links and renders with icons.
- * Used in: Layout (top nav), Login (footer), FirstTimeWizard (Get in Touch step).
+ * Used in: Layout (sidebar "Links"), Login (footer), FirstTimeWizard (Get in Touch step).
  */
 
 import { useQuery } from "@tanstack/react-query";
