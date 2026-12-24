@@ -187,9 +187,9 @@ export const PERMISSION_GROUPS = [
 			},
 			{
 				key: "can_run_scripts",
-				label: "Run PowerShell",
+				label: "Run Scripts",
 				description:
-					"Run PowerShell commands and scripts as SYSTEM on Windows hosts that allow it",
+					"Run PowerShell commands on Windows hosts and scripts before and after patching, with full rights on hosts that allow it",
 				icon: SquareTerminal,
 			},
 		],

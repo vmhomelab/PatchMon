@@ -69,6 +69,7 @@ var AvailableIntegrations = []string{
 	"ssh-proxy-enabled",
 	"rdp-proxy-enabled",
 	"powershell-enabled",
+	"patch-scripts-enabled",
 	// Future: "proxmox", "kubernetes", etc.
 }
 

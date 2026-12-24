@@ -15,8 +15,9 @@ import (
 )
 
 // RunPowerShellScript runs a script as the agent's own account and writes its output to log
-// line by line. When ctx ends, the script and everything it started is killed.
-func RunPowerShellScript(ctx context.Context, script string, log func(string)) (exitCode int64, err error) {
+// line by line. env adds variables to the agent's environment. When ctx ends, the script and
+// everything it started is killed.
+func RunPowerShellScript(ctx context.Context, script string, env []string, log func(string)) (exitCode int64, err error) {
 	root, err := wingetTempDir()
 	if err != nil {
 		return 0, fmt.Errorf("find a private directory for the script: %w", err)
@@ -30,19 +31,24 @@ func RunPowerShellScript(ctx context.Context, script string, log func(string)) (
 			log("Could not remove " + dir + ": " + err.Error() + "\n")
 		}
 	}()
-	return runPowerShellIn(ctx, winexec.SystemTool("WindowsPowerShell", "v1.0", "powershell.exe"), dir, script, log)
+	return runPowerShellIn(ctx, winexec.SystemTool("WindowsPowerShell", "v1.0", "powershell.exe"), dir, script, env, log)
 }
 
-func runPowerShellIn(ctx context.Context, exe, dir, script string, log func(string)) (int64, error) {
+func runPowerShellIn(ctx context.Context, exe, dir, script string, env []string, log func(string)) (int64, error) {
 	path := filepath.Join(dir, "script.ps1")
 	// Windows PowerShell reads a file without a BOM in the system's ANSI code page.
 	if err := os.WriteFile(path, []byte("\ufeff"+strings.TrimPrefix(script, "\ufeff")), 0o600); err != nil {
 		return 0, err
 	}
 	cmd := exec.CommandContext(ctx, exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-OutputFormat", "Text", "-Command", powerShellFileCommand(path))
+	cmd.Env = append(os.Environ(), env...)
 	hideWindow(cmd)
 	cmd.WaitDelay = childWaitDelay
 	cmd.Cancel = func() error { return killTree(cmd) }
+	return runScriptCommand(ctx, cmd, log)
+}
+
+func runScriptCommand(ctx context.Context, cmd *exec.Cmd, log func(string)) (int64, error) {
 	lines := newScriptLogger(log)
 	w := &lockedWriter{w: lines}
 	cmd.Stdout = w

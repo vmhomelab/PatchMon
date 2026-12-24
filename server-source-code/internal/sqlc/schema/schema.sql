@@ -980,6 +980,19 @@ CREATE TABLE IF NOT EXISTS host_blocked_updates (
     PRIMARY KEY (host_id, kb)
 );
 
+-- patch_script_sets: scripts that run on a host before and after patching
+CREATE TABLE IF NOT EXISTS patch_script_sets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    unix_before TEXT NOT NULL DEFAULT '',
+    unix_after TEXT NOT NULL DEFAULT '',
+    windows_before TEXT NOT NULL DEFAULT '',
+    windows_after TEXT NOT NULL DEFAULT '',
+    timeout_seconds INTEGER NOT NULL,
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- container_auto_update_settings: when containers are updated automatically (one row)
 CREATE TABLE IF NOT EXISTS container_auto_update_settings (
     id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
@@ -1018,5 +1031,23 @@ CREATE TABLE IF NOT EXISTS patch_schedules (
     last_run_at TIMESTAMP(3),
     last_result JSONB,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    script_set_id TEXT REFERENCES patch_script_sets(id) ON DELETE RESTRICT
+);
+
+-- patch_run_scripts: the scripts of one run as they were when it was created, and their results
+CREATE TABLE IF NOT EXISTS patch_run_scripts (
+    patch_run_id TEXT NOT NULL REFERENCES patch_runs(id) ON DELETE CASCADE,
+    phase TEXT NOT NULL CHECK (phase IN ('before', 'after')),
+    set_name TEXT NOT NULL,
+    script TEXT NOT NULL,
+    timeout_seconds INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'completed', 'failed', 'cancelled')),
+    output TEXT NOT NULL DEFAULT '',
+    exit_code BIGINT,
+    error_message TEXT,
+    claimed_at TIMESTAMP(3),
+    started_at TIMESTAMP(3),
+    completed_at TIMESTAMP(3),
+    PRIMARY KEY (patch_run_id, phase)
 );

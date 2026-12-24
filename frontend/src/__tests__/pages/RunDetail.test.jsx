@@ -54,4 +54,41 @@ describe("RunDetail", () => {
 		renderRun({ schedule_name: "Sunday" });
 		expect(await screen.findByText("Schedule: Sunday")).toBeInTheDocument();
 	});
+
+	it("shows what the scripts of a run printed", async () => {
+		renderRun({
+			status: "failed",
+			scripts: [
+				{
+					phase: "before",
+					set_name: "Backup",
+					status: "failed",
+					exit_code: 3,
+					script: "backup.sh",
+					output: "disk full",
+				},
+				{
+					phase: "after",
+					set_name: "Backup",
+					status: "pending",
+					output_hidden: true,
+				},
+			],
+		});
+		expect(await screen.findByText("Scripts: Backup")).toBeInTheDocument();
+		expect(screen.getByText("Exit code 3")).toBeInTheDocument();
+		expect(screen.getByText("disk full")).toBeInTheDocument();
+		expect(screen.getByText("Not run")).toBeInTheDocument();
+		expect(screen.getByText(/Your role may not see/)).toBeInTheDocument();
+	});
+
+	it("waits for the script after patching when a run was stopped", async () => {
+		const scripts = [{ phase: "after", set_name: "Check", status: "pending" }];
+		renderRun({
+			status: "cancelled",
+			completed_at: new Date().toISOString(),
+			scripts,
+		});
+		expect(await screen.findByText("Waiting")).toBeInTheDocument();
+	});
 });

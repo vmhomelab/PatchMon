@@ -170,7 +170,15 @@ func (h *PatchSchedulesHandler) startRun(ctx context.Context, d *database.DB, te
 	if windows && !store.WindowsAgentCanPatch(host.AgentVersion) {
 		return false, store.WindowsAgentTooOldMessage
 	}
-	opts := store.CreateRunOpts{ScheduleName: &s.Name, StartBefore: &startBefore, RebootIfNeeded: s.RebootIfNeeded}
+	runs := store.NewPatchRunsStore(d)
+	var scripts *store.PatchRunScripts
+	if s.ScriptSetID != nil {
+		var err error
+		if scripts, err = runs.ScriptsForHost(ctx, *s.ScriptSetID, host.OsType); err != nil {
+			return fail(err)
+		}
+	}
+	opts := store.CreateRunOpts{Scripts: scripts, ScheduleName: &s.Name, StartBefore: &startBefore, RebootIfNeeded: s.RebootIfNeeded}
 	payload := RunPatchPayload{HostID: host.ID, Host: tenantHost, ApiID: host.ApiID, PatchRunID: uuid.New().String(), PatchType: "patch_all"}
 	switch {
 	case s.SecurityOnly:
@@ -200,7 +208,6 @@ func (h *PatchSchedulesHandler) startRun(ctx context.Context, d *database.DB, te
 		opts.WindowsIncludeUpdates, opts.WindowsIncludeApps = &updates, &s.IncludeApps
 	}
 
-	runs := store.NewPatchRunsStore(d)
 	task, err := NewRunPatchTask(payload)
 	if err != nil {
 		return fail(err)

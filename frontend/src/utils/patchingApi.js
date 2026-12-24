@@ -149,6 +149,7 @@ export const patchingAPI = {
 				...(opts.schedule_override
 					? { schedule_override: opts.schedule_override }
 					: {}),
+				...(opts.script_set_id ? { script_set_id: opts.script_set_id } : {}),
 				...(opts.windows_scope
 					? {
 							windows_scope: {
@@ -192,6 +193,18 @@ export const patchingAPI = {
 		api
 			.post(`/patching/schedules/${encodeURIComponent(id)}/run`)
 			.then((res) => res.data),
+
+	// Scripts that run before and after patching
+	getScriptSets: () =>
+		api.get("/patching/scripts").then((res) => res.data.script_sets),
+	createScriptSet: (data) =>
+		api.post("/patching/scripts", data).then((res) => res.data),
+	updateScriptSet: (id, data) =>
+		api
+			.put(`/patching/scripts/${encodeURIComponent(id)}`, data)
+			.then((res) => res.data),
+	deleteScriptSet: (id) =>
+		api.delete(`/patching/scripts/${encodeURIComponent(id)}`),
 
 	// Policies
 	getPolicies: () => api.get("/patching/policies").then((res) => res.data),

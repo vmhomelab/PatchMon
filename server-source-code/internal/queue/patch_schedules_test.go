@@ -305,3 +305,49 @@ func TestExpireScheduleRun(t *testing.T) {
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+func TestPatchScheduleWithScripts(t *testing.T) {
+	f := newScheduleFixture(t)
+	linux, windows := f.host("Ubuntu", "apt", "2.2.0"), f.host("Windows Server 2022", "", "2.2.0")
+	f.exec(`INSERT INTO patch_script_sets (id, name, unix_before, unix_after, timeout_seconds) VALUES ('s', 'Backup', 'backup', 'check', 7200)`)
+	set := "s"
+	f.schedule(func(p *db.CreatePatchScheduleParams) { p.HostIds, p.ScriptSetID = []string{linux, windows}, &set })
+	f.tick()
+	runs := store.NewPatchRunsStore(f.d)
+	scripts, err := runs.ListScripts(context.Background(), f.run(linux).ID)
+	if err != nil || len(scripts) != 2 || scripts[0].Script != "backup" || scripts[1].Script != "check" || scripts[0].TimeoutSeconds != 7200 {
+		t.Errorf("scripts of the linux run = %+v, %v", scripts, err)
+	}
+	if has, err := runs.HasScripts(context.Background(), f.run(windows).ID); err != nil || has {
+		t.Errorf("the windows run has scripts: %v, %v", has, err)
+	}
+}
+
+func TestPatchRunCleanupWithScripts(t *testing.T) {
+	f := newScheduleFixture(t)
+	runs := store.NewPatchRunsStore(f.d)
+	// add creates a run that last gave a sign of life 40 minutes ago.
+	add := func(claimed bool, scriptStarted string) string {
+		id, err := runs.CreateRun(context.Background(), "", f.host("Ubuntu", "apt", "2.2.0"), "j", "patch_all", nil, nil, nil, false, nil, nil, nil, nil,
+			&store.CreateRunOpts{Scripts: &store.PatchRunScripts{SetName: "Backup", Before: "backup", TimeoutSeconds: 7200}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.exec(`UPDATE patch_runs SET status = 'running', updated_at = NOW() - INTERVAL '40 minutes' WHERE id = $1`, id)
+		if claimed {
+			f.exec(`UPDATE patch_run_scripts SET claimed_at = NOW(), status = 'running', started_at = NOW() - $2::text::interval WHERE patch_run_id = $1`, id, scriptStarted)
+		}
+		return id
+	}
+	backup, lost, oldAgent := add(true, "40 minutes"), add(true, "3 hours"), add(false, "")
+	h := NewPatchRunCleanupHandler(f.d, nil, f.h.log, func() int { return 30 })
+	if err := h.cleanupDB(context.Background(), f.d, 30, ""); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{backup: "running", lost: "timed_out", oldAgent: "failed"} {
+		run, err := runs.GetByID(context.Background(), id)
+		if err != nil || run.Status != want {
+			t.Errorf("status = %s, want %s (%v)", run.Status, want, err)
+		}
+	}
+}

@@ -51,6 +51,7 @@ import {
 	windowsPatchAllSummary,
 	windowsPatchInfo,
 } from "../utils/windowsPatching";
+import ScriptSetSelect, { useScriptSets } from "./patching/ScriptSetSelect";
 import ModalPortal from "./ui/ModalPortal";
 
 const VALIDATION_CONCURRENCY = 5;
@@ -282,6 +283,8 @@ export default function PatchWizard({
 	// matches the existing behaviour of Queue & patch.
 	const [approvalDecision, setApprovalDecision] = useState("approve_now");
 	const [windowsScope, setWindowsScope] = useState(DEFAULT_WINDOWS_SCOPE);
+	const [scriptSetId, setScriptSetId] = useState("");
+	const { data: scriptSets = [] } = useScriptSets(Boolean(scriptSetId));
 
 	// --- Host discovery (only used when !lockHosts) ---
 	// Fetch hosts for each package in parallel when we need to discover them.
@@ -437,6 +440,7 @@ export default function PatchWizard({
 		setPolicyOverrides({});
 		setApprovalDecision("approve_now");
 		setWindowsScope(DEFAULT_WINDOWS_SCOPE);
+		setScriptSetId("");
 		setSubmitResultByTarget({});
 		setSubmitMode(null);
 		hasReported.current = false;
@@ -768,8 +772,9 @@ export default function PatchWizard({
 				patchType,
 				packages: isPatchAll ? null : [...packagesForTarget(target)].sort(),
 				scope: isPatchAll && isWindowsTarget(target) ? windowsScope : null,
+				scripts: scriptSetId,
 			}),
-		[patchType, isPatchAll, packagesForTarget, windowsScope],
+		[patchType, isPatchAll, packagesForTarget, windowsScope, scriptSetId],
 	);
 
 	// Only a validation run for exactly the current selection may be approved.
@@ -841,12 +846,19 @@ export default function PatchWizard({
 			? { windows_scope: { ...windowsScope } }
 			: {};
 
+	const scriptsBody = scriptSetId ? { script_set_id: scriptSetId } : {};
+
 	const featureUpgradesSelected = isPatchAll
 		? []
 		: selectedPkgs.filter((n) => effectivePackageMeta[n]?.featureUpgrade);
 
 	const toggleScope = (key) => {
 		setWindowsScope((prev) => ({ ...prev, [key]: !prev[key] }));
+		setValidationByTarget({});
+	};
+
+	const changeScripts = (id) => {
+		setScriptSetId(id);
 		setValidationByTarget({});
 	};
 
@@ -893,6 +905,7 @@ export default function PatchWizard({
 								null,
 								{
 									dry_run: true,
+									...scriptsBody,
 									...windowsScopeBody(target),
 								},
 							)
@@ -901,7 +914,7 @@ export default function PatchWizard({
 								"patch_package",
 								null,
 								packagesForTarget(target),
-								{ dry_run: true },
+								{ dry_run: true, ...scriptsBody },
 							);
 					runId = res?.patch_run_id;
 					if (signal.aborted) {
@@ -1025,7 +1038,11 @@ export default function PatchWizard({
 					patchType,
 					null,
 					isPatchAll ? null : packagesForTarget(target),
-					{ pending_approval: true, ...windowsScopeBody(target) },
+					{
+						pending_approval: true,
+						...scriptsBody,
+						...windowsScopeBody(target),
+					},
 				);
 				if (!response?.patch_run_id) {
 					throw new Error("The server did not return a run for this host");
@@ -1056,7 +1073,7 @@ export default function PatchWizard({
 					"patch_all",
 					null,
 					null,
-					{ ...overrideBody, ...windowsScopeBody(target) },
+					{ ...overrideBody, ...scriptsBody, ...windowsScopeBody(target) },
 				);
 			} else {
 				// Trigger mode, package patch. If a validation run exists from
@@ -1075,7 +1092,7 @@ export default function PatchWizard({
 						"patch_package",
 						null,
 						packagesForTarget(target),
-						overrideBody,
+						{ ...overrideBody, ...scriptsBody },
 					);
 				}
 			}
@@ -1461,6 +1478,18 @@ export default function PatchWizard({
 								{selectedTargetIds.size !== 1 ? "s" : ""}. Packages and hosts
 								are fixed from the validation; you can still adjust timing.
 							</p>
+						</div>
+					)}
+
+					{/* The first step is the only one every flow passes before a
+					    validation run is created. */}
+					{!isApprove && step === 0 && (
+						<div className="mb-4 empty:hidden">
+							<ScriptSetSelect
+								value={scriptSetId}
+								onChange={changeScripts}
+								disabled={isValidating}
+							/>
 						</div>
 					)}
 
@@ -2344,6 +2373,15 @@ export default function PatchWizard({
 										them in Runs & History.
 									</p>
 								</div>
+							)}
+
+							{scriptSetId && (
+								<p className="text-sm text-secondary-700 dark:text-secondary-200">
+									Scripts before and after patching:{" "}
+									<strong>
+										{scriptSets.find((s) => s.id === scriptSetId)?.name}
+									</strong>
+								</p>
 							)}
 
 							{featureUpgradesSelected.length > 0 && (

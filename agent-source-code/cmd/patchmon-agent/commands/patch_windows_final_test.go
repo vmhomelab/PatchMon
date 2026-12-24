@@ -61,7 +61,7 @@ func TestWindowsFinalStageOutlivesALongRun(t *testing.T) {
 		return packages.WindowsPatchResult{Stage: "dry_run_completed"}
 	}
 
-	if err := runPatchWindows("11111111-1111-4111-8111-111111111111", packages.WindowsPatchRequest{PatchAll: true, DryRun: true, IncludeUpdates: true}, ""); err != nil {
+	if err := runPatchWindows("11111111-1111-4111-8111-111111111111", packages.WindowsPatchRequest{PatchAll: true, DryRun: true, IncludeUpdates: true}, "", false); err != nil {
 		t.Fatalf("final stage not delivered after a run longer than its timeout: %v", err)
 	}
 	mu.Lock()
@@ -76,7 +76,7 @@ func TestWindowsCompletedRunSendsItsSkipSummary(t *testing.T) {
 	runWindowsPatch = func(context.Context, context.Context, packages.WindowsPatchRequest, packages.WindowsPatchHooks, func() []models.Package) packages.WindowsPatchResult {
 		return packages.WindowsPatchResult{Stage: "completed", ErrorMessage: "1 skipped: 7zip.7zip (pinned in winget)"}
 	}
-	err := runPatchWindows("11111111-1111-4111-8111-111111111111", packages.WindowsPatchRequest{DryRun: true, Targets: []packages.WindowsPatchTarget{{Kind: "winget", ID: "7zip.7zip"}}}, "")
+	err := runPatchWindows("11111111-1111-4111-8111-111111111111", packages.WindowsPatchRequest{DryRun: true, Targets: []packages.WindowsPatchTarget{{Kind: "winget", ID: "7zip.7zip"}}}, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

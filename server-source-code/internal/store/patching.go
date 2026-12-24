@@ -503,6 +503,8 @@ type CreateRunOpts struct {
 	StartBefore *time.Time
 	// RebootIfNeeded restarts the host after a successful run that needs it.
 	RebootIfNeeded bool
+	// Scripts run on the host before and after patching.
+	Scripts *PatchRunScripts
 }
 
 // ErrHostHasActivePatchRun is returned when a host already has a queued,
@@ -536,7 +538,7 @@ func (s *PatchRunsStore) CreateRun(ctx context.Context, id, hostID, jobID, patch
 		return "", err
 	}
 	d := s.db.DB(ctx)
-	if opts == nil || len(opts.Items) == 0 {
+	if opts == nil || len(opts.Items) == 0 && opts.Scripts == nil {
 		if err := d.Queries.CreatePatchRun(ctx, params); err != nil {
 			return params.ID, mapActiveRunConflict(err)
 		}
@@ -556,12 +558,16 @@ func (s *PatchRunsStore) CreateRun(ctx context.Context, id, hostID, jobID, patch
 	if err := insertPatchRunItems(ctx, q, params.ID, hostID, opts.Items); err != nil {
 		return params.ID, err
 	}
+	if err := insertPatchRunScripts(ctx, q, params.ID, opts.Scripts); err != nil {
+		return params.ID, err
+	}
 	return params.ID, tx.Commit(ctx)
 }
 
 // ApproveAndCreateRun marks the validation run approved and creates the linked
 // execution run in one transaction, so a refused run never consumes the approval.
 // Returns ErrValidationNotApprovable or ErrHostHasActivePatchRun on conflict.
+// The new run takes over the scripts of the validation run.
 // opts may carry Items and the Windows scope flags; its ValidationRunID and ApprovedByUserID are ignored.
 func (s *PatchRunsStore) ApproveAndCreateRun(ctx context.Context, validationRunID string, approvedByUserID *string, id, hostID, jobID, patchType string, packageName *string, packageNames []string, triggeredByUserID *string, scheduledAt *time.Time, policyID, policyName *string, policySnapshot []byte, opts *CreateRunOpts) error {
 	runOpts := CreateRunOpts{}
@@ -598,6 +604,9 @@ func (s *PatchRunsStore) ApproveAndCreateRun(ctx context.Context, validationRunI
 		return mapActiveRunConflict(err)
 	}
 	if err := insertPatchRunItems(ctx, q, params.ID, hostID, runOpts.Items); err != nil {
+		return err
+	}
+	if err := q.CopyPatchRunScripts(ctx, db.CopyPatchRunScriptsParams{FromRunID: validationRunID, ToRunID: params.ID}); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -728,7 +737,16 @@ func (s *PatchRunsStore) UpdateOutput(ctx context.Context, id, osType, stage, ou
 			ShellOutput:  output,
 			ErrorMessage: &errorMessage,
 		})
-		return rows > 0, err
+		if err != nil || rows == 0 {
+			return false, err
+		}
+		// Updates may be installed all the same, for example when only the script after
+		// patching failed.
+		if pkgs := parsePackagesAffectedFromRealOutput(osType, output); len(pkgs) > 0 {
+			b, _ := json.Marshal(pkgs)
+			_ = d.Queries.UpdatePatchRunPackagesAffected(ctx, db.UpdatePatchRunPackagesAffectedParams{ID: id, PackagesAffected: b})
+		}
+		return true, nil
 	case "cancelled":
 		errPtr := &errorMessage
 		if errorMessage == "" {

@@ -278,7 +278,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	patchPoliciesStore := store.NewPatchPoliciesStore(dbProvider)
 	patchAssignmentsStore := store.NewPatchPolicyAssignmentsStore(dbProvider)
 	patchExclusionsStore := store.NewPatchPolicyExclusionsStore(dbProvider)
-	patchingHandler := handler.NewPatchingHandler(patchRunsStore, patchPoliciesStore, patchAssignmentsStore, patchExclusionsStore, hostsStore, settingsStore, cfg, queueClient, queueInspector, notifyEmit, log)
+	patchingHandler := handler.NewPatchingHandler(patchRunsStore, patchPoliciesStore, patchAssignmentsStore, patchExclusionsStore, hostsStore, settingsStore, permissionsStore, cfg, queueClient, queueInspector, notifyEmit, log)
 	// Wire up the live patch-run stream hub and the agent WebSocket registry
 	// for the stop-run endpoint. Kept as optional dependencies so unrelated
 	// call-sites don't need to thread them.
@@ -286,6 +286,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	hostCommandsHandler := handler.NewHostCommandsHandler(store.NewHostCommandsStore(dbProvider), hostsStore, dockerStore, permissionsStore, auditLogsStore, registry, log).WithNotifications(dbProvider, notifyEmit)
 	containerAutoUpdatesHandler := handler.NewContainerAutoUpdatesHandler(dbProvider, dockerStore, settingsStore, auditLogsStore, cfg, log)
 	patchSchedulesHandler := handler.NewPatchSchedulesHandler(dbProvider, settingsStore, permissionsStore, auditLogsStore, cfg, log)
+	patchScriptsHandler := handler.NewPatchScriptsHandler(dbProvider, permissionsStore, auditLogsStore, log)
 	inventoryHandler := handler.NewInventoryHandler(store.NewInventoryStore(dbProvider))
 	windowsUpdatesHandler := handler.NewWindowsUpdatesHandler(hostsStore, dbProvider)
 
@@ -347,6 +348,8 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 		// Patching agent output (API key auth)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/patching/runs/{id}/output", patchingHandler.ServePatchOutput)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/patching/runs/{id}/items", patchingHandler.ServePatchItems)
+		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/patching/runs/{id}/scripts/claim", patchingHandler.AgentClaimScripts)
+		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/patching/runs/{id}/scripts/{phase}", patchingHandler.AgentScriptOutput)
 		// Host commands: the agent claims a command and reports its output (API key auth)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/agent-commands/{id}/claim", hostCommandsHandler.AgentClaim)
 		r.With(middleware.RateLimit(redisResolver, cfgResolver, middleware.RateLimitAgent)).Post("/agent-commands/{id}/output", hostCommandsHandler.AgentOutput)
@@ -677,6 +680,11 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching_policies")).Put("/patching/schedules/{id}", patchSchedulesHandler.Update)
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching_policies")).Delete("/patching/schedules/{id}", patchSchedulesHandler.Delete)
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching_policies")).Post("/patching/schedules/{id}/run", patchSchedulesHandler.RunNow)
+			// Scripts before and after patching. They run with full rights on the hosts.
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/scripts", patchScriptsHandler.List)
+			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore), hostctx.RequireModule("patching")).Post("/patching/scripts", patchScriptsHandler.Create)
+			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore), hostctx.RequireModule("patching")).Put("/patching/scripts/{id}", patchScriptsHandler.Update)
+			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/scripts/{id}", patchScriptsHandler.Delete)
 			// Windows Update metadata for a host (UI-facing). Part of the patching feature set.
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/windows-updates/{hostId}", windowsUpdatesHandler.ListForHost)
 

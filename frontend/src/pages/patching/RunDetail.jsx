@@ -23,6 +23,7 @@ import {
 } from "../../components/PackageListDisplay";
 import { PatchRunStatusBadge } from "../../components/PatchRunStatusBadge";
 import RunItemsCard from "../../components/patching/RunItemsCard";
+import RunScriptsCard from "../../components/patching/RunScriptsCard";
 import ModalPortal from "../../components/ui/ModalPortal";
 import { useToast } from "../../contexts/ToastContext";
 import { formatDate } from "../../utils/api";
@@ -31,6 +32,7 @@ import {
 	hasExtraDependencies,
 	runInitiator,
 	runMessageNotice,
+	scriptsUnfinished,
 } from "../../utils/patchRun";
 import { RESTART_REQUIRED_BANNER } from "../../utils/windowsPatching";
 
@@ -233,6 +235,7 @@ const RunDetail = () => {
 			if (status === "running") {
 				return isStreamOpen ? 5000 : 3000;
 			}
+			if (scriptsUnfinished(data)) return 3000;
 			if (
 				status === "completed" &&
 				!data?.dry_run &&
@@ -788,6 +791,8 @@ const RunDetail = () => {
 					)}
 
 					<RunItemsCard items={run.items} />
+
+					<RunScriptsCard run={run} />
 
 					{/* Shell output (§3.4 content card + terminal chrome) */}
 					<div className="card p-4 sm:p-6 flex flex-col">

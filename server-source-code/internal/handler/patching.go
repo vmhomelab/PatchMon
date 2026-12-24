@@ -53,6 +53,7 @@ type PatchingHandler struct {
 	exclusions     *store.PatchPolicyExclusionsStore
 	hosts          *store.HostsStore
 	settings       *store.SettingsStore
+	permissions    *store.PermissionsStore
 	cfg            *config.Config
 	queueClient    *asynq.Client
 	queueInspector *asynq.Inspector
@@ -74,6 +75,7 @@ func NewPatchingHandler(
 	exclusions *store.PatchPolicyExclusionsStore,
 	hosts *store.HostsStore,
 	settings *store.SettingsStore,
+	permissions *store.PermissionsStore,
 	cfg *config.Config,
 	queueClient *asynq.Client,
 	queueInspector *asynq.Inspector,
@@ -90,6 +92,7 @@ func NewPatchingHandler(
 		exclusions:     exclusions,
 		hosts:          hosts,
 		settings:       settings,
+		permissions:    permissions,
 		cfg:            cfg,
 		queueClient:    queueClient,
 		queueInspector: queueInspector,
@@ -662,6 +665,13 @@ func (h *PatchingHandler) GetRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp["items"] = patchRunItemsToResponse(items)
+	scripts, err := h.patchRuns.ListScripts(r.Context(), run.ID)
+	if err != nil {
+		h.log.Error("patching: failed to list run scripts", "patch_run_id", run.ID, "error", err)
+		JSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to load patch run"})
+		return
+	}
+	resp["scripts"] = patchRunScriptsToResponse(scripts, len(scripts) > 0 && mayRunScripts(r, h.permissions))
 	h.attachPackageIDs(r.Context(), []map[string]interface{}{resp})
 	if host, err := h.hosts.GetByID(r.Context(), run.HostID); err == nil && host != nil {
 		if hosts, ok := resp["hosts"].(map[string]interface{}); ok {
@@ -822,6 +832,17 @@ func (h *PatchingHandler) ApproveRun(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.log.Error("patching: create approve task error", "error", err)
 		JSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create patch task"})
+		return
+	}
+
+	hasScripts, err := h.patchRuns.HasScripts(r.Context(), validationID)
+	if err != nil {
+		h.log.Error("patching: check run scripts error", "validation_run_id", validationID, "error", err)
+		JSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to load patch run"})
+		return
+	}
+	if hasScripts && !mayRunScripts(r, h.permissions) {
+		JSON(w, http.StatusForbidden, map[string]string{"error": scriptsNotAllowed})
 		return
 	}
 
@@ -1078,6 +1099,8 @@ func (h *PatchingHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		PendingApproval  bool          `json:"pending_approval"`
 		ScheduleOverride string        `json:"schedule_override"` // "immediate" to bypass policy delay
 		WindowsScope     *windowsScope `json:"windows_scope"`
+		// ScriptSetID names the scripts to run on the host before and after patching.
+		ScriptSetID string `json:"script_set_id"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		JSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
@@ -1156,6 +1179,17 @@ func (h *PatchingHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 			JSON(w, http.StatusBadRequest, map[string]string{"error": "Valid package_name or non-empty package_names is required for patch_package"})
 			return
 		}
+	}
+
+	if body.ScriptSetID != "" {
+		scripts, ok := h.scriptsForRun(w, r, body.ScriptSetID, host.OSType)
+		if !ok {
+			return
+		}
+		if createOpts == nil {
+			createOpts = &store.CreateRunOpts{}
+		}
+		createOpts.Scripts = scripts
 	}
 
 	orgTZ := h.resolveOrgTimezone(r.Context())

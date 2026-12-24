@@ -5,14 +5,14 @@ SELECT * FROM patch_schedules ORDER BY name, id;
 SELECT * FROM patch_schedules WHERE id = $1;
 
 -- name: CreatePatchSchedule :one
-INSERT INTO patch_schedules (id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO patch_schedules (id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, script_set_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING *;
 
 -- name: UpdatePatchSchedule :one
 UPDATE patch_schedules
 SET name = $2, enabled = $3, cron_expr = $4, timezone = $5, host_ids = $6, host_group_ids = $7,
-    security_only = $8, include_apps = $9, reboot_if_needed = $10, start_window_minutes = $11, next_run_at = $12, updated_at = NOW()
+    security_only = $8, include_apps = $9, reboot_if_needed = $10, start_window_minutes = $11, next_run_at = $12, script_set_id = $13, updated_at = NOW()
 WHERE id = $1
 RETURNING *;
 

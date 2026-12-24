@@ -13,6 +13,7 @@ import {
 import { patchingAPI } from "../../utils/patchingApi";
 import { describeCron, describeResult } from "../../utils/patchSchedule";
 import ScheduleModal from "./ScheduleModal";
+import { useScriptSets } from "./ScriptSetSelect";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -40,7 +41,7 @@ const SchedulesTab = () => {
 	const queryClient = useQueryClient();
 	const toast = useToast();
 	const confirm = useConfirm();
-	const { canManagePatching, canManageHosts } = useAuth();
+	const { canManagePatching, canManageHosts, canRunScripts } = useAuth();
 	const [editing, setEditing] = useState(null); // a schedule, or {} for a new one
 
 	const {
@@ -60,6 +61,11 @@ const SchedulesTab = () => {
 		queryKey: ["hosts-list", "all"],
 		queryFn: () => adminHostsAPI.list({ all: true }).then((res) => res.data),
 	});
+	const { data: scriptSets = [] } = useScriptSets(
+		schedules.some((s) => s.script_set_id),
+	);
+	const scriptsName = (schedule) =>
+		scriptSets.find((s) => s.id === schedule.script_set_id)?.name;
 	// The form drops targets it does not know, so it must not open before they are loaded.
 	const targetsLoaded = Boolean(hostGroups && hostsData);
 
@@ -87,6 +93,10 @@ const SchedulesTab = () => {
 		const ok = await confirm({
 			title: "Run schedule now",
 			message: `Install updates now on the hosts of "${schedule.name}"?${
+				schedule.script_set_id
+					? " The scripts of the schedule run on them before and after."
+					: ""
+			}${
 				schedule.reboot_if_needed
 					? " Hosts that need it are restarted afterwards."
 					: ""
@@ -165,7 +175,8 @@ const SchedulesTab = () => {
 										disabled={
 											!schedule.enabled ||
 											run.isPending ||
-											(schedule.reboot_if_needed && !canManageHosts())
+											(schedule.reboot_if_needed && !canManageHosts()) ||
+											(schedule.script_set_id && !canRunScripts())
 										}
 										className="btn-outline flex items-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
 									>
@@ -200,6 +211,11 @@ const SchedulesTab = () => {
 							<Fact label="Installs">
 								{schedule.security_only ? "Security updates" : "All updates"}
 								{schedule.reboot_if_needed && ", restarts if needed"}
+								{schedule.script_set_id && (
+									<span className="block text-xs text-secondary-500 dark:text-secondary-400">
+										Scripts: {scriptsName(schedule) || "…"}
+									</span>
+								)}
 							</Fact>
 							<Fact label="Next run">
 								{schedule.enabled

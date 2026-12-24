@@ -123,6 +123,7 @@ integrations:
   ssh-proxy-enabled: false
   rdp-proxy-enabled: false
   powershell-enabled: false
+  patch-scripts-enabled: false
 ```
 
 | Field | Description |
@@ -260,6 +261,15 @@ Lets PatchMon users with the `can_run_scripts` permission run PowerShell on the 
 ```yaml
 integrations:
   powershell-enabled: true
+```
+
+### Scripts before and after patching
+
+Lets PatchMon users with the `can_run_scripts` permission have scripts run on the host as root or SYSTEM before and after it is patched. Must be enabled manually in `config.yml`; it cannot be pushed from the server. While it is off, a patch run with scripts fails and installs nothing.
+
+```yaml
+integrations:
+  patch-scripts-enabled: true
 ```
 
 ## Agent Updates

@@ -13,6 +13,7 @@ import ScheduleTimeFields, {
 	isTimeComplete,
 	toggle,
 } from "./ScheduleTimeFields";
+import ScriptSetSelect from "./ScriptSetSelect";
 
 const WINDOW_OPTIONS = [
 	[30, "30 minutes"],
@@ -32,6 +33,7 @@ const initialForm = (schedule) => ({
 	includeApps: schedule?.include_apps ?? false,
 	reboot: schedule?.reboot_if_needed ?? false,
 	startWindow: schedule?.start_window_minutes ?? 120,
+	scriptSetId: schedule?.script_set_id ?? "",
 });
 
 const TargetList = ({ title, items, selected, onToggle, empty }) => (
@@ -87,6 +89,7 @@ const ScheduleModal = ({ schedule, hosts, hostGroups, onClose }) => {
 				include_apps: !form.securityOnly && form.includeApps,
 				reboot_if_needed: form.reboot,
 				start_window_minutes: form.startWindow,
+				script_set_id: form.scriptSetId || null,
 			};
 			return schedule
 				? patchingAPI.updateSchedule(schedule.id, data)
@@ -187,6 +190,10 @@ const ScheduleModal = ({ schedule, hosts, hostGroups, onClose }) => {
 								onChange={(e) => set({ includeApps: e.target.checked })}
 							/>
 						)}
+						<ScriptSetSelect
+							value={form.scriptSetId}
+							onChange={(scriptSetId) => set({ scriptSetId })}
+						/>
 						<Check
 							label="Restart hosts that need it afterwards"
 							hint={
