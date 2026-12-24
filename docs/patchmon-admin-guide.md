@@ -3839,6 +3839,8 @@ The following alert types fire from the server code in 2.0. Each can be individu
 | `host_pending_updates_exceeded` | security | A host has more pending updates than the configured threshold |
 | `host_security_updates_resolved` | security | Security updates count drops below threshold again |
 | `host_pending_updates_resolved` | security | Pending updates count drops below threshold again |
+| `host_disk_usage_exceeded` | host | A volume on a host is fuller than the configured threshold (default 90%). On by default and shown in **Reporting**. Displayed as **Low Disk Space** |
+| `host_disk_usage_resolved` | host | No volume on the host is above the threshold any more. Displayed as **Disk Space Recovered** |
 | `server_update` | system | A newer PatchMon server version is detected via the DNS version check |
 | `agent_update` | system | A newer agent version is released |
 | `patch_run_started` | patching | A patch run begins |
@@ -3975,9 +3977,9 @@ Each row exposes:
 | **Active** | Master switch for this alert type. When off, no alerts of this type are created and no notifications are emitted. |
 | **Severity** | Default severity applied to new alerts of this type. |
 | **Alert delay** | Seconds to wait before delivering the outbound notification. If a cancelling counterpart event (e.g. `host_recovered` for `host_down`) fires within the delay window, the notification is suppressed. Useful for flappy hosts. |
-| **Frequency** | For periodic checks only (`host_down`, `host_security_updates_exceeded`, `host_pending_updates_exceeded`). Minutes between checks. Any whole number of minutes is honoured. For the two update-threshold types a change applies from the next check without a restart; for `host_down` it applies after a server restart. |
-| **Reminder** | For `host_security_updates_exceeded` and `host_pending_updates_exceeded` only. Hours between reminder notifications while a host stays above the threshold. `0` or empty means no reminders. A reminder is sent at the first check after the interval has passed, so it can arrive up to one **Frequency** later. |
-| **Threshold** | For threshold alerts. Numeric threshold above which an alert fires. Units depend on the alert type: `host_security_updates_exceeded` and `host_pending_updates_exceeded` use a *count* (number of pending updates); `host_down` uses *seconds* (how long the agent's WebSocket can be disconnected before the alert fires). The `host_down` row shows a `sec` suffix to make this explicit; default is 30 seconds. |
+| **Frequency** | For periodic checks only (`host_down`, `host_security_updates_exceeded`, `host_pending_updates_exceeded`, `host_disk_usage_exceeded`). Minutes between checks. Any whole number of minutes is honoured. For the update-threshold and disk types a change applies from the next check without a restart; for `host_down` it applies after a server restart. |
+| **Reminder** | For `host_security_updates_exceeded`, `host_pending_updates_exceeded` and `host_disk_usage_exceeded` only. Hours between reminder notifications while a host stays above the threshold. `0` or empty means no reminders. A reminder is sent at the first check after the interval has passed, so it can arrive up to one **Frequency** later. |
+| **Threshold** | For threshold alerts. Numeric threshold above which an alert fires. Units depend on the alert type: `host_security_updates_exceeded` and `host_pending_updates_exceeded` use a *count* (number of pending updates); `host_disk_usage_exceeded` uses the *percentage used* of the fullest volume; `host_down` uses *seconds* (how long the agent's WebSocket can be disconnected before the alert fires). The `host_down` row shows a `sec` suffix to make this explicit; default is 30 seconds. |
 | **Auto-assign** | Toggle plus user picker: any new alert of this type is assigned to the chosen user automatically. |
 | **Retention** | Days to keep alerts of this type before cleanup. Empty = never auto-clean. |
 | **Auto-resolve** | Days after which active alerts auto-resolve if no one touches them. |
@@ -3985,6 +3987,8 @@ Each row exposes:
 Changes are staged locally. Use the **Apply** button on the top bar to save them, or **Discard** to revert. The browser warns you if you navigate away with unsaved changes.
 
 The update-threshold alerts (`host_security_updates_exceeded`, `host_pending_updates_exceeded`) notify once per host each time the threshold is crossed, whichever destinations the event is routed to. While the host stays above the threshold, later checks send nothing more unless **Reminder** is set, in which case each destination receives a reminder (title starting "Reminder:") at that interval until the host drops back. Once its count drops to the threshold or below, the next time it goes above the threshold sends a new notification. Switching the alert type off, or switching alerts off globally, clears every host, so switching it back on notifies again for hosts still above the threshold. To stop reminders for an alert, silence it. Reminders are held only while Silenced is the alert's current status, so unsilencing it, or recording another action such as assigning or acknowledging it, lets them resume at their usual interval. Resolving an alert, by hand or through **Auto-resolve**, while the host is still above the threshold does not stop reminders: the next reminder raises it again. Silencing needs the alert to exist in **Reporting**, so if these alert types are not routed to Internal Alerts there is nothing to silence and reminders continue until the host drops back. When you first set **Reminder**, hosts that have already been above the threshold for longer than the interval get a reminder at the next check.
+
+The disk alert follows the same rules and is raised once per host, naming every volume above the threshold at that moment. A second volume that fills up while the alert is open does not send another notification. Read-only volumes such as install media are ignored. The numbers come from the agent's regular check-in, so they are as old as the host's last update. Hosts with an older agent are covered too.
 
 #### Cleanup
 

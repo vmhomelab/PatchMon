@@ -24,6 +24,7 @@ UPDATE hosts SET
     ram_installed = COALESCE(sqlc.narg('ram_installed')::double precision, ram_installed),
     swap_size = COALESCE(sqlc.narg('swap_size')::double precision, swap_size),
     disk_details = COALESCE(sqlc.narg('disk_details')::jsonb, disk_details),
+    disk_used_percent = CASE WHEN sqlc.narg('disk_details')::jsonb IS NULL THEN disk_used_percent ELSE sqlc.narg('disk_used_percent')::double precision END,
     gateway_ip = COALESCE(sqlc.narg('gateway_ip')::text, gateway_ip),
     dns_servers = COALESCE(sqlc.narg('dns_servers')::jsonb, dns_servers),
     network_interfaces = COALESCE(sqlc.narg('network_interfaces')::jsonb, network_interfaces),

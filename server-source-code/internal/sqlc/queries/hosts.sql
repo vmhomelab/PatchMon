@@ -156,6 +156,7 @@ UPDATE hosts SET
     ram_installed  = COALESCE(sqlc.narg('ram_installed')::double precision, ram_installed),
     swap_size      = COALESCE(sqlc.narg('swap_size')::double precision, swap_size),
     disk_details   = COALESCE(sqlc.narg('disk_details')::jsonb, disk_details),
+    disk_used_percent = CASE WHEN sqlc.narg('disk_details')::jsonb IS NULL THEN disk_used_percent ELSE sqlc.narg('disk_used_percent')::double precision END,
     system_uptime  = COALESCE(sqlc.narg('system_uptime')::text, system_uptime),
     boot_time      = COALESCE(sqlc.narg('boot_time')::timestamptz, boot_time),
     load_average   = COALESCE(sqlc.narg('load_average')::jsonb, load_average),

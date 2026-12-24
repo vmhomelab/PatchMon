@@ -64,9 +64,17 @@ type HardwareInfo struct {
 
 // DiskInfo represents disk information
 type DiskInfo struct {
-	Name       string `json:"name"`
-	Size       string `json:"size"`
-	MountPoint string `json:"mountpoint"`
+	Name string `json:"name"`
+	// Size is the human-readable summary that older servers display.
+	Size        string  `json:"size"`
+	MountPoint  string  `json:"mountpoint"`
+	TotalBytes  uint64  `json:"totalBytes"`
+	UsedBytes   uint64  `json:"usedBytes"`
+	FreeBytes   uint64  `json:"freeBytes"`
+	UsedPercent float64 `json:"usedPercent"`
+	// ReadOnly volumes (install media, images) are always full, so the server
+	// leaves them out of the low disk space check.
+	ReadOnly bool `json:"readOnly,omitempty"`
 }
 
 // NetworkInfo represents network information

@@ -1,6 +1,11 @@
 package hardware
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/shirou/gopsutil/v4/disk"
+)
 
 func TestIsPodVolumeMount(t *testing.T) {
 	cases := []struct {
@@ -80,5 +85,28 @@ func TestIsPodVolumeMount_HalvesTheReportedNode(t *testing.T) {
 	}
 	if kept != 16 {
 		t.Errorf("kept %d of 32 entries, want 16 (one per volume)", kept)
+	}
+}
+
+func TestNewDiskInfo_WireShape(t *testing.T) {
+	usage := &disk.UsageStat{Total: 10 << 30, Used: 6 << 30, Free: 2 << 30, UsedPercent: 75}
+	cases := []struct {
+		name string
+		opts []string
+		want string
+	}{
+		{"writable", []string{"rw", "relatime"}, `{"name":"/dev/sda1","size":"10.00GB (6.00GB used, 2.00GB free, 75.0% used)","mountpoint":"/","totalBytes":10737418240,"usedBytes":6442450944,"freeBytes":2147483648,"usedPercent":75}`},
+		{"read-only", []string{"ro"}, `{"name":"/dev/sda1","size":"10.00GB (6.00GB used, 2.00GB free, 75.0% used)","mountpoint":"/","totalBytes":10737418240,"usedBytes":6442450944,"freeBytes":2147483648,"usedPercent":75,"readOnly":true}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := json.Marshal(newDiskInfo(disk.PartitionStat{Device: "/dev/sda1", Mountpoint: "/", Opts: c.opts}, usage))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != c.want {
+				t.Errorf("got  %s\nwant %s", got, c.want)
+			}
+		})
 	}
 }

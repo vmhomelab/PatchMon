@@ -533,7 +533,7 @@ WITH base_hosts AS (
     SELECT h.id, h.machine_id, h.friendly_name, h.hostname, h.ip, h.os_type, h.os_version,
         h.status, h.agent_version, h.auto_update, h.notes, h.api_id,
         h.needs_reboot, h.reboot_reason, h.system_uptime, h.boot_time, h.docker_enabled, h.compliance_enabled, h.compliance_on_demand_only,
-        h.last_update,
+        h.last_update, h.disk_used_percent,
         h.config_version, h.reported_host_id, (h.reported_host_id IS NOT NULL AND h.reported_host_id <> h.id)::boolean AS host_id_mismatch, h.identity_conflict_at,
         h.compliance_scanner_status->'scanner_info'->>'ssg_version' as ssg_version,
         COALESCE((
@@ -567,7 +567,7 @@ hp_counts AS (
     GROUP BY hp.host_id
 ),
 enriched_hosts AS (
-    SELECT bh.id, bh.machine_id, bh.friendly_name, bh.hostname, bh.ip, bh.os_type, bh.os_version, bh.status, bh.agent_version, bh.auto_update, bh.notes, bh.api_id, bh.needs_reboot, bh.reboot_reason, bh.system_uptime, bh.boot_time, bh.docker_enabled, bh.compliance_enabled, bh.compliance_on_demand_only, bh.last_update, bh.config_version, bh.reported_host_id, bh.host_id_mismatch, bh.identity_conflict_at, bh.ssg_version, bh.first_group_name,
+    SELECT bh.id, bh.machine_id, bh.friendly_name, bh.hostname, bh.ip, bh.os_type, bh.os_version, bh.status, bh.agent_version, bh.auto_update, bh.notes, bh.api_id, bh.needs_reboot, bh.reboot_reason, bh.system_uptime, bh.boot_time, bh.docker_enabled, bh.compliance_enabled, bh.compliance_on_demand_only, bh.last_update, bh.disk_used_percent, bh.config_version, bh.reported_host_id, bh.host_id_mismatch, bh.identity_conflict_at, bh.ssg_version, bh.first_group_name,
            COALESCE(hp.updates_count, 0)::int AS updates_count,
            COALESCE(hp.security_count, 0)::int AS security_updates_count,
            COALESCE(hp.total_count, 0)::int AS total_packages_count,
@@ -592,7 +592,7 @@ enriched_hosts AS (
     LEFT JOIN hp_counts hp ON hp.host_id = bh.id
 ),
 filtered_hosts AS (
-    SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version, status, agent_version, auto_update, notes, api_id, needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, last_update, config_version, reported_host_id, host_id_mismatch, identity_conflict_at, ssg_version, first_group_name, updates_count, security_updates_count, total_packages_count, is_stale, effective_status, integrations_count, reporting_state, update_state
+    SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version, status, agent_version, auto_update, notes, api_id, needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, last_update, disk_used_percent, config_version, reported_host_id, host_id_mismatch, identity_conflict_at, ssg_version, first_group_name, updates_count, security_updates_count, total_packages_count, is_stale, effective_status, integrations_count, reporting_state, update_state
     FROM enriched_hosts
     WHERE (
         $10::text IS NULL
@@ -613,7 +613,7 @@ SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version,
     needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only,
     last_update, ssg_version, updates_count, security_updates_count, total_packages_count,
     reporting_state, update_state,
-    config_version, reported_host_id, host_id_mismatch, identity_conflict_at
+    config_version, reported_host_id, host_id_mismatch, identity_conflict_at, disk_used_percent
 FROM filtered_hosts
 ORDER BY
     CASE WHEN $1::text = 'friendly_name'      AND $2::text = 'asc'  THEN friendly_name END ASC,
@@ -640,6 +640,8 @@ ORDER BY
     CASE WHEN $1::text = 'security_updates'   AND $2::text = 'desc' THEN security_updates_count END DESC,
     CASE WHEN $1::text = 'needs_reboot'       AND $2::text = 'asc'  THEN needs_reboot END ASC,
     CASE WHEN $1::text = 'needs_reboot'       AND $2::text = 'desc' THEN needs_reboot END DESC,
+    CASE WHEN $1::text = 'disk_usage'         AND $2::text = 'asc'  THEN disk_used_percent END ASC NULLS LAST,
+    CASE WHEN $1::text = 'disk_usage'         AND $2::text = 'desc' THEN disk_used_percent END DESC NULLS LAST,
     -- 'uptime' sorts by boot_time with the direction inverted: longest uptime
     -- means earliest boot_time, so a "longest first" (desc) request maps to
     -- ORDER BY boot_time ASC. NULLS LAST keeps unreported hosts at the bottom
@@ -710,6 +712,7 @@ type GetHostsWithCountsRow struct {
 	ReportedHostID         *string            `json:"reported_host_id"`
 	HostIDMismatch         bool               `json:"host_id_mismatch"`
 	IdentityConflictAt     pgtype.Timestamp   `json:"identity_conflict_at"`
+	DiskUsedPercent        *float64           `json:"disk_used_percent"`
 }
 
 // Paginated host list for the Hosts UI. Filtering and ordering happen
@@ -772,6 +775,7 @@ func (q *Queries) GetHostsWithCounts(ctx context.Context, arg GetHostsWithCounts
 			&i.ReportedHostID,
 			&i.HostIDMismatch,
 			&i.IdentityConflictAt,
+			&i.DiskUsedPercent,
 		); err != nil {
 			return nil, err
 		}
@@ -788,7 +792,7 @@ WITH base_hosts AS (
     SELECT h.id, h.machine_id, h.friendly_name, h.hostname, h.ip, h.os_type, h.os_version,
         h.status, h.agent_version, h.auto_update, h.notes, h.api_id,
         h.needs_reboot, h.reboot_reason, h.system_uptime, h.boot_time, h.docker_enabled, h.compliance_enabled, h.compliance_on_demand_only,
-        h.last_update,
+        h.last_update, h.disk_used_percent,
         h.config_version, h.reported_host_id, (h.reported_host_id IS NOT NULL AND h.reported_host_id <> h.id)::boolean AS host_id_mismatch, h.identity_conflict_at,
         h.compliance_scanner_status->'scanner_info'->>'ssg_version' as ssg_version,
         COALESCE((
@@ -825,7 +829,7 @@ WITH base_hosts AS (
     )
 ),
 filtered_hosts AS (
-    SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version, status, agent_version, auto_update, notes, api_id, needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, last_update, config_version, reported_host_id, host_id_mismatch, identity_conflict_at, ssg_version, first_group_name, is_stale, effective_status, integrations_count, reporting_state
+    SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version, status, agent_version, auto_update, notes, api_id, needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, last_update, disk_used_percent, config_version, reported_host_id, host_id_mismatch, identity_conflict_at, ssg_version, first_group_name, is_stale, effective_status, integrations_count, reporting_state
     FROM base_hosts bh
     WHERE (
         $10::text IS NULL
@@ -848,7 +852,7 @@ filtered_hosts AS (
     AND ($13::boolean = false OR bh.is_stale = false)
 ),
 ordered_page AS (
-    SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version, status, agent_version, auto_update, notes, api_id, needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, last_update, config_version, reported_host_id, host_id_mismatch, identity_conflict_at, ssg_version, first_group_name, is_stale, effective_status, integrations_count, reporting_state
+    SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version, status, agent_version, auto_update, notes, api_id, needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, last_update, disk_used_percent, config_version, reported_host_id, host_id_mismatch, identity_conflict_at, ssg_version, first_group_name, is_stale, effective_status, integrations_count, reporting_state
     FROM filtered_hosts
     ORDER BY
         CASE WHEN $1::text = 'friendly_name'    AND $2::text = 'asc'  THEN friendly_name END ASC,
@@ -871,6 +875,8 @@ ordered_page AS (
         CASE WHEN $1::text = 'status'           AND $2::text = 'desc' THEN effective_status END DESC,
         CASE WHEN $1::text = 'needs_reboot'     AND $2::text = 'asc'  THEN needs_reboot END ASC,
         CASE WHEN $1::text = 'needs_reboot'     AND $2::text = 'desc' THEN needs_reboot END DESC,
+        CASE WHEN $1::text = 'disk_usage'       AND $2::text = 'asc'  THEN disk_used_percent END ASC NULLS LAST,
+        CASE WHEN $1::text = 'disk_usage'       AND $2::text = 'desc' THEN disk_used_percent END DESC NULLS LAST,
         -- See note above on the GetHostsWithCounts ORDER BY: 'uptime' sorts by
         -- boot_time with direction inverted (longest uptime = earliest boot).
         CASE WHEN $1::text = 'uptime'           AND $2::text = 'asc'  THEN boot_time END DESC NULLS LAST,
@@ -901,7 +907,7 @@ SELECT op.id, op.machine_id, op.friendly_name, op.hostname, op.ip, op.os_type, o
     op.status, op.agent_version, op.auto_update, op.notes, op.api_id,
     op.needs_reboot, op.reboot_reason, op.system_uptime, op.boot_time, op.docker_enabled, op.compliance_enabled, op.compliance_on_demand_only,
     op.last_update, op.ssg_version,
-    op.config_version, op.reported_host_id, op.host_id_mismatch, op.identity_conflict_at,
+    op.config_version, op.reported_host_id, op.host_id_mismatch, op.identity_conflict_at, op.disk_used_percent,
     COALESCE(pc.updates_count, 0)::int AS updates_count,
     COALESCE(pc.security_count, 0)::int AS security_updates_count,
     COALESCE(pc.total_count, 0)::int AS total_packages_count,
@@ -934,6 +940,8 @@ ORDER BY
     CASE WHEN $1::text = 'status'           AND $2::text = 'desc' THEN op.effective_status END DESC,
     CASE WHEN $1::text = 'needs_reboot'     AND $2::text = 'asc'  THEN op.needs_reboot END ASC,
     CASE WHEN $1::text = 'needs_reboot'     AND $2::text = 'desc' THEN op.needs_reboot END DESC,
+    CASE WHEN $1::text = 'disk_usage'       AND $2::text = 'asc'  THEN op.disk_used_percent END ASC NULLS LAST,
+    CASE WHEN $1::text = 'disk_usage'       AND $2::text = 'desc' THEN op.disk_used_percent END DESC NULLS LAST,
     -- Inverted direction: longest uptime = earliest boot_time.
     CASE WHEN $1::text = 'uptime'           AND $2::text = 'asc'  THEN op.boot_time END DESC NULLS LAST,
     CASE WHEN $1::text = 'uptime'           AND $2::text = 'desc' THEN op.boot_time END ASC  NULLS LAST,
@@ -993,6 +1001,7 @@ type GetHostsWithPageCountsRow struct {
 	ReportedHostID         *string            `json:"reported_host_id"`
 	HostIDMismatch         bool               `json:"host_id_mismatch"`
 	IdentityConflictAt     pgtype.Timestamp   `json:"identity_conflict_at"`
+	DiskUsedPercent        *float64           `json:"disk_used_percent"`
 	UpdatesCount           int32              `json:"updates_count"`
 	SecurityUpdatesCount   int32              `json:"security_updates_count"`
 	TotalPackagesCount     int32              `json:"total_packages_count"`
@@ -1054,6 +1063,7 @@ func (q *Queries) GetHostsWithPageCounts(ctx context.Context, arg GetHostsWithPa
 			&i.ReportedHostID,
 			&i.HostIDMismatch,
 			&i.IdentityConflictAt,
+			&i.DiskUsedPercent,
 			&i.UpdatesCount,
 			&i.SecurityUpdatesCount,
 			&i.TotalPackagesCount,

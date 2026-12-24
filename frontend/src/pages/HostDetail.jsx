@@ -48,6 +48,7 @@ import React, {
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import UpdateStatusBadge from "../components/docker/UpdateStatusBadge";
 import HostStatusPills from "../components/HostStatusPills";
+import { DiskUsageList } from "../components/host/DiskUsage";
 import {
 	AgentVersionIndicators,
 	ConfigVersionValue,
@@ -67,6 +68,7 @@ import ModalPortal from "../components/ui/ModalPortal";
 import { getRequiredTier } from "../constants/tiers";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
+import { useDiskThreshold } from "../hooks/useDiskThreshold";
 import { useHostDetailTab } from "../hooks/useHostDetailTab";
 import { usePageRefresh } from "../hooks/usePageRefresh";
 import { useTick } from "../hooks/useTick";
@@ -932,6 +934,8 @@ const HostDetail = () => {
 		const parsed = Number.parseInt(raw, 10);
 		return Number.isFinite(parsed) && parsed > 0 ? parsed : 30;
 	})();
+
+	const diskThreshold = useDiskThreshold();
 
 	// update_interval drives the Reporting pill threshold (×1 = green→amber,
 	// ×2 = amber→red). Default 60 matches the backend default.
@@ -2760,48 +2764,11 @@ const HostDetail = () => {
 														<HardDrive className="h-4 w-4 text-primary-600 dark:text-primary-400" />
 														Disk Usage
 													</h5>
-													<div className="space-y-3 max-h-80 overflow-y-auto pr-2">
-														{host.disk_details.map((disk, index) => (
-															<div
-																key={`${disk.name ?? ""}-${disk.mountpoint ?? index}`}
-																className="bg-secondary-50 dark:bg-secondary-700 p-3 rounded-lg"
-															>
-																<div className="flex items-center gap-2 mb-2">
-																	<HardDrive className="h-4 w-4 text-secondary-500" />
-																	<span className="font-medium text-secondary-900 dark:text-white text-sm">
-																		{disk.name || `Disk ${index + 1}`}
-																	</span>
-																</div>
-																{disk.size && (
-																	<p className="text-xs text-secondary-600 dark:text-white mb-1">
-																		Size: {disk.size}
-																	</p>
-																)}
-																{disk.mountpoint && (
-																	<p className="text-xs text-secondary-600 dark:text-white mb-1">
-																		Mount: {disk.mountpoint}
-																	</p>
-																)}
-																{disk.usage &&
-																	typeof disk.usage === "number" && (
-																		<div className="mt-2">
-																			<div className="flex justify-between text-xs text-secondary-600 dark:text-white mb-1">
-																				<span>Usage</span>
-																				<span>{disk.usage}%</span>
-																			</div>
-																			<div className="w-full bg-secondary-200 dark:bg-secondary-600 rounded-full h-2">
-																				<div
-																					className="bg-primary-600 dark:bg-primary-400 h-2 rounded-full transition-all duration-300"
-																					style={{
-																						width: `${Math.min(Math.max(disk.usage, 0), 100)}%`,
-																					}}
-																				></div>
-																			</div>
-																		</div>
-																	)}
-															</div>
-														))}
-													</div>
+													<DiskUsageList
+														disks={host.disk_details}
+														threshold={diskThreshold}
+														className="space-y-3 max-h-80 overflow-y-auto pr-2"
+													/>
 												</div>
 											)}
 									</div>
@@ -3881,48 +3848,11 @@ const HostDetail = () => {
 														<HardDrive className="h-4 w-4 text-primary-600 dark:text-primary-400" />
 														Disk Usage
 													</h5>
-													<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-2">
-														{host.disk_details.map((disk, index) => (
-															<div
-																key={`${disk.name ?? ""}-${disk.mountpoint ?? index}`}
-																className="bg-secondary-50 dark:bg-secondary-700 p-3 rounded-lg"
-															>
-																<div className="flex items-center gap-2 mb-2">
-																	<HardDrive className="h-4 w-4 text-secondary-500" />
-																	<span className="font-medium text-secondary-900 dark:text-white text-sm">
-																		{disk.name || `Disk ${index + 1}`}
-																	</span>
-																</div>
-																{disk.size && (
-																	<p className="text-xs text-secondary-600 dark:text-white mb-1">
-																		Size: {disk.size}
-																	</p>
-																)}
-																{disk.mountpoint && (
-																	<p className="text-xs text-secondary-600 dark:text-white mb-1">
-																		Mount: {disk.mountpoint}
-																	</p>
-																)}
-																{disk.usage &&
-																	typeof disk.usage === "number" && (
-																		<div className="mt-2">
-																			<div className="flex justify-between text-xs text-secondary-600 dark:text-white mb-1">
-																				<span>Usage</span>
-																				<span>{disk.usage}%</span>
-																			</div>
-																			<div className="w-full bg-secondary-200 dark:bg-secondary-600 rounded-full h-2">
-																				<div
-																					className="bg-primary-600 dark:bg-primary-400 h-2 rounded-full transition-all duration-300"
-																					style={{
-																						width: `${Math.min(Math.max(disk.usage, 0), 100)}%`,
-																					}}
-																				></div>
-																			</div>
-																		</div>
-																	)}
-															</div>
-														))}
-													</div>
+													<DiskUsageList
+														disks={host.disk_details}
+														threshold={diskThreshold}
+														className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-80 overflow-y-auto pr-2"
+													/>
 												</div>
 											)}
 									</div>

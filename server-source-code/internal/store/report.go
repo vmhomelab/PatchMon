@@ -13,6 +13,7 @@ import (
 
 	"github.com/PatchMon/PatchMon/server-source-code/internal/database"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/db"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/models"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/pgtime"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/util"
 	"github.com/google/uuid"
@@ -479,6 +480,7 @@ func (s *ReportStore) ProcessReport(ctx context.Context, hostID string, payload 
 	}
 	if len(diskDetails) > 0 {
 		params.DiskDetails = diskDetails
+		params.DiskUsedPercent = models.MaxDiskUsage(models.ParseDiskDetails(diskDetails))
 	}
 	if payload.GatewayIP != "" {
 		params.GatewayIp = &payload.GatewayIP

@@ -550,20 +550,21 @@ type HostMetricsParams struct {
 func (s *HostsStore) UpdateMetrics(ctx context.Context, id string, m HostMetricsParams) error {
 	d := s.db.DB(ctx)
 	return d.Queries.UpdateHostMetrics(ctx, db.UpdateHostMetricsParams{
-		CpuCores:       m.CPUCores,
-		CpuModel:       m.CPUModel,
-		RamInstalled:   m.RAMInstalled,
-		SwapSize:       m.SwapSize,
-		DiskDetails:    m.DiskDetails,
-		SystemUptime:   m.SystemUptime,
-		BootTime:       pgtime.FromPtrTz(m.BootTime),
-		LoadAverage:    m.LoadAverage,
-		NeedsReboot:    m.NeedsReboot,
-		RebootReason:   m.RebootReason,
-		AgentVersion:   m.AgentVersion,
-		ConfigVersion:  m.ConfigVersion,
-		ReportedHostID: m.ReportedHostID,
-		ID:             id,
+		CpuCores:        m.CPUCores,
+		CpuModel:        m.CPUModel,
+		RamInstalled:    m.RAMInstalled,
+		SwapSize:        m.SwapSize,
+		DiskDetails:     m.DiskDetails,
+		DiskUsedPercent: models.MaxDiskUsage(models.ParseDiskDetails(m.DiskDetails)),
+		SystemUptime:    m.SystemUptime,
+		BootTime:        pgtime.FromPtrTz(m.BootTime),
+		LoadAverage:     m.LoadAverage,
+		NeedsReboot:     m.NeedsReboot,
+		RebootReason:    m.RebootReason,
+		AgentVersion:    m.AgentVersion,
+		ConfigVersion:   m.ConfigVersion,
+		ReportedHostID:  m.ReportedHostID,
+		ID:              id,
 	})
 }
 
