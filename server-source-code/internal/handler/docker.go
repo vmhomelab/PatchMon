@@ -122,7 +122,10 @@ func (h *DockerHandler) GetContainer(w http.ResponseWriter, r *http.Request) {
 		"restart_count": detail.Container.RestartCount,
 		"image_digest":  detail.Container.ImageDigest,
 		"update_status": detail.Container.UpdateStatus,
-		"host":          detail.Host,
+		"auto_update":   detail.Container.AutoUpdate,
+
+		"auto_update_failed": detail.Container.AutoUpdateFailed,
+		"host":               detail.Host,
 	}
 	if detail.DockerImages != nil {
 		dockerImages := map[string]interface{}{

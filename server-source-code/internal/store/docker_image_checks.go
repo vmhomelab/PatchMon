@@ -349,7 +349,7 @@ func annotateContainers(ctx context.Context, q *db.Queries, containers []models.
 		}
 		c.UpdateStatus = ContainerUpdateStatus(c.ImageDigest != nil && *c.ImageDigest != "", c.ImageStale, status)
 	}
-	return nil
+	return annotateAutoUpdates(ctx, q, containers)
 }
 
 // ListDockerHostAPIIDs returns every host in this context that has Docker inventory.

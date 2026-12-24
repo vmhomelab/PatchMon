@@ -948,7 +948,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS mv_package_stats_pkey ON mv_package_stats (pac
 CREATE TABLE IF NOT EXISTS host_commands (
     id TEXT PRIMARY KEY,
     host_id TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('powershell', 'reboot', 'uninstall_update', 'unblock_update', 'docker_update')),
+    kind TEXT NOT NULL CHECK (kind IN ('powershell', 'reboot', 'uninstall_update', 'unblock_update', 'docker_update', 'docker_auto_update')),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'completed', 'failed', 'cancelled')),
     script TEXT NOT NULL DEFAULT '',
     kb TEXT NOT NULL DEFAULT '',
@@ -964,7 +964,9 @@ CREATE TABLE IF NOT EXISTS host_commands (
     started_at TIMESTAMP(3),
     completed_at TIMESTAMP(3),
     container_id TEXT NOT NULL DEFAULT '',
-    container_name TEXT NOT NULL DEFAULT ''
+    container_name TEXT NOT NULL DEFAULT '',
+    remove_old_image BOOLEAN NOT NULL DEFAULT false,
+    skip_image_id TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_host_commands_host_created ON host_commands (host_id, created_at DESC);
@@ -975,6 +977,27 @@ CREATE TABLE IF NOT EXISTS host_blocked_updates (
     kb TEXT NOT NULL,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (host_id, kb)
+);
+
+-- container_auto_update_settings: when containers are updated automatically (one row)
+CREATE TABLE IF NOT EXISTS container_auto_update_settings (
+    id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    cron_expr TEXT NOT NULL DEFAULT '0 4 * * *',
+    timezone TEXT NOT NULL DEFAULT '',
+    remove_old_images BOOLEAN NOT NULL DEFAULT true,
+    next_run_at TIMESTAMP(3),
+    last_run_at TIMESTAMP(3),
+    last_result JSONB
+);
+
+-- container_auto_updates: containers to update automatically, by name because an update
+-- gives a container a new ID
+CREATE TABLE IF NOT EXISTS container_auto_updates (
+    host_id TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    container_name TEXT NOT NULL,
+    failed_image_id TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (host_id, container_name)
 );
 
 -- patch_schedules

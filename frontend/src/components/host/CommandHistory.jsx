@@ -102,6 +102,7 @@ const CommandHistory = ({
 	commands,
 	openId,
 	setOpenId,
+	hostNames = false,
 }) => (
 	<Section title={title}>
 		{commands.length === 0 ? (
@@ -120,6 +121,7 @@ const CommandHistory = ({
 						>
 							<CommandStatusBadge status={c.status} />
 							<span className="font-medium">{commandLabel(c)}</span>
+							{hostNames && <span>{c.host_name}</span>}
 							{c.exit_code != null && <span>Exit code {c.exit_code}</span>}
 							<span className="text-secondary-500 dark:text-secondary-300 sm:ml-auto">
 								{formatDate(c.created_at)}
@@ -128,7 +130,7 @@ const CommandHistory = ({
 						</button>
 						{openId === c.id && (
 							<div className="mt-3">
-								<CommandOutput commandId={c.id} hostId={hostId} />
+								<CommandOutput commandId={c.id} hostId={hostId ?? c.host_id} />
 							</div>
 						)}
 					</li>

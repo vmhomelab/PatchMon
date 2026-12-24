@@ -1,6 +1,6 @@
 -- name: InsertHostCommand :exec
-INSERT INTO host_commands (id, host_id, kind, script, kb, block_reinstall, timeout_seconds, delay_seconds, triggered_by_user_id, container_id, container_name)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+INSERT INTO host_commands (id, host_id, kind, script, kb, block_reinstall, timeout_seconds, delay_seconds, triggered_by_user_id, container_id, container_name, remove_old_image, skip_image_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
 
 -- name: PruneHostCommands :exec
 -- Keeps the newest commands of a host; one still in progress is never removed.

@@ -48,7 +48,7 @@ describe("UpdateContainer", () => {
 
 	it("asks first, then shows the output and reports that the update ended", async () => {
 		const update = vi
-			.spyOn(hostCommandsAPI, "updateContainer")
+			.spyOn(hostCommandsAPI, "updateContainers")
 			.mockResolvedValue({ commands: [{ id: "c1" }], rejected: [] });
 		vi.spyOn(hostCommandsAPI, "get").mockResolvedValue({
 			id: "c1",
@@ -65,7 +65,7 @@ describe("UpdateContainer", () => {
 		expect(await screen.findByTestId("command-output")).toHaveTextContent(
 			"Update finished.",
 		);
-		expect(update).toHaveBeenCalledWith("row1");
+		expect(update).toHaveBeenCalledWith(["row1"], true);
 		expect(screen.getByText("Completed")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
 		expect(onClosed).toHaveBeenCalledWith(CONTAINER, true);

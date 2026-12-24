@@ -86,6 +86,7 @@ func NewServer(opts asynq.RedisClientOpt, registry *agentregistry.Registry, db *
 			notifications.QueueNotifications: 2,
 			QueueScheduledReports:            1,
 			QueuePatchSchedules:              2,
+			QueueContainerAutoUpdates:        2,
 			QueueMetricsSend:                 1,
 		},
 	})
@@ -158,6 +159,7 @@ func Mux(opts MuxOpts) *asynq.ServeMux {
 	patchRunsStore := store.NewPatchRunsStore(&hostctx.DBResolver{Default: db})
 	mux.Handle(TypeRunPatch, wrap(TypeRunPatch, NewRunPatchHandler(registry, patchRunsStore, opts.PoolCache, opts.QueueClient, log)))
 	mux.Handle(TypePatchSchedules, wrap(TypePatchSchedules, NewPatchSchedulesHandler(registry, db, opts.PoolCache, opts.QueueClient, opts.ResolveTimezone, log)))
+	mux.Handle(TypeContainerAutoUpdates, wrap(TypeContainerAutoUpdates, NewContainerAutoUpdatesHandler(registry, db, opts.PoolCache, opts.ResolveTimezone, log)))
 	mux.Handle(TypeMetricsSend, wrap(TypeMetricsSend, NewMetricsSendHandler(db, opts.PoolCache, opts.ServerVersion, log)))
 	return mux
 }
@@ -316,6 +318,14 @@ func NewScheduler(opts asynq.RedisClientOpt, db *database.DB, log *slog.Logger) 
 	patchSchedulesTask := asynq.NewTask(TypePatchSchedules, nil)
 	if _, err := scheduler.Register("* * * * *", patchSchedulesTask,
 		asynq.Queue(QueuePatchSchedules),
+		asynq.Unique(patchSchedulesUniqueWindow),
+		asynq.MaxRetry(0)); err != nil {
+		return nil, err
+	}
+
+	containerAutoUpdatesTask := asynq.NewTask(TypeContainerAutoUpdates, nil)
+	if _, err := scheduler.Register("* * * * *", containerAutoUpdatesTask,
+		asynq.Queue(QueueContainerAutoUpdates),
 		asynq.Unique(patchSchedulesUniqueWindow),
 		asynq.MaxRetry(0)); err != nil {
 		return nil, err
