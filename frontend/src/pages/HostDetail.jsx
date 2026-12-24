@@ -84,6 +84,7 @@ import {
 } from "../utils/api";
 import { complianceAPI } from "../utils/complianceApi";
 import { shortImageId } from "../utils/docker";
+import { formatMemoryGib } from "../utils/formatMemory";
 import {
 	hostIsFreeBSD,
 	hostIsWindows,
@@ -98,17 +99,6 @@ import CredentialsModal from "./hostdetail/CredentialsModal";
 import DeleteConfirmationModal from "./hostdetail/DeleteConfirmationModal";
 import PatchingRunOutput from "./hostdetail/PatchingRunOutput";
 import RemoteActionsTab from "./hostdetail/RemoteActionsTab";
-
-/**
- * Format a memory size (in GiB from the agent) for display.
- * Shows 2 decimal places with the GiB unit label.
- */
-const format_memory_gib = (value) => {
-	if (value == null) return null;
-	const num = Number(value);
-	if (Number.isNaN(num)) return null;
-	return `${num.toFixed(2)} GiB`;
-};
 
 /**
  * Sentence explaining that disabling compliance leaves the scanning tools on
@@ -2712,7 +2702,7 @@ const HostDetail = () => {
 													RAM Installed
 												</p>
 												<p className="font-medium text-secondary-900 dark:text-white text-sm">
-													{format_memory_gib(host.ram_installed)}
+													{formatMemoryGib(host.ram_installed)}
 												</p>
 											</div>
 										)}
@@ -2724,7 +2714,7 @@ const HostDetail = () => {
 														Swap Size
 													</p>
 													<p className="font-medium text-secondary-900 dark:text-white text-sm">
-														{format_memory_gib(host.swap_size)}
+														{formatMemoryGib(host.swap_size)}
 													</p>
 												</div>
 											)}
@@ -3786,7 +3776,7 @@ const HostDetail = () => {
 														</p>
 													</div>
 													<p className="font-medium text-secondary-900 dark:text-white text-sm">
-														{format_memory_gib(host.ram_installed)}
+														{formatMemoryGib(host.ram_installed)}
 													</p>
 												</div>
 											)}
@@ -3802,7 +3792,7 @@ const HostDetail = () => {
 															</p>
 														</div>
 														<p className="font-medium text-secondary-900 dark:text-white text-sm">
-															{format_memory_gib(host.swap_size)}
+															{formatMemoryGib(host.swap_size)}
 														</p>
 													</div>
 												)}

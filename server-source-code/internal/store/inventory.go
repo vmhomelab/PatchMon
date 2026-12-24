@@ -62,14 +62,29 @@ LEFT JOIN repositories r ON r.id = hp.source_repository_id`
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-// inventoryWhere leaves Windows updates out: they are not programs, and have their own pages.
+// notWindowsUpdate leaves Windows updates out: they are not programs, and have their own pages.
+const notWindowsUpdate = "p.category IS DISTINCT FROM 'Windows Update'"
+
+// platformCondition uses the same tests as the frontend's host platform helpers.
+func platformCondition(platform string) string {
+	switch platform {
+	case "windows":
+		return " AND h.os_type ILIKE '%windows%'"
+	case "freebsd":
+		return " AND h.os_type ~* '(freebsd|pfsense)'"
+	case "linux":
+		return " AND h.os_type !~* '(windows|freebsd|pfsense)'"
+	}
+	return ""
+}
+
 func inventoryWhere(f InventoryFilters) (string, []any) {
 	var args []any
 	arg := func(v any) string {
 		args = append(args, v)
 		return "$" + strconv.Itoa(len(args))
 	}
-	where := " WHERE p.category IS DISTINCT FROM 'Windows Update'"
+	where := " WHERE " + notWindowsUpdate
 	if f.Search != "" {
 		p := arg("%" + likeEscaper.Replace(f.Search) + "%")
 		where += " AND (p.name ILIKE " + p + " OR hp.publisher ILIKE " + p + " OR hp.current_version ILIKE " + p + " OR h.friendly_name ILIKE " + p + " OR h.hostname ILIKE " + p + ")"
@@ -77,15 +92,7 @@ func inventoryWhere(f InventoryFilters) (string, []any) {
 	if f.HostID != "" {
 		where += " AND hp.host_id = " + arg(f.HostID)
 	}
-	// Same tests as the frontend's host platform helpers.
-	switch f.Platform {
-	case "windows":
-		where += " AND h.os_type ILIKE '%windows%'"
-	case "freebsd":
-		where += " AND h.os_type ~* '(freebsd|pfsense)'"
-	case "linux":
-		where += " AND h.os_type !~* '(windows|freebsd|pfsense)'"
-	}
+	where += platformCondition(f.Platform)
 	if f.Outdated {
 		where += " AND hp.needs_update"
 	}

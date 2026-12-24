@@ -442,6 +442,7 @@ export const packagesAPI = {
 
 export const inventoryAPI = {
 	list: (params = {}) => api.get("/inventory", { params }),
+	hosts: (params = {}) => api.get("/inventory/hosts", { params }),
 	// Fetched rather than linked to, so that an error shows up in the app.
 	exportCsv: async (params = {}) => {
 		const res = await api
