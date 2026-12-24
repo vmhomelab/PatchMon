@@ -32,7 +32,7 @@ const renderTab = (props = {}) =>
 				new QueryClient({ defaultOptions: { queries: { retry: false } } })
 			}
 		>
-			<RemoteActionsTab host={HOST} isConnected {...props} />
+			<RemoteActionsTab host={HOST} isConnected isWindows {...props} />
 		</QueryClientProvider>,
 	);
 
@@ -105,6 +105,13 @@ describe("RemoteActionsTab", () => {
 		expect(await screen.findByText("KB5005565")).toBeInTheDocument();
 		expect(screen.queryByLabelText("PowerShell script")).toBeNull();
 		expect(screen.queryByRole("button", { name: "Reboot host" })).toBeNull();
+	});
+
+	it("offers only the reboot on other systems", async () => {
+		renderTab({ isWindows: false });
+		expect(screen.getByRole("button", { name: "Reboot host" })).toBeEnabled();
+		expect(screen.queryByLabelText("PowerShell script")).toBeNull();
+		expect(screen.queryByText("Installed Windows updates")).toBeNull();
 	});
 
 	it("disables actions while the agent is offline", async () => {

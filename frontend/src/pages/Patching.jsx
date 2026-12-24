@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	AlertTriangle,
+	CalendarClock,
 	CheckCircle,
 	CheckSquare,
 	ChevronDown,
@@ -34,6 +35,7 @@ import {
 import { CompactPackageSummary } from "../components/PackageListDisplay";
 import { PatchRunStatusBadge } from "../components/PatchRunStatusBadge";
 import PatchWizard from "../components/PatchWizard";
+import SchedulesTab from "../components/patching/SchedulesTab";
 import {
 	PatchingActivePolicies,
 	PatchingPendingApproval,
@@ -53,11 +55,12 @@ import { useToast } from "../contexts/ToastContext";
 import { searchWithoutTab, useTabParam } from "../hooks/useTabParam";
 import { adminHostsAPI, formatDate, hostGroupsAPI } from "../utils/api";
 import { patchingAPI } from "../utils/patchingApi";
-import { hasExtraDependencies } from "../utils/patchRun";
+import { hasExtraDependencies, runInitiator } from "../utils/patchRun";
 
 const PATCHING_TABS = [
 	{ id: "overview", label: "Overview", icon: LayoutDashboard },
 	{ id: "runs", label: "Runs & History", icon: History },
+	{ id: "schedules", label: "Schedules", icon: CalendarClock },
 	{ id: "policies", label: "Policies", icon: Shield },
 ];
 
@@ -75,7 +78,7 @@ const Patching = () => {
 	const { hasModule } = useAuth();
 	const policiesLocked = !hasModule("patching_policies");
 	const urlTab = searchParams.get("tab");
-	const initialTab = ["runs", "policies"].includes(urlTab)
+	const initialTab = ["runs", "schedules", "policies"].includes(urlTab)
 		? urlTab
 		: "overview";
 	const initialStatus = searchParams.get("status") || "";
@@ -85,7 +88,10 @@ const Patching = () => {
 	useTabParam(activeTab);
 
 	useEffect(() => {
-		if (urlTab && ["overview", "runs", "policies"].includes(urlTab)) {
+		if (
+			urlTab &&
+			["overview", "runs", "schedules", "policies"].includes(urlTab)
+		) {
 			setActiveTab(urlTab);
 		}
 	}, [urlTab]);
@@ -459,7 +465,8 @@ const Patching = () => {
 				>
 					{PATCHING_TABS.map((tab) => {
 						const Icon = tab.icon;
-						const isPoliciesLocked = tab.id === "policies" && policiesLocked;
+						const isPoliciesLocked =
+							["schedules", "policies"].includes(tab.id) && policiesLocked;
 						return (
 							<button
 								key={tab.id}
@@ -531,6 +538,12 @@ const Patching = () => {
 					setBulkApproveResult={setBulkApproveResult}
 				/>
 			)}
+			{activeTab === "schedules" &&
+				(policiesLocked ? (
+					<UpgradeRequiredContent module="patching_policies" variant="inline" />
+				) : (
+					<SchedulesTab />
+				))}
 			{activeTab === "policies" &&
 				(policiesLocked ? (
 					<UpgradeRequiredContent module="patching_policies" variant="inline" />
@@ -1024,11 +1037,11 @@ function RunsTab({
 													Initiated by
 												</div>
 												<div className="flex items-center gap-1 text-secondary-700 dark:text-white truncate">
-													{run.triggered_by_username ? (
+													{runInitiator(run) ? (
 														<>
 															<User className="h-3.5 w-3.5 shrink-0" />
 															<span className="truncate">
-																{run.triggered_by_username}
+																{runInitiator(run)}
 															</span>
 														</>
 													) : (
@@ -1236,10 +1249,10 @@ function RunsTab({
 													</div>
 												</td>
 												<td className="px-3 sm:px-4 py-2 whitespace-nowrap text-sm text-secondary-600 dark:text-secondary-400">
-													{run.triggered_by_username ? (
+													{runInitiator(run) ? (
 														<span className="inline-flex items-center gap-1">
 															<User className="h-4 w-4" />
-															{run.triggered_by_username}
+															{runInitiator(run)}
 														</span>
 													) : (
 														"—"
@@ -1470,8 +1483,9 @@ function PoliciesTab() {
 		<div className="mt-4 space-y-4">
 			<div className="flex items-center justify-between">
 				<p className="text-sm text-secondary-600 dark:text-secondary-400">
-					Patch policies control when patches run. Assign policies to hosts or
-					host groups.
+					Patch policies control when runs that you start are carried out.
+					Assign policies to hosts or host groups. To patch regularly, use
+					Schedules.
 				</p>
 				<button
 					type="button"

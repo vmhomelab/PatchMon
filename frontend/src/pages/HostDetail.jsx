@@ -363,6 +363,7 @@ const HostDetail = () => {
 		canUseRemoteAccess: canUseRemoteAccess(),
 		canUseRemoteActions:
 			canManageHosts() || canManagePatching() || canRunScripts(),
+		canReboot: canManageHosts(),
 	});
 	const isFreeBSDHost = hostIsFreeBSD(host);
 	const showSELinux = showsSELinuxStatus(host);
@@ -1996,7 +1997,7 @@ const HostDetail = () => {
 								<span className="sm:hidden">Patch</span>
 							</button>
 						)}
-						{canManageHosts() && isWindowsHost && (
+						{canManageHosts() && (
 							<button
 								type="button"
 								onClick={() => setShowRebootModal(true)}
@@ -2004,7 +2005,7 @@ const HostDetail = () => {
 								className="btn-outline flex items-center gap-2 text-sm whitespace-nowrap"
 								title={
 									wsStatus?.connected
-										? "Restart Windows on this host"
+										? "Restart this host"
 										: "Agent is not connected"
 								}
 							>
@@ -2176,6 +2177,7 @@ const HostDetail = () => {
 							{showMobileActions && (
 								<RemoteActionsTab
 									key={hostId}
+									isWindows={isWindowsHost}
 									host={host}
 									isConnected={Boolean(wsStatus?.connected)}
 								/>
@@ -3978,6 +3980,7 @@ const HostDetail = () => {
 						{activeTab === "actions" && remoteAccessTabs.actions && (
 							<RemoteActionsTab
 								key={hostId}
+								isWindows={isWindowsHost}
 								host={host}
 								isConnected={Boolean(wsStatus?.connected)}
 							/>

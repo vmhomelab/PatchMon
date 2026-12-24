@@ -565,6 +565,9 @@ type PatchRun struct {
 	RebootRequired        *bool            `json:"reboot_required"`
 	WindowsIncludeUpdates *bool            `json:"windows_include_updates"`
 	WindowsIncludeApps    *bool            `json:"windows_include_apps"`
+	ScheduleName          *string          `json:"schedule_name"`
+	StartBefore           pgtype.Timestamp `json:"start_before"`
+	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 }
 
 type PatchRunItem struct {
@@ -587,6 +590,25 @@ type PatchRunItem struct {
 	CompletedAt    pgtype.Timestamp `json:"completed_at"`
 	CreatedAt      pgtype.Timestamp `json:"created_at"`
 	UpdatedAt      pgtype.Timestamp `json:"updated_at"`
+}
+
+type PatchSchedule struct {
+	ID                 string           `json:"id"`
+	Name               string           `json:"name"`
+	Enabled            bool             `json:"enabled"`
+	CronExpr           string           `json:"cron_expr"`
+	Timezone           string           `json:"timezone"`
+	HostIds            []string         `json:"host_ids"`
+	HostGroupIds       []string         `json:"host_group_ids"`
+	SecurityOnly       bool             `json:"security_only"`
+	IncludeApps        bool             `json:"include_apps"`
+	RebootIfNeeded     bool             `json:"reboot_if_needed"`
+	StartWindowMinutes int32            `json:"start_window_minutes"`
+	NextRunAt          pgtype.Timestamp `json:"next_run_at"`
+	LastRunAt          pgtype.Timestamp `json:"last_run_at"`
+	LastResult         []byte           `json:"last_result"`
+	CreatedAt          pgtype.Timestamp `json:"created_at"`
+	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
 }
 
 type ReleaseNotesAcceptance struct {

@@ -27,7 +27,7 @@ const (
 	maxScriptTimeout     = 6 * 60 * 60
 	uninstallTimeout     = 2 * 60 * 60
 	unblockTimeout       = 30 * 60
-	rebootTimeout        = 5 * 60
+	rebootTimeout        = store.RebootCommandTimeout
 	dockerUpdateTimeout  = 60 * 60
 	defaultRebootDelay   = 30
 	maxRebootDelay       = 60 * 60
@@ -213,7 +213,7 @@ func (h *HostCommandsHandler) create(w http.ResponseWriter, r *http.Request, hos
 		reject := func(reason string) {
 			rejected = append(rejected, rejectedHost{HostID: hostID, HostName: host.FriendlyName, Reason: reason})
 		}
-		if c.Kind != store.HostCommandDockerUpdate && !store.IsWindowsOSType(host.OSType) {
+		if c.Kind != store.HostCommandDockerUpdate && c.Kind != store.HostCommandReboot && !store.IsWindowsOSType(host.OSType) {
 			reject("This function is only available on Windows hosts")
 			continue
 		}
@@ -352,7 +352,7 @@ func (h *HostCommandsHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 			Error(w, http.StatusConflict, "The update is already running, so it cannot be stopped safely")
 			return
 		case c.Kind != store.HostCommandPowerShell:
-			Error(w, http.StatusConflict, "Windows is already carrying this out, so it cannot be stopped safely")
+			Error(w, http.StatusConflict, "The host is already carrying this out, so it cannot be stopped safely")
 			return
 		}
 		if err := h.agents.SendJSON(row.ApiID, map[string]string{"type": "command_stop", "command_id": c.ID}); err != nil {

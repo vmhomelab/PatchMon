@@ -197,6 +197,7 @@ func main() {
 		Enc:                          enc,
 		GetPatchRunStallTimeoutMin:   getPatchRunStallTimeoutMin,
 		GetAgentReportsRetentionDays: getAgentReportsRetentionDays,
+		ResolveTimezone:              func(tz *string) string { return config.ResolveTimezone(tz, cfg) },
 	})
 	go func() {
 		if err := queueSrv.Run(queueMux); err != nil {

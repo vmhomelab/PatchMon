@@ -1692,6 +1692,7 @@ func patchRunToResponse(r *db.GetPatchRunByIDRow) map[string]interface{} {
 		"updated_at":            pgTimeToISO(r.UpdatedAt),
 		"triggered_by_username": r.TriggeredByUsername,
 		"approved_by_username":  r.ApprovedByUsername,
+		"schedule_name":         r.ScheduleName,
 		"dry_run":               r.DryRun,
 		"validation_run_id":     r.ValidationRunID,
 		"policy_id":             r.PolicyID,
@@ -1819,6 +1820,7 @@ func patchRunsToResponse(rows []db.ListRecentPatchRunsRow) []map[string]interfac
 	out := make([]map[string]interface{}, len(rows))
 	for i, r := range rows {
 		m := patchRunRowToMap(r.ID, r.HostID, r.JobID, r.PatchType, r.PackageName, r.PackageNames, r.Status, r.ShellOutput, r.ErrorMessage, r.StartedAt, r.CompletedAt, r.ScheduledAt, r.CreatedAt, r.UpdatedAt, r.HostFriendlyName, r.HostHostname, r.HostOsType, r.TriggeredByUsername)
+		m["schedule_name"] = r.ScheduleName
 		m["dry_run"] = r.DryRun
 		if len(r.PackagesAffected) > 0 {
 			var pkgs []string
@@ -1834,6 +1836,7 @@ func patchRunsActiveToResponse(rows []db.ListActivePatchRunsRow) []map[string]in
 	out := make([]map[string]interface{}, len(rows))
 	for i, r := range rows {
 		m := patchRunRowToMap(r.ID, r.HostID, r.JobID, r.PatchType, r.PackageName, r.PackageNames, r.Status, r.ShellOutput, r.ErrorMessage, r.StartedAt, r.CompletedAt, r.ScheduledAt, r.CreatedAt, r.UpdatedAt, r.HostFriendlyName, r.HostHostname, r.HostOsType, r.TriggeredByUsername)
+		m["schedule_name"] = r.ScheduleName
 		m["dry_run"] = r.DryRun
 		if len(r.PackagesAffected) > 0 {
 			var pkgs []string
@@ -1849,6 +1852,7 @@ func patchRunsListToResponse(rows []db.ListPatchRunsRow) []map[string]interface{
 	out := make([]map[string]interface{}, len(rows))
 	for i, r := range rows {
 		m := patchRunRowToMap(r.ID, r.HostID, r.JobID, r.PatchType, r.PackageName, r.PackageNames, r.Status, r.ShellOutput, r.ErrorMessage, r.StartedAt, r.CompletedAt, r.ScheduledAt, r.CreatedAt, r.UpdatedAt, r.HostFriendlyName, r.HostHostname, r.HostOsType, r.TriggeredByUsername)
+		m["schedule_name"] = r.ScheduleName
 		m["dry_run"] = r.DryRun
 		m["validation_run_id"] = r.ValidationRunID
 		m["windows_scope"] = windowsScopeResponse(r.WindowsIncludeUpdates, r.WindowsIncludeApps)

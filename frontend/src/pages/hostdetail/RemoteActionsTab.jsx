@@ -245,7 +245,7 @@ const InstalledUpdates = ({ host, isConnected, hasActive, onStarted }) => {
 	);
 };
 
-const RemoteActionsTab = ({ host, isConnected }) => {
+const RemoteActionsTab = ({ host, isConnected, isWindows }) => {
 	const queryClient = useQueryClient();
 	const { canRunScripts, canManageHosts, canManagePatching, hasModule } =
 		useAuth();
@@ -290,7 +290,7 @@ const RemoteActionsTab = ({ host, isConnected }) => {
 					}
 				/>
 			)}
-			{canRunScripts() && (
+			{isWindows && canRunScripts() && (
 				<PowerShellRunner
 					host={host}
 					isConnected={isConnected}
@@ -308,7 +308,7 @@ const RemoteActionsTab = ({ host, isConnected }) => {
 				openId={openId}
 				setOpenId={setOpenId}
 			/>
-			{canManagePatching() && hasModule("patching") && (
+			{isWindows && canManagePatching() && hasModule("patching") && (
 				<InstalledUpdates
 					host={host}
 					isConnected={isConnected}

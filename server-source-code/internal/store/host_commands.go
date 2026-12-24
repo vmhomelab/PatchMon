@@ -28,6 +28,9 @@ const (
 	HostCommandCancelled = "cancelled"
 )
 
+// RebootCommandTimeout is how long an agent may take to schedule a restart, in seconds.
+const RebootCommandTimeout = 5 * 60
+
 const (
 	maxHostCommandOutput = 512 * 1024
 	keptHostCommands     = 200

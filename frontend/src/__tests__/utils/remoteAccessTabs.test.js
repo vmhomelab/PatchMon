@@ -17,7 +17,7 @@ describe("getRemoteAccessTabs", () => {
 		).toEqual({ terminal: true, rdp: true, actions: false });
 	});
 
-	it("shows Remote Actions only on Windows hosts and with a permission for one", () => {
+	it("shows Windows actions only on Windows hosts and with a permission for one", () => {
 		const actions = (isWindowsHost, canUseRemoteActions) =>
 			getRemoteAccessTabs({
 				isWindowsHost,
@@ -27,5 +27,16 @@ describe("getRemoteAccessTabs", () => {
 		expect(actions(true, true)).toBe(true);
 		expect(actions(true, false)).toBe(false);
 		expect(actions(false, true)).toBe(false);
+	});
+
+	it("shows Remote Actions on other hosts to those who may reboot them", () => {
+		expect(
+			getRemoteAccessTabs({
+				isWindowsHost: false,
+				canUseRemoteAccess: false,
+				canUseRemoteActions: true,
+				canReboot: true,
+			}).actions,
+		).toBe(true);
 	});
 });

@@ -83,3 +83,8 @@ export const hasExtraDependencies = (run) =>
 		.toLowerCase()
 		.includes("windows") &&
 	extraDependencies(run).length > 0;
+
+/** Who or what started a run: a user, a patch schedule, or "" when unknown. */
+export const runInitiator = (run) =>
+	run?.triggered_by_username ||
+	(run?.schedule_name ? `Schedule: ${run.schedule_name}` : "");

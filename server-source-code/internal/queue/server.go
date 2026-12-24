@@ -85,6 +85,7 @@ func NewServer(opts asynq.RedisClientOpt, registry *agentregistry.Registry, db *
 			QueuePatching:                    2,
 			notifications.QueueNotifications: 2,
 			QueueScheduledReports:            1,
+			QueuePatchSchedules:              2,
 			QueueMetricsSend:                 1,
 		},
 	})
@@ -114,6 +115,8 @@ type MuxOpts struct {
 	// Same restart-free pattern as GetPatchRunStallTimeoutMin. If nil, the
 	// worker falls back to 30.
 	GetAgentReportsRetentionDays func() int
+	// ResolveTimezone returns the organization timezone for the value in the settings.
+	ResolveTimezone func(fromSettings *string) string
 }
 
 // Mux returns a ServeMux with all handlers registered.
@@ -154,6 +157,7 @@ func Mux(opts MuxOpts) *asynq.ServeMux {
 	mux.Handle(TypeInstallComplianceTools, wrap(TypeInstallComplianceTools, NewInstallComplianceToolsHandler(registry, db, opts.PoolCache, opts.RDB, opts.RedisCache, log)))
 	patchRunsStore := store.NewPatchRunsStore(&hostctx.DBResolver{Default: db})
 	mux.Handle(TypeRunPatch, wrap(TypeRunPatch, NewRunPatchHandler(registry, patchRunsStore, opts.PoolCache, opts.QueueClient, log)))
+	mux.Handle(TypePatchSchedules, wrap(TypePatchSchedules, NewPatchSchedulesHandler(registry, db, opts.PoolCache, opts.QueueClient, opts.ResolveTimezone, log)))
 	mux.Handle(TypeMetricsSend, wrap(TypeMetricsSend, NewMetricsSendHandler(db, opts.PoolCache, opts.ServerVersion, log)))
 	return mux
 }
@@ -306,6 +310,14 @@ func NewScheduler(opts asynq.RedisClientOpt, db *database.DB, log *slog.Logger) 
 		asynq.Unique(updateThresholdUniqueWindow),
 		asynq.MaxRetry(0),
 		asynq.Retention(updateThresholdRetention)); err != nil {
+		return nil, err
+	}
+
+	patchSchedulesTask := asynq.NewTask(TypePatchSchedules, nil)
+	if _, err := scheduler.Register("* * * * *", patchSchedulesTask,
+		asynq.Queue(QueuePatchSchedules),
+		asynq.Unique(patchSchedulesUniqueWindow),
+		asynq.MaxRetry(0)); err != nil {
 		return nil, err
 	}
 

@@ -497,6 +497,12 @@ type CreateRunOpts struct {
 	Items                 []NewPatchRunItem
 	WindowsIncludeUpdates *bool
 	WindowsIncludeApps    *bool
+	// ScheduleName names the patch schedule that started the run.
+	ScheduleName *string
+	// StartBefore is when a run that has not reached its host is given up.
+	StartBefore *time.Time
+	// RebootIfNeeded restarts the host after a successful run that needs it.
+	RebootIfNeeded bool
 }
 
 // ErrHostHasActivePatchRun is returned when a host already has a queued,
@@ -627,7 +633,7 @@ func newCreatePatchRunParams(id, hostID, jobID, patchType string, packageName *s
 		includeUpdates = opts.WindowsIncludeUpdates
 		includeApps = opts.WindowsIncludeApps
 	}
-	return db.CreatePatchRunParams{
+	params := db.CreatePatchRunParams{
 		ID:                    id,
 		HostID:                hostID,
 		JobID:                 jobID,
@@ -646,7 +652,13 @@ func newCreatePatchRunParams(id, hostID, jobID, patchType string, packageName *s
 		ApprovedByUserID:      approvedByUserID,
 		WindowsIncludeUpdates: includeUpdates,
 		WindowsIncludeApps:    includeApps,
-	}, nil
+	}
+	if opts != nil {
+		params.ScheduleName = opts.ScheduleName
+		params.StartBefore = pgtime.FromPtr(opts.StartBefore)
+		params.RebootIfNeeded = opts.RebootIfNeeded
+	}
+	return params, nil
 }
 
 // GetByID returns a patch run by ID with host info.
@@ -1026,6 +1038,7 @@ func convertStartedAtRows(r []db.ListPatchRunsOrderByStartedAtRow) []db.ListPatc
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
@@ -1057,6 +1070,7 @@ func convertStartedAtAscRows(r []db.ListPatchRunsOrderByStartedAtAscRow) []db.Li
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
@@ -1088,6 +1102,7 @@ func convertCompletedAtRows(r []db.ListPatchRunsOrderByCompletedAtRow) []db.List
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
@@ -1119,6 +1134,7 @@ func convertCompletedAtAscRows(r []db.ListPatchRunsOrderByCompletedAtAscRow) []d
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
@@ -1150,6 +1166,7 @@ func convertStatusRows(r []db.ListPatchRunsOrderByStatusRow) []db.ListPatchRunsR
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
@@ -1181,6 +1198,7 @@ func convertStatusDescRows(r []db.ListPatchRunsOrderByStatusDescRow) []db.ListPa
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
@@ -1212,6 +1230,7 @@ func convertCreatedAtAscRows(r []db.ListPatchRunsOrderByCreatedAtAscRow) []db.Li
 			HostHostname:          r[i].HostHostname,
 			HostOsType:            r[i].HostOsType,
 			TriggeredByUsername:   r[i].TriggeredByUsername,
+			ScheduleName:          r[i].ScheduleName,
 			ValidationRunID:       r[i].ValidationRunID,
 			WindowsIncludeUpdates: r[i].WindowsIncludeUpdates,
 			WindowsIncludeApps:    r[i].WindowsIncludeApps,
