@@ -120,6 +120,15 @@ func inferHostOS(expectedPlatform *string, osType string) string {
 	return "linux"
 }
 
+// installSSLOptions returns the curl flags and skip_ssl_verify value for an install script.
+// The install command sends insecure=true when "Self-signed certificate" was ticked for a host.
+func installSSLOptions(settings *models.Settings, r *http.Request) (curlFlags, skipSSLVerify string) {
+	if r.URL.Query().Get("insecure") == "true" || (settings != nil && settings.IgnoreSSLSelfSigned) {
+		return "-sSk", "true"
+	}
+	return "-sS", "false"
+}
+
 // ServeInstall handles GET /api/v1/hosts/install.
 // Requires X-API-ID and X-API-KEY headers. Serves the install script with env vars and bootstrap token injected.
 func (h *InstallHandler) ServeInstall(w http.ResponseWriter, r *http.Request) {
@@ -155,17 +164,10 @@ func (h *InstallHandler) ServeInstall(w http.ResponseWriter, r *http.Request) {
 
 	settings, _ := h.settings.GetFirst(r.Context())
 	serverURL := "http://localhost:3001"
-	curlFlags := "-s"
-	skipSSLVerify := "false"
-	if settings != nil {
-		if settings.ServerURL != "" {
-			serverURL = settings.ServerURL
-		}
-		if settings.IgnoreSSLSelfSigned {
-			curlFlags = "-sk"
-			skipSSLVerify = "true"
-		}
+	if settings != nil && settings.ServerURL != "" {
+		serverURL = settings.ServerURL
 	}
+	curlFlags, skipSSLVerify := installSSLOptions(settings, r)
 
 	forceInstall := r.URL.Query().Get("force") == "true" || r.URL.Query().Get("force") == "1"
 	architecture := r.URL.Query().Get("arch")
@@ -243,7 +245,7 @@ export PATCHMON_HOST_ID="%s"
 fetch_credentials() {
     CREDS=$(curl ${CURL_FLAGS} -X POST "${PATCHMON_URL}/api/v1/hosts/bootstrap/exchange" \
         -H "Content-Type: application/json" \
-        -d "{\"token\": \"${BOOTSTRAP_TOKEN}\"}" 2>/dev/null)
+        -d "{\"token\": \"${BOOTSTRAP_TOKEN}\"}")
 
     if [ -z "$CREDS" ] || echo "$CREDS" | grep -q '"error"'; then
         CORS_CODE=$(echo "$CREDS" | grep -oE '"code":"(cors|host)_mismatch"' | cut -d'"' -f4)

@@ -102,3 +102,39 @@ describe("AddHostWizard CORS warning", () => {
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 });
+
+describe("AddHostWizard self-signed certificate", () => {
+	const linuxCommand = () => screen.getByDisplayValue(/^curl /).value;
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		settingsAPI.checkServerUrlCors.mockResolvedValue({
+			data: { allowed: true },
+		});
+	});
+
+	it("skips certificate checks on Linux only when ticked", async () => {
+		await renderWizardAtCommandStep();
+		expect(linuxCommand()).toContain(
+			'curl -sS "https://patchmon.example.com/api/v1/hosts/install"',
+		);
+
+		fireEvent.click(
+			screen.getByRole("checkbox", { name: /Self-signed certificate/ }),
+		);
+		expect(linuxCommand()).toContain(
+			'curl -sSk "https://patchmon.example.com/api/v1/hosts/install?insecure=true"',
+		);
+		expect(
+			screen.queryByRole("checkbox", { name: /Use curl/ }),
+		).not.toBeInTheDocument();
+	});
+
+	it("is ticked when the server-wide setting is on", async () => {
+		settingsAPI.get.mockResolvedValueOnce({
+			data: { ignore_ssl_self_signed: true },
+		});
+		await renderWizardAtCommandStep();
+		await waitFor(() => expect(linuxCommand()).toContain("curl -sSk "));
+	});
+});

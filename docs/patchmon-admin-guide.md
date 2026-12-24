@@ -502,17 +502,19 @@ The wizard now shows a read-only command tailored to:
 - The chosen OS (Linux / FreeBSD / Windows).
 - Your server's configured URL.
 - The new host's API ID and API key.
-- Your global TLS setting (`ignore_ssl_self_signed`): if it is on, the Linux command uses `curl -sk` and Windows toggles default to SSL bypass.
+- Your global TLS setting (`ignore_ssl_self_signed`): if it is on, **Self-signed certificate (SSL bypass)** is already ticked.
 
 #### Linux / FreeBSD
 
 ```
-curl -s "https://patchmon.example.com/api/v1/hosts/install" \
+curl -sS "https://patchmon.example.com/api/v1/hosts/install" \
   -H "X-API-ID: patchmon_xxxxxxxx" \
   -H "X-API-KEY: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" | sudo sh
 ```
 
 On FreeBSD the script drops `sudo`, because root usually runs the command directly.
+
+Tick **Self-signed certificate (SSL bypass)** if the host does not trust the server's certificate, for example with `curl: (60) SSL certificate problem`. It turns off certificate checks for the installation and for the installed agent. Use only on lab or internal-CA environments.
 
 #### Windows
 
@@ -939,7 +941,7 @@ Click **Deploy Agent** (key icon) in the page header to open the modal. Two tabs
 A copy-ready install command for this host, pre-populated with its API ID and API key. Options:
 
 - **Force install (bypass broken packages)**: Linux / FreeBSD only.
-- **Self-signed certificate (SSL bypass)**: Windows only.
+- **Self-signed certificate (SSL bypass)**: turns off certificate checks for the installation and for the installed agent.
 - **Use curl instead of Invoke-WebRequest**: Windows only, workaround for hosts where PowerShell's downloader is blocked.
 
 Click **Copy**. You're automatically moved to the **Waiting for Connection** screen, which polls until the agent connects and sends its first report. This is identical to step 4 of the Add Host wizard.

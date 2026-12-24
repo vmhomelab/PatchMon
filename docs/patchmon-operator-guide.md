@@ -3847,7 +3847,7 @@ The wizard now shows a one-liner tailored to the OS you picked. Examples:
 **Linux one-liner:**
 
 ```bash
-curl -s "https://patchmon.example.com/api/v1/hosts/install" \
+curl -sS "https://patchmon.example.com/api/v1/hosts/install" \
   -H "X-API-ID: patchmon_a1b2c3d4" \
   -H "X-API-KEY: <64-char-key>" | sudo sh
 ```
@@ -3855,7 +3855,7 @@ curl -s "https://patchmon.example.com/api/v1/hosts/install" \
 **FreeBSD one-liner** (note: no `sudo`; FreeBSD installs run as root directly; use `su -` first if you are not root):
 
 ```sh
-curl -s "https://patchmon.example.com/api/v1/hosts/install?os=freebsd" \
+curl -sS "https://patchmon.example.com/api/v1/hosts/install?os=freebsd" \
   -H "X-API-ID: patchmon_a1b2c3d4" \
   -H "X-API-KEY: <64-char-key>" | sh
 ```
@@ -3884,7 +3884,7 @@ If your server is using a commercially signed TLS certificate (Let's Encrypt, co
 The Linux installer supports a `--force` flag that bypasses broken `apt` packages during dependency installation. The wizard does not surface this by default. If `apt-get update` or `apt-get install curl` fails on the target host, re-run the install command with `--force` appended after `sh`:
 
 ```bash
-curl -s "https://patchmon.example.com/api/v1/hosts/install?force=true" \
+curl -sS "https://patchmon.example.com/api/v1/hosts/install?force=true" \
   -H "X-API-ID: ..." -H "X-API-KEY: ..." | sudo sh -s -- --force
 ```
 
@@ -3976,7 +3976,7 @@ Symptoms: `curl: (60) SSL certificate problem` on Linux, or `Could not establish
   - RHEL/Rocky/Fedora: copy the CA into `/etc/pki/ca-trust/source/anchors/` and run `update-ca-trust`.
   - Alpine: `apk add ca-certificates`, then copy and `update-ca-certificates`.
   - Windows: import the CA into **Local Computer → Trusted Root Certification Authorities** via `certlm.msc`.
-- **Quick bypass (lab only)**: in the PatchMon web UI, go to **Settings → Server → Ignore SSL self-signed** and toggle it on. The server will then serve install scripts with `curl -sk` and inject `skip_ssl_verify: true` into the generated `config.yml`. On Windows, **Self-signed certificate (SSL bypass)** on Step 3 of the wizard does the same for a single host.
+- **Quick bypass (lab only)**: in the PatchMon web UI, go to **Settings → Server → Ignore SSL self-signed** and toggle it on. The server will then serve install scripts with `curl -sSk` and inject `skip_ssl_verify: true` into the generated `config.yml`. **Self-signed certificate (SSL bypass)** on Step 3 of the wizard does the same for a single host.
 
 > Do not use `skip_ssl_verify` in production. It disables TLS verification entirely and exposes the agent to man-in-the-middle attacks. See the [Agent Configuration Reference](#agent-config-yml-reference) for more on `skip_ssl_verify`.
 
