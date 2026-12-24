@@ -64,6 +64,10 @@ const EVENT_TYPES = [
 		value: "container_image_update_available",
 		label: "Container image update available",
 	},
+	{
+		value: "container_auto_update_failed",
+		label: "Automatic container update failed",
+	},
 	{ value: "ssh_session_started", label: "SSH session started" },
 	{ value: "rdp_session_started", label: "RDP session started" },
 	{
@@ -74,6 +78,8 @@ const EVENT_TYPES = [
 		value: "host_pending_updates_exceeded",
 		label: "Pending updates threshold exceeded",
 	},
+	{ value: "host_disk_usage_exceeded", label: "Low disk space" },
+	{ value: "host_disk_usage_resolved", label: "Disk space recovered" },
 	{ value: "user_login", label: "User login" },
 	{ value: "user_login_failed", label: "Failed login attempt" },
 	{ value: "account_locked", label: "Account locked" },

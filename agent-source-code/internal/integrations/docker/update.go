@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"patchmon-agent/internal/integrations/docker/registry"
@@ -31,6 +32,7 @@ const (
 	containerOpTimeout = 10 * time.Minute
 	failedLogLines     = "30"
 	maxFailedLogBytes  = 16 << 10
+	maxParallelPulls   = 3
 )
 
 // updateAPI is the part of the Docker client that a container update needs.
@@ -46,10 +48,46 @@ type updateAPI interface {
 	NetworkConnect(ctx context.Context, id string, o client.NetworkConnectOptions) (client.NetworkConnectResult, error)
 	ImageInspect(ctx context.Context, id string, o ...client.ImageInspectOption) (client.ImageInspectResult, error)
 	ImagePull(ctx context.Context, ref string, o client.ImagePullOptions) (client.ImagePullResponse, error)
+	ImageRemove(ctx context.Context, id string, o client.ImageRemoveOptions) (client.ImageRemoveResult, error)
 }
 
-// replacing lets one update at a time replace containers. Pulls may overlap.
-var replacing = make(chan struct{}, 1)
+var (
+	// replacing lets one update at a time replace containers. A few pulls may overlap.
+	replacing = make(chan struct{}, 1)
+	pulling   = make(chan struct{}, maxParallelPulls)
+
+	// replacedIDs maps containers that an update replaced to their new IDs. Updating several
+	// containers at once can recreate one of them as a dependent before its own turn comes.
+	replacedIDs sync.Map
+)
+
+func (u *containerUpdater) currentID(id string) string {
+	for {
+		next, ok := u.replaced.Load(id)
+		if !ok {
+			return id
+		}
+		id = next.(string)
+	}
+}
+
+func acquire(ctx context.Context, slots chan struct{}) error {
+	select {
+	case slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// UpdateOptions are the choices for one container update.
+type UpdateOptions struct {
+	// RemoveOldImage deletes the replaced image when nothing uses it any more.
+	RemoveOldImage bool
+	// SkipImageID is an image that already failed. The container is left alone while its tag
+	// still points at that image.
+	SkipImageID string
+}
 
 type containerUpdater struct {
 	api      updateAPI
@@ -58,14 +96,17 @@ type containerUpdater struct {
 	hostname string
 	settle   time.Duration
 	poll     time.Duration
+	opts     UpdateOptions
+	replaced *sync.Map
 }
 
 // UpdateContainer pulls the image behind the container's tag and replaces the container, and
 // those that share its namespaces or volumes, with new ones that keep all settings. When a
-// new container does not come up, the previous ones are put back.
-func (d *Integration) UpdateContainer(ctx context.Context, containerID string, log func(string)) error {
+// new container does not come up, the previous ones are put back, and the ID of the image that
+// failed is returned with the error. It is also returned when that image was skipped.
+func (d *Integration) UpdateContainer(ctx context.Context, containerID string, opts UpdateOptions, log func(string)) (string, error) {
 	if d.client == nil && !d.IsAvailable() {
-		return ErrDockerUnavailable
+		return "", ErrDockerUnavailable
 	}
 	hostname, _ := os.Hostname()
 	u := &containerUpdater{
@@ -75,6 +116,8 @@ func (d *Integration) UpdateContainer(ctx context.Context, containerID string, l
 		hostname: hostname,
 		settle:   updateSettleTime,
 		poll:     updatePollInterval,
+		opts:     opts,
+		replaced: &replacedIDs,
 	}
 	return u.update(ctx, containerID)
 }
@@ -101,42 +144,47 @@ func registryAuth(ctx context.Context, repository, tag string) string {
 	return auth
 }
 
-func (u *containerUpdater) update(ctx context.Context, id string) error {
-	in, err := u.inspect(ctx, id)
+func (u *containerUpdater) update(ctx context.Context, id string) (failedImageID string, err error) {
+	in, err := u.inspect(ctx, u.currentID(id))
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := u.checkReplaceable(in); err != nil {
-		return err
+		return "", err
 	}
 	newImage, err := u.fetchImage(ctx, in)
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	select {
-	case replacing <- struct{}{}:
-		defer func() { <-replacing }()
-	case <-ctx.Done():
-		return ctx.Err()
+	if err := acquire(ctx, replacing); err != nil {
+		return "", err
 	}
+	defer func() { <-replacing }()
 	// The container may have changed during the pull or while waiting for another update.
-	if in, err = u.inspect(ctx, id); err != nil {
-		return err
+	if in, err = u.inspect(ctx, u.currentID(id)); err != nil {
+		return "", err
 	}
 	if err := u.checkReplaceable(in); err != nil {
-		return err
+		return "", err
 	}
 	if in.Image == newImage {
 		u.log("The container already runs the newest image for its tag. Nothing was changed.")
-		return nil
+		return "", nil
+	}
+	if newImage == u.opts.SkipImageID {
+		u.log("Skipped: the last update to this image failed. The container is updated automatically again once there is a newer image. To retry this one, update the container by hand.")
+		return newImage, nil
 	}
 	steps, err := u.plan(ctx, in)
 	if err != nil {
-		return err
+		return "", err
 	}
 	// From here on a time limit must not leave the host with half of the containers.
-	return u.replace(context.WithoutCancel(ctx), steps)
+	if err := u.replace(context.WithoutCancel(ctx), steps); err != nil {
+		return newImage, err
+	}
+	return "", nil
 }
 
 func (u *containerUpdater) inspect(ctx context.Context, id string) (*container.InspectResponse, error) {
@@ -224,6 +272,10 @@ func (u *containerUpdater) fetchImage(ctx context.Context, in *container.Inspect
 }
 
 func (u *containerUpdater) pull(ctx context.Context, ref, auth string, platform *ocispec.Platform) error {
+	if err := acquire(ctx, pulling); err != nil {
+		return err
+	}
+	defer func() { <-pulling }()
 	u.log("Pulling " + ref)
 	opts := client.ImagePullOptions{RegistryAuth: auth}
 	if platform != nil {
@@ -371,13 +423,75 @@ func (u *containerUpdater) replace(ctx context.Context, steps []*updateStep) err
 		}
 		return fmt.Errorf("%w. The previous version was restored", err)
 	}
+	for _, s := range steps {
+		u.replaced.Store(s.old.ID, s.newID)
+	}
 	for _, s := range slices.Backward(steps) {
 		// Volumes stay: the new container uses them.
 		if err := u.remove(ctx, s.old.ID); err != nil {
 			u.log(fmt.Sprintf("Could not remove the previous container, delete %s by hand: %v", s.backup, err))
 		}
 	}
+	if u.opts.RemoveOldImage {
+		u.removeOldImages(ctx, steps)
+	}
 	u.log("Update finished.")
+	return nil
+}
+
+// removeOldImages deletes the images that this update replaced. An image stays when a
+// container uses it or when it is known by a name other than the updated tag. Failing to
+// delete one does not fail the update.
+func (u *containerUpdater) removeOldImages(ctx context.Context, steps []*updateStep) {
+	list, err := u.api.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		u.log(fmt.Sprintf("Kept the previous images: %v", err))
+		return
+	}
+	usedBy := map[string][]string{}
+	for _, c := range list.Items {
+		usedBy[c.ImageID] = append(usedBy[c.ImageID], c.ID)
+	}
+	done := map[string]bool{}
+	for _, s := range steps {
+		id := s.old.Image
+		if done[id] || slices.Contains(usedBy[id], s.newID) {
+			continue // Dependents are often recreated from the image they had.
+		}
+		done[id] = true
+		err := errors.New("a container still uses it")
+		if len(usedBy[id]) == 0 {
+			err = u.removeOldImage(ctx, id, parseImageRef(s.old.Config.Image).Repository)
+		}
+		if err != nil {
+			u.log(fmt.Sprintf("Kept the previous image %s of %s: %v", shortID(id), s.name, err))
+		}
+	}
+}
+
+func (u *containerUpdater) removeOldImage(ctx context.Context, id, repository string) error {
+	ctx, cancel := context.WithTimeout(ctx, containerOpTimeout)
+	defer cancel()
+	img, err := u.api.ImageInspect(ctx, id)
+	if cerrdefs.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(img.RepoTags) > 0 {
+		return fmt.Errorf("it is still tagged as %s", strings.Join(img.RepoTags, ", "))
+	}
+	for _, d := range img.RepoDigests {
+		if parseImageRef(d).Repository != repository {
+			return fmt.Errorf("it is also known as %s", d)
+		}
+	}
+	// Without force, Docker itself refuses when a container or another image needs it.
+	if _, err := u.api.ImageRemove(ctx, id, client.ImageRemoveOptions{}); err != nil && !cerrdefs.IsNotFound(err) {
+		return err
+	}
+	u.log("Removed the previous image " + shortID(id))
 	return nil
 }
 

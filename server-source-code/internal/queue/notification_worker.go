@@ -413,6 +413,10 @@ func buildNOCFields(p notifications.NotificationDeliverPayload) []map[string]int
 		addField("Host", nocMetaStr(m, "host_name"), true)
 		addField("Status", "🟢 AGENT RECOVERED", true)
 
+	case p.EventType == "container_auto_update_failed":
+		addField("Host", nocMetaStr(m, "host_name"), true)
+		addField("Container", nocMetaStr(m, "container_name"), true)
+
 	case p.EventType == "container_image_update_available":
 		addField("Host", nocMetaStr(m, "host_name"), true)
 		addField("Images", nocImageUpdateList(m), false)
@@ -561,6 +565,10 @@ func buildSlackNOCFields(p notifications.NotificationDeliverPayload) string {
 	case p.EventType == "host_recovered":
 		addLine("Host", nocMetaStr(m, "host_name"))
 		addLine("Status", "🟢 AGENT RECOVERED")
+
+	case p.EventType == "container_auto_update_failed":
+		addLine("Host", nocMetaStr(m, "host_name"))
+		addLine("Container", nocMetaStr(m, "container_name"))
 
 	case p.EventType == "container_image_update_available":
 		addLine("Host", nocMetaStr(m, "host_name"))
@@ -879,6 +887,10 @@ func buildEmailHTML(p notifications.NotificationDeliverPayload) string {
 	case p.EventType == "host_recovered":
 		addRow("Host", nocMetaStr(m, "host_name"))
 
+	case p.EventType == "container_auto_update_failed":
+		addRow("Host", nocMetaStr(m, "host_name"))
+		addRow("Container", nocMetaStr(m, "container_name"))
+
 	case p.EventType == "container_image_update_available":
 		addRow("Host", nocMetaStr(m, "host_name"))
 		addRow("Images", nocImageUpdateList(m))
@@ -1057,6 +1069,9 @@ func buildNtfyMessage(p notifications.NotificationDeliverPayload) string {
 	case p.EventType == "host_recovered":
 		addLine("Host", nocMetaStr(m, "host_name"))
 		addLine("Status", "AGENT RECOVERED")
+	case p.EventType == "container_auto_update_failed":
+		addLine("Host", nocMetaStr(m, "host_name"))
+		addLine("Container", nocMetaStr(m, "container_name"))
 	case p.EventType == "container_image_update_available":
 		addLine("Host", nocMetaStr(m, "host_name"))
 		addLine("Images", nocImageUpdateList(m))
@@ -1253,7 +1268,7 @@ func (h *NotificationDeliverHandler) hasActiveMatchingAlert(ctx context.Context,
 				return true
 			}
 		}
-	case "host_security_updates_exceeded", "host_pending_updates_exceeded":
+	case "host_security_updates_exceeded", "host_pending_updates_exceeded", "host_disk_usage_exceeded":
 		hostID := nocMetaStr(p.Metadata, "host_id")
 		if hostID == "" {
 			return false

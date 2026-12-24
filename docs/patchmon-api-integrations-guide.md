@@ -3395,7 +3395,7 @@ Content-Type: application/json
 | `cpuCores` | integer | No | Number of CPU cores |
 | `ramInstalled` | float | No | Installed RAM in GB |
 | `swapSize` | float | No | Swap size in GB |
-| `diskDetails` | array | No | Array of disk objects |
+| `diskDetails` | array | No | Array of disk objects: `name`, `size` (text), `mountpoint` and, from current agents, `totalBytes`, `usedBytes`, `freeBytes`, `usedPercent` and `readOnly` |
 | `gatewayIp` | string | No | Default gateway IP |
 | `dnsServers` | array | No | Array of DNS server IPs |
 | `networkInterfaces` | array | No | Array of network interface objects |

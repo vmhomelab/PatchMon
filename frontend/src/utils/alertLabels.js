@@ -7,6 +7,8 @@
 export const ALERT_LABEL_OVERRIDES = {
 	host_down: "Host Agent Down",
 	host_recovered: "Host Agent Recovered",
+	host_disk_usage_exceeded: "Low Disk Space",
+	host_disk_usage_resolved: "Disk Space Recovered",
 	// Add future overrides here.
 };
 

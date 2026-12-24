@@ -478,6 +478,7 @@ var cancelPairs = map[string]string{
 	"container_started":              "container_stopped",
 	"host_security_updates_resolved": "host_security_updates_exceeded",
 	"host_pending_updates_resolved":  "host_pending_updates_exceeded",
+	"host_disk_usage_resolved":       "host_disk_usage_exceeded",
 }
 
 const pendingGrace = 24 * time.Hour

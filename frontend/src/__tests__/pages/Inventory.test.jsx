@@ -1,15 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Inventory from "../../pages/Inventory";
-import { formatInstallDate, inventoryAPI } from "../../utils/api";
+import InventoryHost from "../../pages/InventoryHost";
+import { dashboardAPI, formatInstallDate, inventoryAPI } from "../../utils/api";
 
-const auth = vi.hoisted(() => ({ canExport: true }));
+const auth = vi.hoisted(() => ({ canExport: true, canViewHosts: true }));
 vi.mock("../../contexts/AuthContext", () => ({
 	useAuth: () => ({
 		canExportData: () => auth.canExport,
-		canViewHosts: () => true,
+		canViewHosts: () => auth.canViewHosts,
 	}),
 }));
 vi.mock("../../contexts/ToastContext", () => ({
@@ -39,7 +40,10 @@ const renderPage = (url = "/inventory") =>
 			}
 		>
 			<MemoryRouter initialEntries={[url]}>
-				<Inventory />
+				<Routes>
+					<Route path="/inventory" element={<Inventory />} />
+					<Route path="/inventory/hosts/:hostId" element={<InventoryHost />} />
+				</Routes>
 			</MemoryRouter>
 		</QueryClientProvider>,
 	);
@@ -48,6 +52,7 @@ describe("Inventory", () => {
 	let list;
 	beforeEach(() => {
 		auth.canExport = true;
+		auth.canViewHosts = true;
 		localStorage.clear();
 		list = vi.spyOn(inventoryAPI, "list").mockResolvedValue({
 			data: {
@@ -138,6 +143,107 @@ describe("Inventory", () => {
 		renderPage();
 		await screen.findAllByText("7-Zip");
 		expect(screen.queryByText("Export CSV")).not.toBeInTheDocument();
+	});
+});
+
+describe("Inventory hosts", () => {
+	const HOST = {
+		id: "h1",
+		friendly_name: "srv-win-01",
+		os_type: "Windows Server 2022",
+		os_version: "21H2",
+		cpu_model: "Intel Xeon Gold",
+		cpu_cores: 8,
+		ram_installed: 32,
+		ip: "10.0.0.6",
+	};
+	let list;
+	beforeEach(() => {
+		vi.clearAllMocks();
+		auth.canViewHosts = true;
+		localStorage.clear();
+		list = vi
+			.spyOn(inventoryAPI, "list")
+			.mockResolvedValue({ data: { items: [ITEM], total: 1 } });
+		vi.spyOn(inventoryAPI, "hosts").mockResolvedValue({
+			data: {
+				items: [
+					{
+						...HOST,
+						mac_address: "aa:bb:cc:00:00:06",
+						programs: 12,
+						outdated: 2,
+					},
+				],
+				total: 1,
+			},
+		});
+		vi.spyOn(dashboardAPI, "getHostDetail").mockResolvedValue({
+			data: {
+				...HOST,
+				disk_details: [{ name: "C:", mountpoint: "C:", size: "99.00GB" }],
+				network_interfaces: [
+					{
+						name: "Ethernet",
+						macAddress: "aa:bb:cc:00:00:06",
+						status: "up",
+						addresses: [{ address: "10.0.0.6", netmask: "/24" }],
+					},
+					{ name: "Ethernet 2", addresses: null },
+				],
+			},
+		});
+	});
+
+	it("leads from the host list to the host with its hardware and software", async () => {
+		renderPage();
+		fireEvent.click(await screen.findByRole("link", { name: "Hosts" }));
+		const link = (
+			await screen.findAllByRole("link", { name: /srv-win-01/ })
+		)[1];
+		const row = link.closest("tr");
+		expect(row).toHaveTextContent("Windows Server 2022 21H2");
+		expect(row).toHaveTextContent("8 × Intel Xeon Gold");
+		expect(row).toHaveTextContent("32.00 GiB");
+		expect(row).toHaveTextContent("aa:bb:cc:00:00:06");
+		expect(row).toHaveTextContent("2 with updates");
+
+		fireEvent.click(link);
+		expect(await screen.findByText("99.00GB")).toBeInTheDocument();
+		expect(screen.getByText("aa:bb:cc:00:00:06")).toBeInTheDocument();
+		expect(screen.getByText("10.0.0.6/24")).toBeInTheDocument();
+		expect((await screen.findAllByText("7-Zip")).length).toBeGreaterThan(0);
+		expect(list).toHaveBeenLastCalledWith(
+			expect.objectContaining({ host: "h1" }),
+		);
+		expect(
+			screen.queryByRole("button", { name: "Host" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("shows a host that has not reported yet", async () => {
+		dashboardAPI.getHostDetail.mockResolvedValue({
+			data: {
+				id: "h2",
+				friendly_name: "new",
+				os_type: "unknown",
+				status: "pending",
+				last_update: "2025-03-04T00:00:00Z",
+			},
+		});
+		renderPage("/inventory/hosts/h2");
+		expect(await screen.findByText("No report yet")).toBeInTheDocument();
+		expect(
+			screen.getByText("This host has not reported any disks."),
+		).toBeInTheDocument();
+	});
+
+	it("hides the hosts without can_view_hosts", async () => {
+		auth.canViewHosts = false;
+		renderPage("/inventory?tab=hosts");
+		await screen.findAllByText("7-Zip");
+		expect(screen.queryByRole("link", { name: "Hosts" })).toBeNull();
+		expect(inventoryAPI.hosts).not.toHaveBeenCalled();
 	});
 });
 

@@ -319,6 +319,7 @@ type dashboardHostRow struct {
 	ComplianceEnabled      bool
 	ComplianceOnDemandOnly bool
 	LastUpdate             pgtype.Timestamp
+	DiskUsedPercent        *float64
 	SsgVersion             interface{}
 	UpdatesCount           int32
 	SecurityUpdatesCount   int32
@@ -385,6 +386,7 @@ type HostsListResult struct {
 var hostsListSortWhitelist = map[string]string{
 	"agent_version":    "agent_version",
 	"config_version":   "config_version",
+	"disk_usage":       "disk_usage",
 	"friendly_name":    "friendly_name",
 	"group":            "group",
 	"hostname":         "hostname",
@@ -527,6 +529,7 @@ func (s *DashboardStore) GetHostsWithCounts(ctx context.Context, params HostsLis
 					SecurityUpdatesCount: r.SecurityUpdatesCount, TotalPackagesCount: r.TotalPackagesCount,
 					ReportingState: r.ReportingState, UpdateState: r.UpdateState,
 					ConfigVersion: r.ConfigVersion, ReportedHostID: r.ReportedHostID, HostIDMismatch: r.HostIDMismatch, IdentityConflictAt: r.IdentityConflictAt,
+					DiskUsedPercent: r.DiskUsedPercent,
 				}
 			}
 		} else {
@@ -548,6 +551,7 @@ func (s *DashboardStore) GetHostsWithCounts(ctx context.Context, params HostsLis
 					SecurityUpdatesCount: r.SecurityUpdatesCount, TotalPackagesCount: r.TotalPackagesCount,
 					ReportingState: r.ReportingState, UpdateState: r.UpdateState,
 					ConfigVersion: r.ConfigVersion, ReportedHostID: r.ReportedHostID, HostIDMismatch: r.HostIDMismatch, IdentityConflictAt: r.IdentityConflictAt,
+					DiskUsedPercent: r.DiskUsedPercent,
 				}
 			}
 		}
@@ -620,6 +624,7 @@ func (s *DashboardStore) GetHostsWithCounts(ctx context.Context, params HostsLis
 			// Existing isStale / effectiveStatus / updatesCount remain byte-identical for back-compat.
 			"reportingState":       h.ReportingState,
 			"updateState":          h.UpdateState,
+			"disk_used_percent":    h.DiskUsedPercent,
 			"config_version":       h.ConfigVersion,
 			"reported_host_id":     h.ReportedHostID,
 			"host_id_mismatch":     h.HostIDMismatch,
@@ -753,7 +758,11 @@ func (s *DashboardStore) GetHostDetail(ctx context.Context, hostID string, histo
 	}
 	var diskDetails interface{}
 	if len(host.DiskDetails) > 0 {
-		_ = json.Unmarshal(host.DiskDetails, &diskDetails)
+		if disks := models.ParseDiskDetails(host.DiskDetails); disks != nil {
+			diskDetails = disks
+		} else {
+			_ = json.Unmarshal(host.DiskDetails, &diskDetails)
+		}
 	}
 	var loadAverage interface{}
 	if len(host.LoadAverage) > 0 {

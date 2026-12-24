@@ -26,6 +26,7 @@ import Dashboard from "./pages/Dashboard";
 import Docker from "./pages/Docker";
 import Hosts from "./pages/Hosts";
 import Inventory from "./pages/Inventory";
+import InventoryHost from "./pages/InventoryHost";
 import Login from "./pages/Login";
 import Packages from "./pages/Packages";
 import Patching from "./pages/Patching";
@@ -190,6 +191,16 @@ function AppRoutes() {
 						element={
 							<ProtectedRoute requirePermission="can_view_packages">
 								<Inventory />
+							</ProtectedRoute>
+						}
+					/>
+					<Route
+						path="/inventory/hosts/:hostId"
+						element={
+							<ProtectedRoute requirePermission="can_view_packages">
+								<ProtectedRoute requirePermission="can_view_hosts">
+									<InventoryHost />
+								</ProtectedRoute>
 							</ProtectedRoute>
 						}
 					/>

@@ -107,6 +107,9 @@ type Querier interface {
 	BulkUpsertPackages(ctx context.Context, payload []byte) ([]BulkUpsertPackagesRow, error)
 	CancelActiveComplianceScansByHost(ctx context.Context, arg CancelActiveComplianceScansByHostParams) (int64, error)
 	CancelPendingHostCommand(ctx context.Context, id string) (int64, error)
+	// Moves the due updates on to their next time. Matching the time the caller read makes sure
+	// that they start once, and not at all when the time was changed meanwhile.
+	ClaimContainerAutoUpdates(ctx context.Context, arg ClaimContainerAutoUpdatesParams) (int64, error)
 	ClaimHostCommand(ctx context.Context, arg ClaimHostCommandParams) (HostCommand, error)
 	// Hands the scripts of a running patch run to its host, once.
 	ClaimPatchRunScripts(ctx context.Context, arg ClaimPatchRunScriptsParams) ([]ClaimPatchRunScriptsRow, error)
@@ -252,8 +255,10 @@ type Querier interface {
 	DeleteStaleVolumes(ctx context.Context, arg DeleteStaleVolumesParams) error
 	DeleteUser(ctx context.Context, id string) error
 	DeleteVolume(ctx context.Context, id string) error
+	DisableContainerAutoUpdate(ctx context.Context, arg DisableContainerAutoUpdateParams) error
 	DisableTfa(ctx context.Context, id string) error
 	DismissHostIdentityConflict(ctx context.Context, id string) (int64, error)
+	EnableContainerAutoUpdate(ctx context.Context, arg EnableContainerAutoUpdateParams) error
 	ExistsByUsernameOrEmail(ctx context.Context, arg ExistsByUsernameOrEmailParams) (bool, error)
 	ExistsPatchPolicyExclusion(ctx context.Context, arg ExistsPatchPolicyExclusionParams) (bool, error)
 	FailPendingHostCommand(ctx context.Context, arg FailPendingHostCommandParams) (int64, error)
@@ -291,10 +296,12 @@ type Querier interface {
 	GetComplianceRuleByProfileAndRef(ctx context.Context, arg GetComplianceRuleByProfileAndRefParams) (ComplianceRule, error)
 	GetComplianceScanByID(ctx context.Context, id string) (GetComplianceScanByIDRow, error)
 	GetComplianceScansForTrends(ctx context.Context, arg GetComplianceScansForTrendsParams) ([]GetComplianceScansForTrendsRow, error)
+	GetContainerAutoUpdateSettings(ctx context.Context) (ContainerAutoUpdateSetting, error)
 	// Containers
 	GetContainerByID(ctx context.Context, id string) (DockerContainer, error)
 	GetContainerCountsByImageIDs(ctx context.Context, dollar_1 []string) ([]GetContainerCountsByImageIDsRow, error)
 	GetContainersByHostID(ctx context.Context, hostID string) ([]DockerContainer, error)
+	GetContainersByIDs(ctx context.Context, ids []string) ([]DockerContainer, error)
 	GetContainersByImageID(ctx context.Context, arg GetContainersByImageIDParams) ([]DockerContainer, error)
 	GetContainersByImageIDAll(ctx context.Context, imageID *string) ([]DockerContainer, error)
 	GetContainersByStatus(ctx context.Context) ([]GetContainersByStatusRow, error)
@@ -491,6 +498,7 @@ type Querier interface {
 	GetVolumeByID(ctx context.Context, id string) (DockerVolume, error)
 	GetVolumesByHostID(ctx context.Context, hostID string) ([]DockerVolume, error)
 	GlobalSearch(ctx context.Context, search string) ([]GlobalSearchRow, error)
+	HasActiveContainerUpdate(ctx context.Context, arg HasActiveContainerUpdateParams) (bool, error)
 	HostHasActivePatchRun(ctx context.Context, hostID string) (bool, error)
 	HostHasJobHistory(ctx context.Context, arg HostHasJobHistoryParams) (bool, error)
 	HostInHostGroup(ctx context.Context, arg HostInHostGroupParams) (bool, error)
@@ -527,11 +535,13 @@ type Querier interface {
 	ListAlertConfig(ctx context.Context) ([]ListAlertConfigRow, error)
 	ListAlertHistoryByAlertID(ctx context.Context, alertID string) ([]ListAlertHistoryByAlertIDRow, error)
 	ListAutoEnrollmentTokens(ctx context.Context) ([]ListAutoEnrollmentTokensRow, error)
+	ListAutoUpdatedContainers(ctx context.Context) ([]ListAutoUpdatedContainersRow, error)
 	ListComplianceProfiles(ctx context.Context) ([]ComplianceProfile, error)
 	ListComplianceResultsByScan(ctx context.Context, arg ListComplianceResultsByScanParams) ([]ListComplianceResultsByScanRow, error)
 	ListComplianceRulesByProfile(ctx context.Context, profileID string) ([]ComplianceRule, error)
 	ListComplianceScansByHost(ctx context.Context, arg ListComplianceScansByHostParams) ([]ListComplianceScansByHostRow, error)
 	ListComplianceScansHistory(ctx context.Context, arg ListComplianceScansHistoryParams) ([]ListComplianceScansHistoryRow, error)
+	ListContainerAutoUpdatesByHosts(ctx context.Context, hostIds []string) ([]ListContainerAutoUpdatesByHostsRow, error)
 	ListContainers(ctx context.Context, arg ListContainersParams) ([]DockerContainer, error)
 	ListDashboardPreferencesByUserID(ctx context.Context, userID string) ([]DashboardPreference, error)
 	ListDockerHostAPIIDs(ctx context.Context) ([]ListDockerHostAPIIDsRow, error)
@@ -627,6 +637,7 @@ type Querier interface {
 	// only one of them updates a row here, and the loser must be told so rather
 	// than going on to create a second patch run and enqueue a second task.
 	MarkValidationApproved(ctx context.Context, arg MarkValidationApprovedParams) (int64, error)
+	MoveContainerAutoUpdates(ctx context.Context, arg MoveContainerAutoUpdatesParams) error
 	MovePatchSchedule(ctx context.Context, arg MovePatchScheduleParams) error
 	PatchRunHasScripts(ctx context.Context, patchRunID string) (bool, error)
 	// Keeps the newest commands of a host; one still in progress is never removed.
@@ -641,6 +652,9 @@ type Querier interface {
 	RevokeAllTrustedDevicesForUser(ctx context.Context, userID string) error
 	RevokeSessionByID(ctx context.Context, arg RevokeSessionByIDParams) error
 	RevokeTrustedDeviceByID(ctx context.Context, arg RevokeTrustedDeviceByIDParams) error
+	SetContainerAutoUpdateResult(ctx context.Context, lastResult []byte) error
+	// Remembers the image a container could not be updated to. An empty ID forgets it.
+	SetContainerFailedImage(ctx context.Context, arg SetContainerFailedImageParams) error
 	SetHostAwaitingPostPatchReport(ctx context.Context, arg SetHostAwaitingPostPatchReportParams) error
 	SetHostPatchRebootPending(ctx context.Context, arg SetHostPatchRebootPendingParams) error
 	SetNewsletterSubscribed(ctx context.Context, id string) error
@@ -662,6 +676,7 @@ type Querier interface {
 	UpdateAutoEnrollmentToken(ctx context.Context, arg UpdateAutoEnrollmentTokenParams) error
 	UpdateAutoEnrollmentTokenLastUsedAt(ctx context.Context, id string) error
 	UpdateComplianceRule(ctx context.Context, arg UpdateComplianceRuleParams) error
+	UpdateContainerAutoUpdateSettings(ctx context.Context, arg UpdateContainerAutoUpdateSettingsParams) (ContainerAutoUpdateSetting, error)
 	UpdateHostApiCredentials(ctx context.Context, arg UpdateHostApiCredentialsParams) error
 	UpdateHostAutoUpdate(ctx context.Context, arg UpdateHostAutoUpdateParams) error
 	UpdateHostComplianceDefaultProfile(ctx context.Context, arg UpdateHostComplianceDefaultProfileParams) error

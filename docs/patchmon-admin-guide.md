@@ -68,7 +68,7 @@ PatchMon uses a lightweight agent model:
 | **Compliance Scanning** | OpenSCAP CIS Benchmark scans and Docker Bench for Security (scheduled or on-demand) |
 | **Docker Monitoring** | Container discovery and status tracking across your hosts |
 | **Agent System** | Lightweight agents with outbound-only communication. No attack surface on your servers. |
-| **Software Inventory** | Every installed program on every Linux, FreeBSD and Windows host, with version, publisher and install date, searchable and exportable as CSV |
+| **Software Inventory** | Every installed program on every Linux, FreeBSD and Windows host, with version, publisher and install date, searchable and exportable as CSV, plus a page per host with its hardware, disks and network |
 | **Windows Remote Actions** | Uninstall and block Windows updates, run PowerShell, and reboot hosts from the browser |
 | **Remote Access** | In-browser RDP via Guacamole and SSH terminal with AI-assisted analysis |
 | **AI Analysis** | AI-powered assistance inside the SSH terminal |
@@ -1316,7 +1316,9 @@ From there, you can drill into individual packages, set up a patch run, or narro
 
 **Assets → Inventory** (`/inventory`) answers "what is installed where". Where the Packages page shows one row per package, Inventory shows one row per installation: every program on every Linux, FreeBSD and Windows host. Windows updates are left out, since they are not programs.
 
-**Requires:** `can_view_packages`. The CSV export also needs `can_export_data`.
+The page has two tabs: **Software**, described first, and [**Hosts**](#inventory-hosts).
+
+**Requires:** `can_view_packages`. The CSV export also needs `can_export_data`, and everything about hosts needs `can_view_hosts`.
 
 | Column | What it shows |
 |--------|---------------|
@@ -1324,7 +1326,7 @@ From there, you can drill into individual packages, set up a patch run, or narro
 | **Version** | The installed version. |
 | **Publisher** | The publisher on Windows, the maintainer or vendor on Linux and FreeBSD. |
 | **Installed at** | When this version was installed. |
-| **Host** | Opens the host. |
+| **Host** | Opens the [inventory of that host](#inventory-hosts). |
 | **Status** | Up to date, update available, or security update. |
 | **Source** | The repository, where known. |
 
@@ -1335,6 +1337,20 @@ About the install date:
 - It is the date of the last install **or upgrade**, not of the first install.
 - Windows records only a day for most programs, and some installers record nothing. Alpine does not record a date at all. Those rows show **-**.
 - Publisher and date appear once the host runs an agent that reports them and has checked in.
+
+#### Hosts {#inventory-hosts}
+
+The **Hosts** tab (`/inventory?tab=hosts`) lists every host with its operating system, CPU, RAM, IP, MAC address and number of installed programs. Search covers name, operating system, CPU, and every IP and MAC address of a host, with a MAC written with colons or dashes. The MAC address shown belongs to the interface you set as the main one, otherwise to the interface that holds the shown IP.
+
+Click a host to see everything PatchMon knows about it on one page:
+
+- **Operating system:** version, architecture, kernel, hostname and uptime.
+- **Hardware:** CPU model and cores, RAM and swap.
+- **Disks:** every mounted file system with its size.
+- **Network:** IP, gateway, DNS servers, and each interface with its MAC and IP addresses.
+- **Installed software:** the Software list for this host only, with the same search, sorting and CSV export.
+
+**Manage host** opens the [Host Detail Page](#host-detail-page), where you patch and configure the host.
 
 ### Related Pages
 
@@ -2909,6 +2925,8 @@ Filters:
 Actions:
 
 - **Update**: shown when an update is known for the container. See [Updating a Container](#updating-a-container). Requires `can_manage_docker`.
+- **Update several**: shown next to the search field when an update is known for at least one listed container. See [Updating Several Containers](#updating-several-containers). Requires `can_manage_docker`.
+- **Auto on / Auto off**: switches automatic updates for this container. See [Automatic Container Updates](#automatic-container-updates). Requires `can_manage_docker`.
 - **Delete** (trash icon): deletes the container via the agent. Requires `can_manage_docker`. Errors are surfaced in an alert.
 
 #### Images tab
@@ -3016,10 +3034,32 @@ What to know before you use it:
 - **The tag stays the same.** `postgres:17` gets the newest build of `17`, never `18`. To move to another tag, change it where you define the container.
 - **Dependent containers are recreated too**: those that share the container's network, IPC or PID namespace, take their volumes from it, or link to it. They use the image their tag points at on the host.
 - **Compose projects keep working.** The Compose file is not needed or changed. A later `docker compose up -d` may recreate containers that share another container's network once more.
-- **Old images are not deleted.** Remove them with `docker image prune` when you no longer need them.
+- **The replaced image is deleted** after a successful update unless you clear **Delete the replaced image**. PatchMon only deletes the image that this update replaced, and keeps it when any container, running or stopped, still uses it, when it has another tag, or when it is also known under another repository. The output says which image was deleted or why it was kept. Images left over from earlier updates are not touched; remove those with `docker image prune`.
 - **The PatchMon server's own container can be updated this way** if its host runs an agent. The page loses its connection until the server is back, and the result appears afterwards.
 
 There is no update for containers that are pinned to a digest, were created from an image ID, were built on the host, were started with `--rm`, are paused, or are managed by Docker Swarm or Kubernetes.
+
+### Updating Several Containers {#updating-several-containers}
+
+**Update several** on the **Containers** tab and in the per-host Docker view opens a list of the containers with a known update. On the **Containers** tab, the search field and the status filter also narrow this list. Select up to 100 containers, or **Select all**, and confirm. The dialog then shows the progress of each container; click one to see its output.
+
+Every container is updated on its own, exactly as described above: if one fails, its previous version is restored and the others continue. A host replaces one container at a time and pulls up to three images at once. Different hosts work at the same time. Containers on hosts that are offline are listed as not started.
+
+### Automatic Container Updates {#automatic-container-updates}
+
+Automatic updates are off for every container until you switch them on with **Auto off** in the container list, on the container's page or in the per-host Docker view. The setting belongs to the container's name on that host, so it stays when the container is recreated, and also applies to a new container that gets the same name.
+
+**Automatic updates** at the top of the `/docker` page sets when they run: every day, on weekdays of your choice, or once a month, at a time in the organization timezone. The default is every day at 04:00. The dialog also lists the containers that are switched on and what happened last time, and has the setting **Delete replaced images** (on by default, with the same limits as for a manual update).
+
+At that time, PatchMon updates the containers with a known update from the last [image update check](#image-update-checks). What to know:
+
+- **A version that failed is not tried again.** When a new version does not come up, the previous one is restored and the switch turns yellow. The container is updated automatically again once the tag points at a newer image. To retry the same version, update the container by hand, or switch **Auto** off and on. A failure before the container was touched, such as a registry that cannot be reached, is tried again next time.
+- **Skipped until the next time**: containers on hosts that are offline, containers that are not running, and containers whose last update check failed. If the server was off for more than an hour past the set time, all of them wait for the next time.
+- **There is no backup.** Do not switch this on for databases and other containers whose data you could not restore.
+- **A failed automatic update raises the event** `container_auto_update_failed`, which you can route to a notification channel.
+- **Agents must be from the same release as the server or newer.** An older one refuses and answers that the command is only available on Windows, or that it does not know the command.
+
+The results are listed under **Container updates** in the per-host Docker view.
 
 ### Image Update Checks {#image-update-checks}
 
@@ -3871,6 +3911,8 @@ The following alert types fire from the server code in 2.0. Each can be individu
 | `host_pending_updates_exceeded` | security | A host has more pending updates than the configured threshold |
 | `host_security_updates_resolved` | security | Security updates count drops below threshold again |
 | `host_pending_updates_resolved` | security | Pending updates count drops below threshold again |
+| `host_disk_usage_exceeded` | host | A volume on a host is fuller than the configured threshold (default 90%). On by default and shown in **Reporting**. Displayed as **Low Disk Space** |
+| `host_disk_usage_resolved` | host | No volume on the host is above the threshold any more. Displayed as **Disk Space Recovered** |
 | `server_update` | system | A newer PatchMon server version is detected via the DNS version check |
 | `agent_update` | system | A newer agent version is released |
 | `patch_run_started` | patching | A patch run begins |
@@ -3884,6 +3926,7 @@ The following alert types fire from the server code in 2.0. Each can be individu
 | `container_stopped` | docker | A tracked Docker container stops unexpectedly |
 | `container_started` | docker | A previously-stopped container starts again |
 | `container_image_update_available` | docker | An image update check finds that the registry has a different image for a tag on the host. Raised once per host and image |
+| `container_auto_update_failed` | docker | An [automatic container update](#automatic-container-updates) fails |
 | `ssh_session_started` | remote_access | A user opens a web SSH session to a host |
 | `rdp_session_started` | remote_access | A user opens a web RDP session to a host |
 | `user_login` | system | A user signs in |
@@ -4007,9 +4050,9 @@ Each row exposes:
 | **Active** | Master switch for this alert type. When off, no alerts of this type are created and no notifications are emitted. |
 | **Severity** | Default severity applied to new alerts of this type. |
 | **Alert delay** | Seconds to wait before delivering the outbound notification. If a cancelling counterpart event (e.g. `host_recovered` for `host_down`) fires within the delay window, the notification is suppressed. Useful for flappy hosts. |
-| **Frequency** | For periodic checks only (`host_down`, `host_security_updates_exceeded`, `host_pending_updates_exceeded`). Minutes between checks. Any whole number of minutes is honoured. For the two update-threshold types a change applies from the next check without a restart; for `host_down` it applies after a server restart. |
-| **Reminder** | For `host_security_updates_exceeded` and `host_pending_updates_exceeded` only. Hours between reminder notifications while a host stays above the threshold. `0` or empty means no reminders. A reminder is sent at the first check after the interval has passed, so it can arrive up to one **Frequency** later. |
-| **Threshold** | For threshold alerts. Numeric threshold above which an alert fires. Units depend on the alert type: `host_security_updates_exceeded` and `host_pending_updates_exceeded` use a *count* (number of pending updates); `host_down` uses *seconds* (how long the agent's WebSocket can be disconnected before the alert fires). The `host_down` row shows a `sec` suffix to make this explicit; default is 30 seconds. |
+| **Frequency** | For periodic checks only (`host_down`, `host_security_updates_exceeded`, `host_pending_updates_exceeded`, `host_disk_usage_exceeded`). Minutes between checks. Any whole number of minutes is honoured. For the update-threshold and disk types a change applies from the next check without a restart; for `host_down` it applies after a server restart. |
+| **Reminder** | For `host_security_updates_exceeded`, `host_pending_updates_exceeded` and `host_disk_usage_exceeded` only. Hours between reminder notifications while a host stays above the threshold. `0` or empty means no reminders. A reminder is sent at the first check after the interval has passed, so it can arrive up to one **Frequency** later. |
+| **Threshold** | For threshold alerts. Numeric threshold above which an alert fires. Units depend on the alert type: `host_security_updates_exceeded` and `host_pending_updates_exceeded` use a *count* (number of pending updates); `host_disk_usage_exceeded` uses the *percentage used* of the fullest volume; `host_down` uses *seconds* (how long the agent's WebSocket can be disconnected before the alert fires). The `host_down` row shows a `sec` suffix to make this explicit; default is 30 seconds. |
 | **Auto-assign** | Toggle plus user picker: any new alert of this type is assigned to the chosen user automatically. |
 | **Retention** | Days to keep alerts of this type before cleanup. Empty = never auto-clean. |
 | **Auto-resolve** | Days after which active alerts auto-resolve if no one touches them. |
@@ -4017,6 +4060,8 @@ Each row exposes:
 Changes are staged locally. Use the **Apply** button on the top bar to save them, or **Discard** to revert. The browser warns you if you navigate away with unsaved changes.
 
 The update-threshold alerts (`host_security_updates_exceeded`, `host_pending_updates_exceeded`) notify once per host each time the threshold is crossed, whichever destinations the event is routed to. While the host stays above the threshold, later checks send nothing more unless **Reminder** is set, in which case each destination receives a reminder (title starting "Reminder:") at that interval until the host drops back. Once its count drops to the threshold or below, the next time it goes above the threshold sends a new notification. Switching the alert type off, or switching alerts off globally, clears every host, so switching it back on notifies again for hosts still above the threshold. To stop reminders for an alert, silence it. Reminders are held only while Silenced is the alert's current status, so unsilencing it, or recording another action such as assigning or acknowledging it, lets them resume at their usual interval. Resolving an alert, by hand or through **Auto-resolve**, while the host is still above the threshold does not stop reminders: the next reminder raises it again. Silencing needs the alert to exist in **Reporting**, so if these alert types are not routed to Internal Alerts there is nothing to silence and reminders continue until the host drops back. When you first set **Reminder**, hosts that have already been above the threshold for longer than the interval get a reminder at the next check.
+
+The disk alert follows the same rules and is raised once per host, naming every volume above the threshold at that moment. A second volume that fills up while the alert is open does not send another notification. Read-only volumes such as install media are ignored. The numbers come from the agent's regular check-in, so they are as old as the host's last update. Hosts with an older agent are covered too.
 
 #### Cleanup
 

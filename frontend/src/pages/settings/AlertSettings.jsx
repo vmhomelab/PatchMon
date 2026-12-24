@@ -60,13 +60,17 @@ const THRESHOLD_ALERT_TYPES = [
 	"host_security_updates_exceeded",
 	"host_pending_updates_exceeded",
 	"host_down",
+	"host_disk_usage_exceeded",
 ];
 
 // Alert types whose threshold is expressed in seconds (rather than count).
 const SECONDS_THRESHOLD_ALERT_TYPES = ["host_down"];
+// Alert types whose threshold is a percentage.
+const PERCENT_THRESHOLD_ALERT_TYPES = ["host_disk_usage_exceeded"];
 
 const getThresholdPlaceholder = (alertType) => {
 	if (alertType === "host_down") return "30";
+	if (alertType === "host_disk_usage_exceeded") return "90";
 	return "-";
 };
 
@@ -74,11 +78,13 @@ const PERIODIC_ALERT_TYPES = [
 	"host_down",
 	"host_security_updates_exceeded",
 	"host_pending_updates_exceeded",
+	"host_disk_usage_exceeded",
 ];
 
 const REMINDER_ALERT_TYPES = [
 	"host_security_updates_exceeded",
 	"host_pending_updates_exceeded",
+	"host_disk_usage_exceeded",
 ];
 
 const getThreshold = (c) => {
@@ -620,6 +626,13 @@ const AlertSettings = () => {
 																		<input
 																			type="number"
 																			min={0}
+																			max={
+																				PERCENT_THRESHOLD_ALERT_TYPES.includes(
+																					c.alert_type,
+																				)
+																					? 99
+																					: undefined
+																			}
 																			className={INPUT_SM}
 																			value={getThreshold(c)}
 																			placeholder={getThresholdPlaceholder(
@@ -657,6 +670,13 @@ const AlertSettings = () => {
 																		) && (
 																			<span className="text-xs text-secondary-400">
 																				sec
+																			</span>
+																		)}
+																		{PERCENT_THRESHOLD_ALERT_TYPES.includes(
+																			c.alert_type,
+																		) && (
+																			<span className="text-xs text-secondary-400">
+																				%
 																			</span>
 																		)}
 																	</div>

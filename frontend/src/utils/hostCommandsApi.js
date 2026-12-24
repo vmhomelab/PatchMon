@@ -1,9 +1,10 @@
 import api from "./api";
 
 export const hostCommandsAPI = {
-	list: (hostId) =>
+	// Without a host ID, the commands of all hosts.
+	list: (hostId, limit = 25) =>
 		api
-			.get("/host-commands", { params: { host_id: hostId, limit: 25 } })
+			.get("/host-commands", { params: { host_id: hostId, limit } })
 			.then((r) => r.data),
 	get: (id) =>
 		api.get(`/host-commands/${encodeURIComponent(id)}`).then((r) => r.data),
@@ -38,9 +39,12 @@ export const hostCommandsAPI = {
 		api
 			.post("/host-commands/unblock-update", { host_ids: hostIds, kb })
 			.then((r) => r.data),
-	updateContainer: (containerId) =>
+	updateContainers: (containerIds, removeOldImage) =>
 		api
-			.post(`/docker/containers/${encodeURIComponent(containerId)}/update`)
+			.post("/docker/containers/update", {
+				container_ids: containerIds,
+				remove_old_image: removeOldImage,
+			})
 			.then((r) => r.data),
 	installedUpdates: (hostId) =>
 		api
@@ -65,6 +69,8 @@ export const commandLabel = (command) => {
 			return `Allow ${command.kb} again`;
 		case "docker_update":
 			return `Update container ${command.container_name}`;
+		case "docker_auto_update":
+			return `Automatic update of container ${command.container_name}`;
 		default:
 			return command.kind;
 	}
@@ -75,10 +81,17 @@ export const canCancelCommand = (command) =>
 	command?.status === "pending" ||
 	(command?.status === "running" && command.kind === "powershell");
 
+export const isContainerUpdate = (command) =>
+	command.kind === "docker_update" || command.kind === "docker_auto_update";
+
 export const INSTALLED_KB_PATTERN = /^KB\d{6,8}$/;
 
 /** One sentence per host that did not get the command, or "" when all did. */
 export const rejectedSummary = (result) =>
 	(result?.rejected || [])
-		.map((r) => `${r.host_name || r.host_id}: ${r.reason}`)
+		.map((r) =>
+			[r.container_name, r.host_name || r.host_id, r.reason]
+				.filter(Boolean)
+				.join(": "),
+		)
 		.join("; ");

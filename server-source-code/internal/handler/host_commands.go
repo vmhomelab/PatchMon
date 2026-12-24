@@ -4,31 +4,34 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
+	hostctx "github.com/PatchMon/PatchMon/server-source-code/internal/context"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/database"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/db"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/middleware"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/models"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/notifications"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/safeconv"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/store"
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5"
 )
 
 const (
 	maxCommandHosts      = 100
+	maxListedCommands    = 200
+	maxContainerUpdates  = 100
 	maxScriptBytes       = 256 * 1024
 	defaultScriptTimeout = 10 * 60
 	maxScriptTimeout     = 6 * 60 * 60
 	uninstallTimeout     = 2 * 60 * 60
 	unblockTimeout       = 30 * 60
 	rebootTimeout        = store.RebootCommandTimeout
-	dockerUpdateTimeout  = 60 * 60
 	defaultRebootDelay   = 30
 	maxRebootDelay       = 60 * 60
 )
@@ -50,6 +53,8 @@ type HostCommandsHandler struct {
 	permissions *store.PermissionsStore
 	audit       *store.AuditLogsStore
 	agents      agentMessenger
+	db          database.DBProvider
+	notify      *notifications.Emitter
 	log         *slog.Logger
 }
 
@@ -58,13 +63,20 @@ func NewHostCommandsHandler(commands *store.HostCommandsStore, hosts *store.Host
 	return &HostCommandsHandler{commands: commands, hosts: hosts, docker: docker, permissions: permissions, audit: audit, agents: agents, log: log}
 }
 
+// WithNotifications makes failed automatic container updates raise an event.
+func (h *HostCommandsHandler) WithNotifications(db database.DBProvider, notify *notifications.Emitter) *HostCommandsHandler {
+	h.db, h.notify = db, notify
+	return h
+}
+
 // commandPermission is what a role needs to start or cancel each kind of command.
 var commandPermission = map[string]func(*models.RolePermission) bool{
-	store.HostCommandPowerShell:      func(p *models.RolePermission) bool { return p.CanRunScripts },
-	store.HostCommandReboot:          func(p *models.RolePermission) bool { return p.CanManageHosts },
-	store.HostCommandUninstallUpdate: func(p *models.RolePermission) bool { return p.CanManagePatching },
-	store.HostCommandUnblockUpdate:   func(p *models.RolePermission) bool { return p.CanManagePatching },
-	store.HostCommandDockerUpdate:    func(p *models.RolePermission) bool { return p.CanManageDocker },
+	store.HostCommandPowerShell:       func(p *models.RolePermission) bool { return p.CanRunScripts },
+	store.HostCommandReboot:           func(p *models.RolePermission) bool { return p.CanManageHosts },
+	store.HostCommandUninstallUpdate:  func(p *models.RolePermission) bool { return p.CanManagePatching },
+	store.HostCommandUnblockUpdate:    func(p *models.RolePermission) bool { return p.CanManagePatching },
+	store.HostCommandDockerUpdate:     func(p *models.RolePermission) bool { return p.CanManageDocker },
+	store.HostCommandDockerAutoUpdate: func(p *models.RolePermission) bool { return p.CanManageDocker },
 }
 
 func (h *HostCommandsHandler) mayUse(r *http.Request, kind string) bool {
@@ -158,45 +170,98 @@ func (h *HostCommandsHandler) updateCommand(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// UpdateContainer handles POST /docker/containers/{id}/update.
-func (h *HostCommandsHandler) UpdateContainer(w http.ResponseWriter, r *http.Request) {
-	detail, err := h.docker.GetContainer(r.Context(), chi.URLParam(r, "id"))
-	if errors.Is(err, pgx.ErrNoRows) {
-		Error(w, http.StatusNotFound, "Container not found")
-		return
-	}
-	if err != nil {
-		h.log.Error("host commands: load container", "error", err)
-		Error(w, http.StatusInternalServerError, "Failed to load the container")
-		return
-	}
-	c := detail.Container
-	if c.UpdateStatus != store.ImageStatusUpdateAvailable && c.UpdateStatus != store.ImageStatusRecreateNeeded {
-		Error(w, http.StatusConflict, "No update is known for this container")
-		return
-	}
-	h.create(w, r, []string{c.HostID}, store.NewHostCommand{
-		Kind: store.HostCommandDockerUpdate, ContainerID: c.ContainerID, ContainerName: c.Name, TimeoutSeconds: dockerUpdateTimeout,
-	})
+type rejectedHost struct {
+	HostID        string `json:"host_id"`
+	HostName      string `json:"host_name,omitempty"`
+	ContainerName string `json:"container_name,omitempty"`
+	Reason        string `json:"reason"`
 }
 
-type rejectedHost struct {
-	HostID   string `json:"host_id"`
-	HostName string `json:"host_name,omitempty"`
-	Reason   string `json:"reason"`
+// UpdateContainers handles POST /docker/containers/update.
+func (h *HostCommandsHandler) UpdateContainers(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ContainerIDs   []string `json:"container_ids"`
+		RemoveOldImage bool     `json:"remove_old_image"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	ids := uniqueSorted(req.ContainerIDs)
+	if len(ids) == 0 || len(ids) > maxContainerUpdates {
+		Error(w, http.StatusBadRequest, "Select between 1 and 100 containers")
+		return
+	}
+	containers, err := h.docker.ContainersByIDs(r.Context(), ids)
+	if err != nil {
+		h.log.Error("host commands: load containers", "error", err)
+		Error(w, http.StatusInternalServerError, "Failed to load the containers")
+		return
+	}
+	created := []map[string]string{}
+	rejected := []rejectedHost{}
+	if gone := len(ids) - len(containers); gone > 0 {
+		rejected = append(rejected, rejectedHost{Reason: fmt.Sprintf("Containers that no longer exist: %d. Reload the page", gone)})
+	}
+	perHost := map[string]int{}
+	for _, c := range containers {
+		perHost[c.HostID]++
+	}
+	hosts := map[string]*models.Host{}
+	for _, c := range containers {
+		host, ok := hosts[c.HostID]
+		if !ok {
+			if host, err = h.hosts.GetByID(r.Context(), c.HostID); err != nil {
+				h.log.Error("host commands: load host", "host_id", c.HostID, "error", err)
+			}
+			hosts[c.HostID] = host
+		}
+		reject := func(reason string) {
+			rej := rejectedHost{HostID: c.HostID, ContainerName: c.Name, Reason: reason}
+			if host != nil {
+				rej.HostName = host.FriendlyName
+			}
+			rejected = append(rejected, rej)
+		}
+		if host == nil {
+			reject("The host could not be loaded")
+			continue
+		}
+		if !store.ContainerUpdatable(c.UpdateStatus) {
+			reject("No update is known for this container")
+			continue
+		}
+		active, err := h.commands.HasActiveContainerUpdate(r.Context(), c.HostID, c.Name)
+		if err != nil {
+			h.log.Error("host commands: active updates", "host_id", c.HostID, "error", err)
+			reject("The command could not be saved")
+			continue
+		}
+		if active {
+			reject("This container is already being updated")
+			continue
+		}
+		id, reason := h.start(r, host, store.NewHostCommand{
+			Kind: store.HostCommandDockerUpdate, ContainerID: c.ContainerID, ContainerName: c.Name,
+			RemoveOldImage: req.RemoveOldImage, TimeoutSeconds: store.ContainerUpdateTimeout(perHost[c.HostID]),
+		})
+		if reason != "" {
+			reject(reason)
+			continue
+		}
+		created = append(created, map[string]string{"id": id, "host_id": host.ID, "host_name": host.FriendlyName, "container_name": c.Name})
+	}
+	writeCreated(w, created, rejected)
 }
 
 // create records the command for every host that can run it and tells their agents. Hosts
 // that cannot are reported back instead of failing the others.
 func (h *HostCommandsHandler) create(w http.ResponseWriter, r *http.Request, hostIDs []string, c store.NewHostCommand) {
-	slices.Sort(hostIDs)
-	hostIDs = slices.Compact(hostIDs)
+	hostIDs = uniqueSorted(hostIDs)
 	if len(hostIDs) == 0 || len(hostIDs) > maxCommandHosts {
 		Error(w, http.StatusBadRequest, "Select between 1 and 100 hosts")
 		return
 	}
-	c.UserID, _ = r.Context().Value(middleware.UserIDKey).(string)
-
 	created := []map[string]string{}
 	rejected := []rejectedHost{}
 	for _, hostID := range hostIDs {
@@ -210,36 +275,17 @@ func (h *HostCommandsHandler) create(w http.ResponseWriter, r *http.Request, hos
 			rejected = append(rejected, rejectedHost{HostID: hostID, Reason: "Host not found"})
 			continue
 		}
-		reject := func(reason string) {
+		id, reason := h.start(r, host, c)
+		if reason != "" {
 			rejected = append(rejected, rejectedHost{HostID: hostID, HostName: host.FriendlyName, Reason: reason})
-		}
-		if c.Kind != store.HostCommandDockerUpdate && c.Kind != store.HostCommandReboot && !store.IsWindowsOSType(host.OSType) {
-			reject("This function is only available on Windows hosts")
-			continue
-		}
-		if !h.agents.IsConnected(host.ApiID) {
-			reject("The host is offline")
-			continue
-		}
-		id, err := h.commands.Create(r.Context(), hostID, c)
-		if err != nil {
-			h.log.Error("host commands: create", "host_id", hostID, "kind", c.Kind, "error", err)
-			reject("The command could not be saved")
-			continue
-		}
-		h.recordAudit(r, "host_command_"+c.Kind, c, id, host)
-		// Only the ID travels over the WebSocket. The agent fetches the command itself, which
-		// also stops a message delivered twice from running it twice.
-		if err := h.agents.SendJSON(host.ApiID, map[string]string{"type": "run_command", "command_id": id}); err != nil {
-			h.log.Warn("host commands: agent not reached", "host_id", hostID, "command_id", id, "error", err)
-			if err := h.commands.FailPending(r.Context(), id, "The agent could not be reached"); err != nil {
-				h.log.Error("host commands: mark undelivered", "command_id", id, "error", err)
-			}
-			reject("The agent could not be reached")
 			continue
 		}
 		created = append(created, map[string]string{"id": id, "host_id": hostID, "host_name": host.FriendlyName})
 	}
+	writeCreated(w, created, rejected)
+}
+
+func writeCreated(w http.ResponseWriter, created []map[string]string, rejected []rejectedHost) {
 	status := http.StatusAccepted
 	body := map[string]any{"commands": created, "rejected": rejected}
 	if len(created) == 0 {
@@ -247,6 +293,53 @@ func (h *HostCommandsHandler) create(w http.ResponseWriter, r *http.Request, hos
 		body["error"] = rejected[0].Reason
 	}
 	JSON(w, status, body)
+}
+
+// start records a command and tells the host's agent. It returns the command's ID, or why
+// the host cannot run it.
+func (h *HostCommandsHandler) start(r *http.Request, host *models.Host, c store.NewHostCommand) (id, reason string) {
+	c.UserID, _ = r.Context().Value(middleware.UserIDKey).(string)
+	if c.Kind != store.HostCommandDockerUpdate && c.Kind != store.HostCommandReboot && !store.IsWindowsOSType(host.OSType) {
+		return "", "This function is only available on Windows hosts"
+	}
+	if !h.agents.IsConnected(host.ApiID) {
+		return "", "The host is offline"
+	}
+	id, err := h.commands.Create(r.Context(), host.ID, c)
+	if err != nil {
+		h.log.Error("host commands: create", "host_id", host.ID, "kind", c.Kind, "error", err)
+		return "", "The command could not be saved"
+	}
+	h.recordAudit(r, "host_command_"+c.Kind, c, id, host)
+	// Only the ID travels over the WebSocket. The agent fetches the command itself, which
+	// also stops a message delivered twice from running it twice.
+	if err := h.agents.SendJSON(host.ApiID, map[string]string{"type": "run_command", "command_id": id}); err != nil {
+		h.log.Warn("host commands: agent not reached", "host_id", host.ID, "command_id", id, "error", err)
+		if err := h.commands.FailPending(r.Context(), id, "The agent could not be reached"); err != nil {
+			h.log.Error("host commands: mark undelivered", "command_id", id, "error", err)
+		}
+		return "", "The agent could not be reached"
+	}
+	return id, ""
+}
+
+func (h *HostCommandsHandler) notifyAutoUpdateFailed(r *http.Request, host *models.Host, c *db.HostCommand) {
+	if h.notify == nil || h.db == nil {
+		return
+	}
+	reason := ""
+	if c.ErrorMessage != nil {
+		reason = *c.ErrorMessage
+	}
+	h.notify.EmitEvent(r.Context(), h.db.DB(r.Context()), hostctx.TenantHostKey(r.Context()), notifications.Event{
+		Type:          "container_auto_update_failed",
+		Severity:      "error",
+		Title:         fmt.Sprintf("Automatic update failed: %s", c.ContainerName),
+		Message:       fmt.Sprintf("The automatic update of container \"%s\" on host \"%s\" failed: %s", c.ContainerName, host.FriendlyName, reason),
+		ReferenceType: "host",
+		ReferenceID:   host.ID,
+		Metadata:      map[string]any{"host_id": host.ID, "host_name": host.FriendlyName, "container_name": c.ContainerName},
+	})
 }
 
 func (h *HostCommandsHandler) recordAudit(r *http.Request, event string, c store.NewHostCommand, id string, host *models.Host) {
@@ -258,6 +351,7 @@ func (h *HostCommandsHandler) recordAudit(r *http.Request, event string, c store
 	if c.ContainerID != "" {
 		meta["container_id"] = c.ContainerID
 		meta["container_name"] = c.ContainerName
+		meta["remove_old_image"] = c.RemoveOldImage
 	}
 	if c.Script != "" {
 		// The script may hold secrets, so the log only identifies it.
@@ -272,7 +366,7 @@ func (h *HostCommandsHandler) recordAudit(r *http.Request, event string, c store
 
 // List handles GET /host-commands.
 func (h *HostCommandsHandler) List(w http.ResponseWriter, r *http.Request) {
-	limit := min(parseIntQuery(r, "limit", 25), 100)
+	limit := min(parseIntQuery(r, "limit", 25), maxListedCommands)
 	rows, err := h.commands.List(r.Context(), r.URL.Query().Get("host_id"), safeconv.ClampToInt32(limit))
 	if err != nil {
 		h.log.Error("host commands: list", "error", err)
@@ -306,7 +400,7 @@ func (h *HostCommandsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		"exit_code": c.ExitCode, "error_message": c.ErrorMessage, "reboot_required": c.RebootRequired, "triggered_by": row.TriggeredBy,
 		"created_at": pgTimeToISOPtr(c.CreatedAt), "started_at": pgTimeToISOPtr(c.StartedAt), "completed_at": pgTimeToISOPtr(c.CompletedAt),
 	}
-	if (c.Kind == store.HostCommandPowerShell || c.Kind == store.HostCommandDockerUpdate) && !h.mayUse(r, c.Kind) {
+	if (c.Kind == store.HostCommandPowerShell || store.IsContainerUpdate(c.Kind)) && !h.mayUse(r, c.Kind) {
 		out["script"], out["output"], out["output_hidden"] = "", "", true
 	}
 	JSON(w, http.StatusOK, out)
@@ -348,7 +442,7 @@ func (h *HostCommandsHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		case c.Status != store.HostCommandPending && c.Status != store.HostCommandRunning:
 			Error(w, http.StatusConflict, "The command has already ended")
 			return
-		case c.Kind == store.HostCommandDockerUpdate:
+		case store.IsContainerUpdate(c.Kind):
 			Error(w, http.StatusConflict, "The update is already running, so it cannot be stopped safely")
 			return
 		case c.Kind != store.HostCommandPowerShell:
@@ -409,7 +503,7 @@ func (h *HostCommandsHandler) AgentClaim(w http.ResponseWriter, r *http.Request)
 	}
 	JSON(w, http.StatusOK, map[string]any{
 		"id": c.ID, "kind": c.Kind, "script": c.Script, "kb": c.Kb, "block_reinstall": c.BlockReinstall, "container_id": c.ContainerID,
-		"timeout_seconds": c.TimeoutSeconds, "delay_seconds": c.DelaySeconds,
+		"remove_old_image": c.RemoveOldImage, "skip_image_id": c.SkipImageID, "timeout_seconds": c.TimeoutSeconds, "delay_seconds": c.DelaySeconds,
 	})
 }
 
@@ -425,6 +519,7 @@ func (h *HostCommandsHandler) AgentOutput(w http.ResponseWriter, r *http.Request
 		ErrorMessage   string `json:"error_message"`
 		ExitCode       *int64 `json:"exit_code"`
 		RebootRequired *bool  `json:"reboot_required"`
+		FailedImageID  string `json:"failed_image_id"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -436,9 +531,14 @@ func (h *HostCommandsHandler) AgentOutput(w http.ResponseWriter, r *http.Request
 	case "progress":
 		err = h.commands.AppendOutput(r.Context(), id, host.ID, body.Output)
 	case store.HostCommandCompleted, store.HostCommandFailed, store.HostCommandCancelled:
-		err = h.commands.Finish(r.Context(), id, host.ID, store.HostCommandResult{
+		var c *db.HostCommand
+		c, err = h.commands.Finish(r.Context(), id, host.ID, store.HostCommandResult{
 			Status: body.Stage, Output: body.Output, ErrorMessage: body.ErrorMessage, ExitCode: body.ExitCode, RebootRequired: body.RebootRequired,
+			FailedImageID: body.FailedImageID,
 		})
+		if err == nil && c.Kind == store.HostCommandDockerAutoUpdate && c.Status == store.HostCommandFailed {
+			h.notifyAutoUpdateFailed(r, host, c)
+		}
 	default:
 		Error(w, http.StatusBadRequest, "Invalid stage")
 		return

@@ -107,6 +107,7 @@ const FULL_WIDTH_SEARCH_PREFIXES = [
 	"/hosts/",
 	"/repositories/",
 	"/packages/",
+	"/inventory/",
 	"/compliance/",
 	"/docker/",
 	"/patching/",
@@ -541,7 +542,8 @@ const Layout = ({ children }) => {
 		if (path === "/") return "Dashboard";
 		if (path === "/hosts") return "Hosts";
 		if (path === "/packages") return "Packages";
-		if (path === "/inventory") return "Inventory";
+		if (path === "/inventory" || path.startsWith("/inventory/"))
+			return "Inventory";
 		if (path === "/reporting") return "Reporting";
 		if (path === "/repositories" || path.startsWith("/repositories/"))
 			return "Repositories";

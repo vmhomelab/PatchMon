@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PatchMon/PatchMon/server-source-code/internal/config"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/database"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/middleware"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/models"
@@ -78,7 +79,7 @@ func newHostCommandFixture(t *testing.T) *hostCommandFixture {
 	f.router.Post("/reboot", h.Reboot)
 	f.router.Post("/uninstall-update", h.UninstallUpdate)
 	f.router.Post("/unblock-update", h.UnblockUpdate)
-	f.router.Post("/containers/{id}/update", h.UpdateContainer)
+	f.router.Post("/containers/update", h.UpdateContainers)
 	f.router.Get("/commands", h.List)
 	f.router.Get("/commands/{id}", h.Get)
 	f.router.Post("/commands/{id}/cancel", h.Cancel)
@@ -285,30 +286,41 @@ func TestLostHostCommandsFail(t *testing.T) {
 	}
 }
 
+func (f *hostCommandFixture) container(host, name string, stale bool) string {
+	f.t.Helper()
+	id := uuid.New().String()
+	if _, err := f.d.Exec(context.Background(), `INSERT INTO docker_containers (id, host_id, container_id, name, image_name, status, created_at, updated_at, image_stale) VALUES ($1, $2, $3, $4, 'nginx', 'running', NOW(), NOW(), $5)`,
+		id, host, "docker-"+id, name, stale); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
 func TestDockerContainerUpdateCommand(t *testing.T) {
 	f := newHostCommandFixture(t)
-	add := func(host string, stale bool) string {
-		id := uuid.New().String()
-		if _, err := f.d.Exec(context.Background(), `INSERT INTO docker_containers (id, host_id, container_id, name, image_name, status, created_at, updated_at, image_stale) VALUES ($1, $2, $3, 'web', 'nginx', 'running', NOW(), NOW(), $4)`,
-			id, host, "docker-"+id, stale); err != nil {
-			t.Fatal(err)
-		}
-		return id
+	current, outdated := f.container(f.linux, "current", false), f.container(f.linux, "web", true)
+	update := func(ids ...string) (int, map[string]any) {
+		return f.do("POST", "/containers/update", "docker", "", map[string]any{"container_ids": ids, "remove_old_image": true})
 	}
-	current, outdated := add(f.linux, false), add(f.linux, true)
 
-	if code, _ := f.do("POST", "/containers/missing/update", "docker", "", nil); code != http.StatusNotFound {
+	if code, _ := update(); code != http.StatusBadRequest {
+		t.Errorf("no containers = %d", code)
+	}
+	if code, _ := update("missing"); code != http.StatusConflict {
 		t.Errorf("unknown container = %d", code)
 	}
-	if code, out := f.do("POST", "/containers/"+current+"/update", "docker", "", nil); code != http.StatusConflict {
+	if code, out := update(current); code != http.StatusConflict {
 		t.Errorf("a container without a known update = %d %v", code, out)
 	}
-	code, out := f.do("POST", "/containers/"+outdated+"/update", "docker", "", nil)
+	code, out := update(outdated)
 	if code != http.StatusAccepted {
 		t.Fatalf("update = %d %v", code, out)
 	}
+	if code, out := update(outdated); code != http.StatusConflict || out["error"] != "This container is already being updated" {
+		t.Errorf("a second update of the same container = %d %v", code, out)
+	}
 	id := out["commands"].([]any)[0].(map[string]any)["id"].(string)
-	if _, cmd := f.do("POST", "/agent/"+id+"/claim", "", f.linux, nil); cmd["kind"] != "docker_update" || cmd["container_id"] != "docker-"+outdated {
+	if _, cmd := f.do("POST", "/agent/"+id+"/claim", "", f.linux, nil); cmd["kind"] != "docker_update" || cmd["container_id"] != "docker-"+outdated || cmd["remove_old_image"] != true {
 		t.Errorf("claim = %v", cmd)
 	}
 	if code, _ := f.do("POST", "/commands/"+id+"/cancel", "docker", "", nil); code != http.StatusConflict {
@@ -320,5 +332,104 @@ func TestDockerContainerUpdateCommand(t *testing.T) {
 	}
 	if _, c := f.do("GET", "/commands/"+id, "patcher", "", nil); c["output"] != "" || c["output_hidden"] != true {
 		t.Errorf("another role sees the output: %v", c)
+	}
+}
+
+func TestSeveralContainersAreUpdatedTogether(t *testing.T) {
+	f := newHostCommandFixture(t)
+	web, db, current, away := f.container(f.linux, "web", true), f.container(f.linux, "db", true), f.container(f.linux, "current", false), f.container(f.other, "away", true)
+	f.agents.online["api-"+f.other] = false
+	code, out := f.do("POST", "/containers/update", "docker", "", map[string]any{"container_ids": []string{web, db, web, current, away, "gone"}})
+	if code != http.StatusAccepted || len(f.agents.sent) != 2 {
+		t.Fatalf("update = %d %v", code, out)
+	}
+	started := map[string]string{}
+	for _, c := range out["commands"].([]any) {
+		m := c.(map[string]any)
+		started[m["container_name"].(string)] = m["id"].(string)
+	}
+	reasons := map[string]string{}
+	for _, c := range out["rejected"].([]any) {
+		m := c.(map[string]any)
+		name, _ := m["container_name"].(string)
+		reasons[name] = m["reason"].(string)
+	}
+	if len(started) != 2 || started["web"] == "" || started["db"] == "" {
+		t.Errorf("started = %v", started)
+	}
+	if len(reasons) != 3 || reasons["away"] != "The host is offline" || reasons["current"] != "No update is known for this container" || !strings.Contains(reasons[""], "no longer exist: 1") {
+		t.Errorf("rejected = %v", reasons)
+	}
+	// The updates of one host run one after the other, so each may take longer.
+	if _, cmd := f.do("POST", "/agent/"+started["web"]+"/claim", "", f.linux, nil); cmd["remove_old_image"] != false || cmd["timeout_seconds"] != float64(3*60*60) {
+		t.Errorf("claim = %v", cmd)
+	}
+}
+
+func TestContainerAutoUpdateSettings(t *testing.T) {
+	f := newHostCommandFixture(t)
+	if _, err := f.d.Exec(context.Background(), `INSERT INTO settings (id, updated_at) SELECT 'test', NOW() WHERE NOT EXISTS (SELECT 1 FROM settings)`); err != nil {
+		t.Fatal(err)
+	}
+	docker := store.NewDockerStore(f.d)
+	h := NewContainerAutoUpdatesHandler(f.d, docker, store.NewSettingsStore(f.d), store.NewAuditLogsStore(f.d), &config.Config{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	f.router.Get("/auto", h.Get)
+	f.router.Put("/auto", h.Update)
+	f.router.Put("/containers/{id}/auto-update", h.SetContainer)
+	id := f.container(f.linux, "web", true)
+	auto := func() (on, failed bool) {
+		t.Helper()
+		c, err := docker.GetContainer(context.Background(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.Container.AutoUpdate, c.Container.AutoUpdateFailed
+	}
+	if on, _ := auto(); on {
+		t.Fatal("automatic updates must be off by default")
+	}
+	if code, _ := f.do("PUT", "/containers/missing/auto-update", "docker", "", map[string]any{"enabled": true}); code != http.StatusNotFound {
+		t.Errorf("unknown container = %d", code)
+	}
+	for range 2 {
+		if code, out := f.do("PUT", "/containers/"+id+"/auto-update", "docker", "", map[string]any{"enabled": true}); code != http.StatusOK {
+			t.Fatalf("switch on = %d %v", code, out)
+		}
+	}
+	if on, failed := auto(); !on || failed {
+		t.Errorf("auto = %v, failed = %v", on, failed)
+	}
+
+	// A failed image is remembered until an update succeeds.
+	finish := func(stage, image string) {
+		t.Helper()
+		_, out := f.do("POST", "/containers/update", "docker", "", map[string]any{"container_ids": []string{id}})
+		cmd := out["commands"].([]any)[0].(map[string]any)["id"].(string)
+		f.do("POST", "/agent/"+cmd+"/claim", "", f.linux, nil)
+		f.do("POST", "/agent/"+cmd+"/output", "", f.linux, map[string]any{"stage": stage, "failed_image_id": image})
+	}
+	for _, tc := range []struct {
+		stage, image string
+		failed       bool
+	}{{"failed", "", false}, {"failed", "sha256:bad", true}, {"failed", "", true}, {"completed", "sha256:bad", true}, {"completed", "", false}} {
+		finish(tc.stage, tc.image)
+		if _, failed := auto(); failed != tc.failed {
+			t.Errorf("after %s %q: failed = %v", tc.stage, tc.image, failed)
+		}
+	}
+
+	if code, _ := f.do("PUT", "/auto", "docker", "", map[string]any{"cron_expr": "* * * * *"}); code != http.StatusBadRequest {
+		t.Errorf("every minute = %d", code)
+	}
+	code, out := f.do("PUT", "/auto", "docker", "", map[string]any{"cron_expr": "30 5 * * 0", "remove_old_images": false})
+	if code != http.StatusOK || out["next_run_at"] == nil || out["cron_expr"] != "30 5 * * 0" || out["remove_old_images"] != false {
+		t.Errorf("settings = %d %v", code, out)
+	}
+	if list := out["containers"].([]any); len(list) != 1 || list[0].(map[string]any)["name"] != "web" {
+		t.Errorf("containers = %v", list)
+	}
+	f.do("PUT", "/containers/"+id+"/auto-update", "docker", "", map[string]any{"enabled": false})
+	if on, _ := auto(); on {
+		t.Error("still on after switching off")
 	}
 }

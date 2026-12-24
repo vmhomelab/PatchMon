@@ -54,6 +54,8 @@ const (
 	QueueScheduledReports        = "scheduled-reports"
 	TypePatchSchedules           = "patch-schedules"
 	QueuePatchSchedules          = "patch-schedules"
+	TypeContainerAutoUpdates     = "container-auto-updates"
+	QueueContainerAutoUpdates    = "container-auto-updates"
 	TypeUpdateThresholdMonitor   = "update-threshold-monitor"
 	QueueUpdateThresholdMonitor  = "update-threshold-monitor"
 	TypePatchRunCleanup          = "patch-run-cleanup"

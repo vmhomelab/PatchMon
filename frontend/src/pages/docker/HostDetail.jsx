@@ -11,17 +11,23 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import AutoUpdateToggle from "../../components/docker/AutoUpdateToggle";
 import {
 	ContainerUpdateScope,
 	UpdateContainerButton,
 } from "../../components/docker/UpdateContainer";
+import UpdateContainersButton from "../../components/docker/UpdateContainersModal";
 import UpdateStatusBadge from "../../components/docker/UpdateStatusBadge";
 import CommandHistory from "../../components/host/CommandHistory";
 import { useAuth } from "../../contexts/AuthContext";
 import { useToast } from "../../contexts/ToastContext";
 import api, { adminHostsAPI, formatError } from "../../utils/api";
 import { getSourceDisplayName, shortImageId } from "../../utils/docker";
-import { hostCommandsAPI, isCommandActive } from "../../utils/hostCommandsApi";
+import {
+	hostCommandsAPI,
+	isCommandActive,
+	isContainerUpdate,
+} from "../../utils/hostCommandsApi";
 
 const thClass =
 	"px-3 sm:px-4 py-2 text-left text-xs font-medium text-secondary-500 dark:text-white uppercase tracking-wider whitespace-nowrap";
@@ -32,14 +38,12 @@ const linkClass =
 const UpdateHistory = ({ hostId }) => {
 	const [openId, setOpenId] = useState(null);
 	const { data } = useQuery({
-		queryKey: ["host-commands", hostId, "list"],
-		queryFn: () => hostCommandsAPI.list(hostId),
+		queryKey: ["host-commands", hostId, "container-updates"],
+		queryFn: () => hostCommandsAPI.list(hostId, 100),
 		refetchInterval: (query) =>
 			(query.state.data?.commands || []).some(isCommandActive) ? 2000 : 15000,
 	});
-	const updates = (data?.commands || []).filter(
-		(c) => c.kind === "docker_update",
-	);
+	const updates = (data?.commands || []).filter(isContainerUpdate);
 	if (updates.length === 0) return null;
 	return (
 		<CommandHistory
@@ -277,10 +281,11 @@ const HostView = ({ id, onUpdate }) => {
 
 			{/* Containers */}
 			<div className="card">
-				<div className="px-6 py-5 border-b border-secondary-200 dark:border-secondary-700">
+				<div className="px-6 py-5 border-b border-secondary-200 dark:border-secondary-700 flex flex-wrap items-center justify-between gap-3">
 					<h3 className="text-lg leading-6 font-medium text-secondary-900 dark:text-white">
 						Containers ({containers.length})
 					</h3>
+					<UpdateContainersButton containers={containers} />
 				</div>
 				<div className="md:hidden p-4 space-y-3">
 					{containers.map((container) => (
@@ -304,6 +309,7 @@ const HostView = ({ id, onUpdate }) => {
 							</p>
 							<div className="flex items-center justify-between gap-2">
 								<UpdateStatusBadge status={container.update_status} />
+								<AutoUpdateToggle container={container} />
 								<UpdateContainerButton
 									container={{ ...container, host_id: id }}
 									onClick={onUpdate}
@@ -368,6 +374,7 @@ const HostView = ({ id, onUpdate }) => {
 												View
 												<ExternalLink className="ml-1 h-4 w-4" />
 											</Link>
+											<AutoUpdateToggle container={container} />
 											<UpdateContainerButton
 												container={{ ...container, host_id: id }}
 												onClick={onUpdate}

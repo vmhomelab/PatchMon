@@ -24,9 +24,9 @@ type thresholdCheck struct {
 	alertType        string
 	resolvedType     string
 	defaultThreshold int
-	count            func(db.GetPendingUpdateCountsPerHostRow) int
+	count            func(db.Host, db.GetPendingUpdateCountsPerHostRow) int
 	title            func(host string, n int) string
-	message          func(host string, n, threshold int) string
+	message          func(h db.Host, host string, n, threshold int) string
 	resolvedTitle    func(host string) string
 	resolvedMessage  func(host string, n, threshold int) string
 	resolvedReason   string
@@ -37,11 +37,11 @@ var thresholdChecks = []thresholdCheck{
 		alertType:        "host_security_updates_exceeded",
 		resolvedType:     "host_security_updates_resolved",
 		defaultThreshold: 1,
-		count:            func(c db.GetPendingUpdateCountsPerHostRow) int { return int(c.SecurityCount) },
+		count:            func(_ db.Host, c db.GetPendingUpdateCountsPerHostRow) int { return int(c.SecurityCount) },
 		title: func(h string, n int) string {
 			return fmt.Sprintf("Host %s has %d security updates pending", h, n)
 		},
-		message: func(h string, n, t int) string {
+		message: func(_ db.Host, h string, n, t int) string {
 			return fmt.Sprintf("Host \"%s\" has %d pending security updates, exceeding threshold of %d.", h, n, t)
 		},
 		resolvedTitle: func(h string) string { return fmt.Sprintf("Host %s security updates resolved", h) },
@@ -54,11 +54,11 @@ var thresholdChecks = []thresholdCheck{
 		alertType:        "host_pending_updates_exceeded",
 		resolvedType:     "host_pending_updates_resolved",
 		defaultThreshold: 10,
-		count:            func(c db.GetPendingUpdateCountsPerHostRow) int { return int(c.PendingCount) },
+		count:            func(_ db.Host, c db.GetPendingUpdateCountsPerHostRow) int { return int(c.PendingCount) },
 		title: func(h string, n int) string {
 			return fmt.Sprintf("Host %s has %d pending updates", h, n)
 		},
-		message: func(h string, n, t int) string {
+		message: func(_ db.Host, h string, n, t int) string {
 			return fmt.Sprintf("Host \"%s\" has %d pending updates, exceeding threshold of %d.", h, n, t)
 		},
 		resolvedTitle: func(h string) string { return fmt.Sprintf("Host %s pending updates resolved", h) },
@@ -67,6 +67,7 @@ var thresholdChecks = []thresholdCheck{
 		},
 		resolvedReason: "Pending update count fell below threshold",
 	},
+	diskUsageCheck,
 }
 
 type dueThresholdCheck struct {
@@ -74,7 +75,7 @@ type dueThresholdCheck struct {
 	cfg *store.AlertConfigWithUser
 }
 
-// ProcessUpdateThresholdMonitor checks per-host pending/security update counts against configured thresholds
+// ProcessUpdateThresholdMonitor checks per-host pending/security update counts and disk usage against configured thresholds
 // and emits alert events when thresholds are exceeded or resolved. Each type runs on its own check interval.
 func ProcessUpdateThresholdMonitor(ctx context.Context, d *database.DB, tenantHost string, emit *notifications.Emitter, log *slog.Logger) (int, error) {
 	enabled, err := IsAlertsEnabled(ctx, d)
@@ -164,10 +165,10 @@ func decideThreshold(count, threshold int, hasAlert, silenced, entered, reminder
 	}
 }
 
-func exceededHostIDs(hostRows []db.Host, countByHost map[string]db.GetPendingUpdateCountsPerHostRow, count func(db.GetPendingUpdateCountsPerHostRow) int, threshold int) []string {
+func exceededHostIDs(hostRows []db.Host, countByHost map[string]db.GetPendingUpdateCountsPerHostRow, count func(db.Host, db.GetPendingUpdateCountsPerHostRow) int, threshold int) []string {
 	ids := make([]string, 0)
 	for _, host := range hostRows {
-		if host.Status == "active" && count(countByHost[host.ID]) > threshold {
+		if host.Status == "active" && count(host, countByHost[host.ID]) > threshold {
 			ids = append(ids, host.ID)
 		}
 	}
@@ -203,7 +204,7 @@ func evaluateThreshold(ctx context.Context, d *database.DB, tenantHost string, e
 		if host.Status != "active" {
 			continue
 		}
-		n := chk.count(countByHost[host.ID])
+		n := chk.count(host, countByHost[host.ID])
 		hostName := hostDisplayName(host)
 		active, hasAlert := alertsByHostID[host.ID]
 		alertID := active.id
@@ -228,7 +229,7 @@ func evaluateThreshold(ctx context.Context, d *database.DB, tenantHost string, e
 				Type:          chk.alertType,
 				Severity:      DefaultSeverity(chk.cfg.DefaultSeverity, "warning"),
 				Title:         title,
-				Message:       chk.message(hostName, n, threshold),
+				Message:       chk.message(host, hostName, n, threshold),
 				ReferenceType: "host",
 				ReferenceID:   host.ID,
 				Metadata:      meta,

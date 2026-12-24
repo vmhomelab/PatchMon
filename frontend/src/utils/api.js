@@ -242,6 +242,16 @@ export const adminHostsAPI = {
 
 export const dockerAPI = {
 	runImageChecks: () => api.post("/docker/image-checks/run"),
+	getAutoUpdates: () => api.get("/docker/auto-updates").then((r) => r.data),
+	saveAutoUpdates: (data) =>
+		api.put("/docker/auto-updates", data).then((r) => r.data),
+	setAutoUpdate: (containerId, enabled) =>
+		api
+			.put(
+				`/docker/containers/${encodeURIComponent(containerId)}/auto-update`,
+				{ enabled },
+			)
+			.then((r) => r.data),
 };
 
 // Host Groups API
@@ -442,6 +452,7 @@ export const packagesAPI = {
 
 export const inventoryAPI = {
 	list: (params = {}) => api.get("/inventory", { params }),
+	hosts: (params = {}) => api.get("/inventory/hosts", { params }),
 	// Fetched rather than linked to, so that an error shows up in the app.
 	exportCsv: async (params = {}) => {
 		const res = await api

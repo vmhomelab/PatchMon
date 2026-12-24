@@ -6,6 +6,7 @@ export const HOSTS_SORT_FIELDS = {
 	config_version: "config_version",
 	friendlyName: "friendly_name",
 	group: "group",
+	disk_usage: "disk_usage",
 	hostname: "hostname",
 	integrations: "integrations",
 	ip: "ip",

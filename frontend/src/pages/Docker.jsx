@@ -4,6 +4,7 @@ import {
 	ArrowDown,
 	ArrowUp,
 	ArrowUpDown,
+	CalendarClock,
 	ChevronRight,
 	Container,
 	ExternalLink,
@@ -19,9 +20,12 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import AutoUpdatesModal from "../components/docker/AutoUpdatesModal";
+import AutoUpdateToggle from "../components/docker/AutoUpdateToggle";
 import UpdateContainerModal, {
 	UpdateContainerButton,
 } from "../components/docker/UpdateContainer";
+import UpdateContainersButton from "../components/docker/UpdateContainersModal";
 import UpdateStatusBadge, {
 	RecreateNeededBadge,
 } from "../components/docker/UpdateStatusBadge";
@@ -82,6 +86,7 @@ const Docker = () => {
 	);
 	const [driverFilter, setDriverFilter] = useState("all");
 	const [updateTarget, setUpdateTarget] = useState(null);
+	const [autoUpdatesOpen, setAutoUpdatesOpen] = useState(false);
 	const [deleteContainerModal, setDeleteContainerModal] = useState(null);
 	const [deleteImageModal, setDeleteImageModal] = useState(null);
 	const [deleteVolumeModal, setDeleteVolumeModal] = useState(null);
@@ -652,6 +657,18 @@ const Docker = () => {
 					{canManageDocker() && (
 						<button
 							type="button"
+							onClick={() => setAutoUpdatesOpen(true)}
+							className="btn-outline flex items-center gap-2 min-h-[44px]"
+							title="Choose when containers are updated automatically"
+						>
+							<CalendarClock className="h-4 w-4" />
+							<span className="hidden sm:inline">Automatic updates</span>
+							<span className="sm:hidden">Auto</span>
+						</button>
+					)}
+					{canManageDocker() && (
+						<button
+							type="button"
 							onClick={() => runImageChecksMutation.mutate()}
 							disabled={runImageChecksMutation.isPending}
 							className="btn-outline flex items-center gap-2 min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed"
@@ -878,6 +895,9 @@ const Docker = () => {
 							</div>
 						</div>
 						{activeTab === "containers" && (
+							<UpdateContainersButton containers={filteredContainers} />
+						)}
+						{activeTab === "containers" && (
 							<select
 								value={statusFilter}
 								onChange={(e) => setStatusFilter(e.target.value)}
@@ -1036,6 +1056,7 @@ const Docker = () => {
 													<ExternalLink className="h-4 w-4" />
 													View
 												</Link>
+												<AutoUpdateToggle container={container} />
 												<UpdateContainerButton
 													container={container}
 													onClick={setUpdateTarget}
@@ -1148,6 +1169,7 @@ const Docker = () => {
 															>
 																<ExternalLink className="h-4 w-4" />
 															</Link>
+															<AutoUpdateToggle container={container} />
 															<UpdateContainerButton
 																container={container}
 																onClick={setUpdateTarget}
@@ -2148,6 +2170,10 @@ const Docker = () => {
 						))}
 				</div>
 			</div>
+
+			{autoUpdatesOpen && (
+				<AutoUpdatesModal onClose={() => setAutoUpdatesOpen(false)} />
+			)}
 
 			{updateTarget && (
 				<UpdateContainerModal

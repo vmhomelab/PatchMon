@@ -88,7 +88,7 @@ WITH base_hosts AS (
     SELECT h.id, h.machine_id, h.friendly_name, h.hostname, h.ip, h.os_type, h.os_version,
         h.status, h.agent_version, h.auto_update, h.notes, h.api_id,
         h.needs_reboot, h.reboot_reason, h.system_uptime, h.boot_time, h.docker_enabled, h.compliance_enabled, h.compliance_on_demand_only,
-        h.last_update,
+        h.last_update, h.disk_used_percent,
         h.config_version, h.reported_host_id, (h.reported_host_id IS NOT NULL AND h.reported_host_id <> h.id)::boolean AS host_id_mismatch, h.identity_conflict_at,
         h.compliance_scanner_status->'scanner_info'->>'ssg_version' as ssg_version,
         COALESCE((
@@ -168,7 +168,7 @@ SELECT id, machine_id, friendly_name, hostname, ip, os_type, os_version,
     needs_reboot, reboot_reason, system_uptime, boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only,
     last_update, ssg_version, updates_count, security_updates_count, total_packages_count,
     reporting_state, update_state,
-    config_version, reported_host_id, host_id_mismatch, identity_conflict_at
+    config_version, reported_host_id, host_id_mismatch, identity_conflict_at, disk_used_percent
 FROM filtered_hosts
 ORDER BY
     CASE WHEN sqlc.arg('sort_key')::text = 'friendly_name'      AND sqlc.arg('sort_dir')::text = 'asc'  THEN friendly_name END ASC,
@@ -195,6 +195,8 @@ ORDER BY
     CASE WHEN sqlc.arg('sort_key')::text = 'security_updates'   AND sqlc.arg('sort_dir')::text = 'desc' THEN security_updates_count END DESC,
     CASE WHEN sqlc.arg('sort_key')::text = 'needs_reboot'       AND sqlc.arg('sort_dir')::text = 'asc'  THEN needs_reboot END ASC,
     CASE WHEN sqlc.arg('sort_key')::text = 'needs_reboot'       AND sqlc.arg('sort_dir')::text = 'desc' THEN needs_reboot END DESC,
+    CASE WHEN sqlc.arg('sort_key')::text = 'disk_usage'         AND sqlc.arg('sort_dir')::text = 'asc'  THEN disk_used_percent END ASC NULLS LAST,
+    CASE WHEN sqlc.arg('sort_key')::text = 'disk_usage'         AND sqlc.arg('sort_dir')::text = 'desc' THEN disk_used_percent END DESC NULLS LAST,
     -- 'uptime' sorts by boot_time with the direction inverted: longest uptime
     -- means earliest boot_time, so a "longest first" (desc) request maps to
     -- ORDER BY boot_time ASC. NULLS LAST keeps unreported hosts at the bottom
@@ -223,7 +225,7 @@ WITH base_hosts AS (
     SELECT h.id, h.machine_id, h.friendly_name, h.hostname, h.ip, h.os_type, h.os_version,
         h.status, h.agent_version, h.auto_update, h.notes, h.api_id,
         h.needs_reboot, h.reboot_reason, h.system_uptime, h.boot_time, h.docker_enabled, h.compliance_enabled, h.compliance_on_demand_only,
-        h.last_update,
+        h.last_update, h.disk_used_percent,
         h.config_version, h.reported_host_id, (h.reported_host_id IS NOT NULL AND h.reported_host_id <> h.id)::boolean AS host_id_mismatch, h.identity_conflict_at,
         h.compliance_scanner_status->'scanner_info'->>'ssg_version' as ssg_version,
         COALESCE((
@@ -306,6 +308,8 @@ ordered_page AS (
         CASE WHEN sqlc.arg('sort_key')::text = 'status'           AND sqlc.arg('sort_dir')::text = 'desc' THEN effective_status END DESC,
         CASE WHEN sqlc.arg('sort_key')::text = 'needs_reboot'     AND sqlc.arg('sort_dir')::text = 'asc'  THEN needs_reboot END ASC,
         CASE WHEN sqlc.arg('sort_key')::text = 'needs_reboot'     AND sqlc.arg('sort_dir')::text = 'desc' THEN needs_reboot END DESC,
+        CASE WHEN sqlc.arg('sort_key')::text = 'disk_usage'       AND sqlc.arg('sort_dir')::text = 'asc'  THEN disk_used_percent END ASC NULLS LAST,
+        CASE WHEN sqlc.arg('sort_key')::text = 'disk_usage'       AND sqlc.arg('sort_dir')::text = 'desc' THEN disk_used_percent END DESC NULLS LAST,
         -- See note above on the GetHostsWithCounts ORDER BY: 'uptime' sorts by
         -- boot_time with direction inverted (longest uptime = earliest boot).
         CASE WHEN sqlc.arg('sort_key')::text = 'uptime'           AND sqlc.arg('sort_dir')::text = 'asc'  THEN boot_time END DESC NULLS LAST,
@@ -336,7 +340,7 @@ SELECT op.id, op.machine_id, op.friendly_name, op.hostname, op.ip, op.os_type, o
     op.status, op.agent_version, op.auto_update, op.notes, op.api_id,
     op.needs_reboot, op.reboot_reason, op.system_uptime, op.boot_time, op.docker_enabled, op.compliance_enabled, op.compliance_on_demand_only,
     op.last_update, op.ssg_version,
-    op.config_version, op.reported_host_id, op.host_id_mismatch, op.identity_conflict_at,
+    op.config_version, op.reported_host_id, op.host_id_mismatch, op.identity_conflict_at, op.disk_used_percent,
     COALESCE(pc.updates_count, 0)::int AS updates_count,
     COALESCE(pc.security_count, 0)::int AS security_updates_count,
     COALESCE(pc.total_count, 0)::int AS total_packages_count,
@@ -369,6 +373,8 @@ ORDER BY
     CASE WHEN sqlc.arg('sort_key')::text = 'status'           AND sqlc.arg('sort_dir')::text = 'desc' THEN op.effective_status END DESC,
     CASE WHEN sqlc.arg('sort_key')::text = 'needs_reboot'     AND sqlc.arg('sort_dir')::text = 'asc'  THEN op.needs_reboot END ASC,
     CASE WHEN sqlc.arg('sort_key')::text = 'needs_reboot'     AND sqlc.arg('sort_dir')::text = 'desc' THEN op.needs_reboot END DESC,
+    CASE WHEN sqlc.arg('sort_key')::text = 'disk_usage'       AND sqlc.arg('sort_dir')::text = 'asc'  THEN op.disk_used_percent END ASC NULLS LAST,
+    CASE WHEN sqlc.arg('sort_key')::text = 'disk_usage'       AND sqlc.arg('sort_dir')::text = 'desc' THEN op.disk_used_percent END DESC NULLS LAST,
     -- Inverted direction: longest uptime = earliest boot_time.
     CASE WHEN sqlc.arg('sort_key')::text = 'uptime'           AND sqlc.arg('sort_dir')::text = 'asc'  THEN op.boot_time END DESC NULLS LAST,
     CASE WHEN sqlc.arg('sort_key')::text = 'uptime'           AND sqlc.arg('sort_dir')::text = 'desc' THEN op.boot_time END ASC  NULLS LAST,

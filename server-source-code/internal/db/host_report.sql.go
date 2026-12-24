@@ -384,18 +384,19 @@ UPDATE hosts SET
     ram_installed = COALESCE($12::double precision, ram_installed),
     swap_size = COALESCE($13::double precision, swap_size),
     disk_details = COALESCE($14::jsonb, disk_details),
-    gateway_ip = COALESCE($15::text, gateway_ip),
-    dns_servers = COALESCE($16::jsonb, dns_servers),
-    network_interfaces = COALESCE($17::jsonb, network_interfaces),
-    kernel_version = COALESCE($18::text, kernel_version),
-    installed_kernel_version = COALESCE($19::text, installed_kernel_version),
-    selinux_status = COALESCE($20::text, selinux_status),
-    system_uptime = COALESCE($21::text, system_uptime),
-    boot_time = COALESCE($22::timestamptz, boot_time),
-    load_average = COALESCE($23::jsonb, load_average),
+    disk_used_percent = CASE WHEN $14::jsonb IS NULL THEN disk_used_percent ELSE $15::double precision END,
+    gateway_ip = COALESCE($16::text, gateway_ip),
+    dns_servers = COALESCE($17::jsonb, dns_servers),
+    network_interfaces = COALESCE($18::jsonb, network_interfaces),
+    kernel_version = COALESCE($19::text, kernel_version),
+    installed_kernel_version = COALESCE($20::text, installed_kernel_version),
+    selinux_status = COALESCE($21::text, selinux_status),
+    system_uptime = COALESCE($22::text, system_uptime),
+    boot_time = COALESCE($23::timestamptz, boot_time),
+    load_average = COALESCE($24::jsonb, load_average),
     -- A run that needed a restart pins needs_reboot until boot_time moves; 60s absorbs uptime jitter.
-    needs_reboot = COALESCE($24::boolean, needs_reboot) OR (patch_reboot_pending_boot_time IS NOT NULL
-            AND ABS(EXTRACT(EPOCH FROM (COALESCE($22::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60),
+    needs_reboot = COALESCE($25::boolean, needs_reboot) OR (patch_reboot_pending_boot_time IS NOT NULL
+            AND ABS(EXTRACT(EPOCH FROM (COALESCE($23::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60),
     -- reboot_reason is only rewritten when this report also carries
     -- needs_reboot. A hash-gated partial report never carries either (the ping
     -- metrics path owns both fields), and reboot_reason has no COALESCE guard
@@ -405,23 +406,23 @@ UPDATE hosts SET
     -- blank a stored one; clearing the flag still clears both.
     reboot_reason = CASE
         WHEN (patch_reboot_pending_boot_time IS NOT NULL
-                AND ABS(EXTRACT(EPOCH FROM (COALESCE($22::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60)
-             AND NOT COALESCE($24::boolean, false) THEN 'Restart required to finish a patch run'
-        WHEN $24::boolean IS NULL THEN reboot_reason
-        WHEN $24::boolean IS TRUE
-             AND $25::text IS NULL THEN reboot_reason
-        ELSE $25::text
+                AND ABS(EXTRACT(EPOCH FROM (COALESCE($23::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60)
+             AND NOT COALESCE($25::boolean, false) THEN 'Restart required to finish a patch run'
+        WHEN $25::boolean IS NULL THEN reboot_reason
+        WHEN $25::boolean IS TRUE
+             AND $26::text IS NULL THEN reboot_reason
+        ELSE $26::text
     END,
-    package_manager = COALESCE($26::text, package_manager),
-    packages_hash = COALESCE($27::text, packages_hash),
-    repos_hash = COALESCE($28::text, repos_hash),
-    interfaces_hash = COALESCE($29::text, interfaces_hash),
-    hostname_hash = COALESCE($30::text, hostname_hash),
-    last_full_report_at = COALESCE($31::timestamp, last_full_report_at),
+    package_manager = COALESCE($27::text, package_manager),
+    packages_hash = COALESCE($28::text, packages_hash),
+    repos_hash = COALESCE($29::text, repos_hash),
+    interfaces_hash = COALESCE($30::text, interfaces_hash),
+    hostname_hash = COALESCE($31::text, hostname_hash),
+    last_full_report_at = COALESCE($32::timestamp, last_full_report_at),
     awaiting_post_patch_report_run_id = NULL,
     patch_reboot_pending_boot_time = CASE WHEN (patch_reboot_pending_boot_time IS NOT NULL
-            AND ABS(EXTRACT(EPOCH FROM (COALESCE($22::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60) THEN patch_reboot_pending_boot_time END
-WHERE id = $32
+            AND ABS(EXTRACT(EPOCH FROM (COALESCE($23::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60) THEN patch_reboot_pending_boot_time END
+WHERE id = $33
 `
 
 type UpdateHostFromReportParams struct {
@@ -439,6 +440,7 @@ type UpdateHostFromReportParams struct {
 	RamInstalled           *float64           `json:"ram_installed"`
 	SwapSize               *float64           `json:"swap_size"`
 	DiskDetails            []byte             `json:"disk_details"`
+	DiskUsedPercent        *float64           `json:"disk_used_percent"`
 	GatewayIp              *string            `json:"gateway_ip"`
 	DnsServers             []byte             `json:"dns_servers"`
 	NetworkInterfaces      []byte             `json:"network_interfaces"`
@@ -476,6 +478,7 @@ func (q *Queries) UpdateHostFromReport(ctx context.Context, arg UpdateHostFromRe
 		arg.RamInstalled,
 		arg.SwapSize,
 		arg.DiskDetails,
+		arg.DiskUsedPercent,
 		arg.GatewayIp,
 		arg.DnsServers,
 		arg.NetworkInterfaces,

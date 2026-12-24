@@ -17,7 +17,15 @@ const (
 	HostCommandUninstallUpdate = "uninstall_update"
 	HostCommandUnblockUpdate   = "unblock_update"
 	HostCommandDockerUpdate    = "docker_update"
+	// HostCommandDockerAutoUpdate is a kind of its own, because older agents would try an
+	// image that failed again and again. They refuse a kind they do not know.
+	HostCommandDockerAutoUpdate = "docker_auto_update"
 )
+
+// IsContainerUpdate reports whether a kind of host command updates a container.
+func IsContainerUpdate(kind string) bool {
+	return kind == HostCommandDockerUpdate || kind == HostCommandDockerAutoUpdate
+}
 
 // Statuses of a host command.
 const (
@@ -61,6 +69,8 @@ type NewHostCommand struct {
 	BlockReinstall bool
 	ContainerID    string
 	ContainerName  string
+	RemoveOldImage bool
+	SkipImageID    string
 	TimeoutSeconds int32
 	DelaySeconds   int32
 	UserID         string
@@ -82,6 +92,8 @@ func (s *HostCommandsStore) Create(ctx context.Context, hostID string, c NewHost
 		TriggeredByUserID: nilIfEmpty(c.UserID),
 		ContainerID:       c.ContainerID,
 		ContainerName:     c.ContainerName,
+		RemoveOldImage:    c.RemoveOldImage,
+		SkipImageID:       c.SkipImageID,
 	}); err != nil {
 		return "", err
 	}
@@ -118,15 +130,16 @@ type HostCommandResult struct {
 	ErrorMessage   string
 	ExitCode       *int64
 	RebootRequired *bool
+	FailedImageID  string
 }
 
-// Finish stores the result of a running command and keeps the host's list of blocked
-// updates in step with it.
-func (s *HostCommandsStore) Finish(ctx context.Context, id, hostID string, r HostCommandResult) error {
+// Finish stores the result of a running command and keeps what depends on it in step: the
+// host's list of blocked updates, and the image a container could not be updated to.
+func (s *HostCommandsStore) Finish(ctx context.Context, id, hostID string, r HostCommandResult) (*db.HostCommand, error) {
 	d := s.db.DB(ctx)
 	tx, err := d.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := d.Queries.WithTx(tx)
@@ -144,23 +157,25 @@ func (s *HostCommandsStore) Finish(ctx context.Context, id, hostID string, r Hos
 		RebootRequired: r.RebootRequired,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrHostCommandNotActive
+		return nil, ErrHostCommandNotActive
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if r.Status == HostCommandCompleted {
-		switch {
-		case c.Kind == HostCommandUninstallUpdate && c.BlockReinstall:
-			err = q.BlockHostUpdate(ctx, db.BlockHostUpdateParams{HostID: hostID, Kb: c.Kb})
-		case c.Kind == HostCommandUnblockUpdate:
-			err = q.UnblockHostUpdate(ctx, db.UnblockHostUpdateParams{HostID: hostID, Kb: c.Kb})
-		}
-		if err != nil {
-			return err
-		}
+	completed := r.Status == HostCommandCompleted
+	switch {
+	case completed && c.Kind == HostCommandUninstallUpdate && c.BlockReinstall:
+		err = q.BlockHostUpdate(ctx, db.BlockHostUpdateParams{HostID: hostID, Kb: c.Kb})
+	case completed && c.Kind == HostCommandUnblockUpdate:
+		err = q.UnblockHostUpdate(ctx, db.UnblockHostUpdateParams{HostID: hostID, Kb: c.Kb})
+	case IsContainerUpdate(c.Kind) && (completed || r.FailedImageID != ""):
+		// A failure without an image, such as a registry out of reach, is worth another try.
+		err = q.SetContainerFailedImage(ctx, db.SetContainerFailedImageParams{HostID: hostID, ContainerName: c.ContainerName, FailedImageID: sanitizeText(r.FailedImageID)})
 	}
-	return tx.Commit(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &c, tx.Commit(ctx)
 }
 
 // FailPending marks a command that could not be delivered as failed.

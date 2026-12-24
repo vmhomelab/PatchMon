@@ -8,9 +8,22 @@ import { formatError } from "../../utils/api";
 import { hostCommandsAPI, isCommandActive } from "../../utils/hostCommandsApi";
 import { CommandOutput } from "../host/CommandHistory";
 import CommandStatusBadge from "../host/CommandStatusBadge";
+import { Check } from "../patching/ScheduleTimeFields";
 import ModalPortal from "../ui/ModalPortal";
 
 const UPDATABLE = ["update_available", "recreate_needed"];
+
+export const isUpdatable = (container) =>
+	UPDATABLE.includes(container.update_status);
+
+export const RemoveOldImageCheck = ({ checked, onChange }) => (
+	<Check
+		label="Delete the replaced image"
+		hint="Only after a successful update, and only when no container uses it and it has no other tag."
+		checked={checked}
+		onChange={(e) => onChange(e.target.checked)}
+	/>
+);
 
 /** Shown only when an update is known and the role may install it. */
 export const UpdateContainerButton = ({
@@ -19,7 +32,7 @@ export const UpdateContainerButton = ({
 	className = "text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 inline-flex items-center gap-1 text-sm",
 }) => {
 	const { canManageDocker } = useAuth();
-	if (!UPDATABLE.includes(container.update_status) || !canManageDocker()) {
+	if (!isUpdatable(container) || !canManageDocker()) {
 		return null;
 	}
 	return (
@@ -44,12 +57,14 @@ const UpdateContainerModal = ({ container, onClose }) => {
 	const queryClient = useQueryClient();
 	const toast = useToast();
 	const [commandId, setCommandId] = useState(null);
+	const [removeOld, setRemoveOld] = useState(true);
 	const { data: command } = useHostCommand(container.host_id, commandId);
 	const ended = Boolean(command) && !isCommandActive(command);
 	const image = `${container.image_name}:${container.image_tag}`;
 
 	const update = useMutation({
-		mutationFn: () => hostCommandsAPI.updateContainer(container.id),
+		mutationFn: () =>
+			hostCommandsAPI.updateContainers([container.id], removeOld),
 		onSuccess: (result) => {
 			setCommandId(result.commands[0].id);
 			queryClient.invalidateQueries({
@@ -108,6 +123,10 @@ const UpdateContainerModal = ({ container, onClose }) => {
 								the previous one is restored. Changes the new version already
 								made to your data are not undone, so back up databases first.
 							</p>
+							<RemoveOldImageCheck
+								checked={removeOld}
+								onChange={setRemoveOld}
+							/>
 						</div>
 					)}
 
