@@ -3874,7 +3874,7 @@ On the Windows step, two optional tick-boxes are shown:
 
 | Option | When to use |
 |--------|-------------|
-| **Self-signed certificate (SSL bypass)** | Your PatchMon server uses a private/internal CA that Windows does not trust. The emitted command sets `[Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }` before calling the server. |
+| **Self-signed certificate (SSL bypass)** | Your PatchMon server uses a private/internal CA that Windows does not trust. The emitted command turns off certificate checks for the installation, and the installed agent gets `skip_ssl_verify: true`. |
 | **Use curl instead of Invoke-WebRequest** | Some hardened / older Windows hosts fail with `Invoke-WebRequest` due to TLS 1.0/1.1 negotiation or chunked-transfer issues. Ticking this box uses `curl.exe` (shipped with Windows 10 1803+ and Server 2019+) instead. |
 
 If your server is using a commercially signed TLS certificate (Let's Encrypt, commercial CA), leave both unticked.
@@ -3976,7 +3976,7 @@ Symptoms: `curl: (60) SSL certificate problem` on Linux, or `Could not establish
   - RHEL/Rocky/Fedora: copy the CA into `/etc/pki/ca-trust/source/anchors/` and run `update-ca-trust`.
   - Alpine: `apk add ca-certificates`, then copy and `update-ca-certificates`.
   - Windows: import the CA into **Local Computer → Trusted Root Certification Authorities** via `certlm.msc`.
-- **Quick bypass (lab only)**: in the PatchMon web UI, go to **Settings → Server → Ignore SSL self-signed** and toggle it on. The server will then serve install scripts with `curl -sk` and inject `skip_ssl_verify: true` into the generated `config.yml`. On Windows, tick **Self-signed certificate (SSL bypass)** on Step 3 of the wizard before copying the command.
+- **Quick bypass (lab only)**: in the PatchMon web UI, go to **Settings → Server → Ignore SSL self-signed** and toggle it on. The server will then serve install scripts with `curl -sk` and inject `skip_ssl_verify: true` into the generated `config.yml`. On Windows, **Self-signed certificate (SSL bypass)** on Step 3 of the wizard does the same for a single host.
 
 > Do not use `skip_ssl_verify` in production. It disables TLS verification entirely and exposes the agent to man-in-the-middle attacks. See the [Agent Configuration Reference](#agent-config-yml-reference) for more on `skip_ssl_verify`.
 
