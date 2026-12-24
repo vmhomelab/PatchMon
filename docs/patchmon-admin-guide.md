@@ -68,7 +68,7 @@ PatchMon uses a lightweight agent model:
 | **Compliance Scanning** | OpenSCAP CIS Benchmark scans and Docker Bench for Security (scheduled or on-demand) |
 | **Docker Monitoring** | Container discovery and status tracking across your hosts |
 | **Agent System** | Lightweight agents with outbound-only communication. No attack surface on your servers. |
-| **Software Inventory** | Every installed program on every Linux, FreeBSD and Windows host, with version, publisher and install date, searchable and exportable as CSV |
+| **Software Inventory** | Every installed program on every Linux, FreeBSD and Windows host, with version, publisher and install date, searchable and exportable as CSV, plus a page per host with its hardware, disks and network |
 | **Windows Remote Actions** | Uninstall and block Windows updates, run PowerShell, and reboot hosts from the browser |
 | **Remote Access** | In-browser RDP via Guacamole and SSH terminal with AI-assisted analysis |
 | **AI Analysis** | AI-powered assistance inside the SSH terminal |
@@ -1316,7 +1316,9 @@ From there, you can drill into individual packages, set up a patch run, or narro
 
 **Assets → Inventory** (`/inventory`) answers "what is installed where". Where the Packages page shows one row per package, Inventory shows one row per installation: every program on every Linux, FreeBSD and Windows host. Windows updates are left out, since they are not programs.
 
-**Requires:** `can_view_packages`. The CSV export also needs `can_export_data`.
+The page has two tabs: **Software**, described first, and [**Hosts**](#inventory-hosts).
+
+**Requires:** `can_view_packages`. The CSV export also needs `can_export_data`, and everything about hosts needs `can_view_hosts`.
 
 | Column | What it shows |
 |--------|---------------|
@@ -1324,7 +1326,7 @@ From there, you can drill into individual packages, set up a patch run, or narro
 | **Version** | The installed version. |
 | **Publisher** | The publisher on Windows, the maintainer or vendor on Linux and FreeBSD. |
 | **Installed at** | When this version was installed. |
-| **Host** | Opens the host. |
+| **Host** | Opens the [inventory of that host](#inventory-hosts). |
 | **Status** | Up to date, update available, or security update. |
 | **Source** | The repository, where known. |
 
@@ -1335,6 +1337,20 @@ About the install date:
 - It is the date of the last install **or upgrade**, not of the first install.
 - Windows records only a day for most programs, and some installers record nothing. Alpine does not record a date at all. Those rows show **-**.
 - Publisher and date appear once the host runs an agent that reports them and has checked in.
+
+#### Hosts {#inventory-hosts}
+
+The **Hosts** tab (`/inventory?tab=hosts`) lists every host with its operating system, CPU, RAM, IP, MAC address and number of installed programs. Search covers name, operating system, CPU, and every IP and MAC address of a host, with a MAC written with colons or dashes. The MAC address shown belongs to the interface you set as the main one, otherwise to the interface that holds the shown IP.
+
+Click a host to see everything PatchMon knows about it on one page:
+
+- **Operating system:** version, architecture, kernel, hostname and uptime.
+- **Hardware:** CPU model and cores, RAM and swap.
+- **Disks:** every mounted file system with its size.
+- **Network:** IP, gateway, DNS servers, and each interface with its MAC and IP addresses.
+- **Installed software:** the Software list for this host only, with the same search, sorting and CSV export.
+
+**Manage host** opens the [Host Detail Page](#host-detail-page), where you patch and configure the host.
 
 ### Related Pages
 

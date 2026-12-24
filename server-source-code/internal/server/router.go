@@ -691,6 +691,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 
 			// Software inventory of all hosts.
 			r.With(middleware.RequirePermission("can_view_packages", permissionsStore)).Get("/inventory", inventoryHandler.List)
+			r.With(middleware.RequirePermission("can_view_packages", permissionsStore), middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/inventory/hosts", inventoryHandler.Hosts)
 			r.With(middleware.RequirePermission("can_view_packages", permissionsStore), middleware.RequirePermission("can_export_data", permissionsStore)).Get("/inventory/export", inventoryHandler.Export)
 
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore)).Get("/host-groups", hostGroupsHandler.List)

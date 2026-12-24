@@ -80,6 +80,39 @@ func (h *InventoryHandler) List(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// Hosts handles GET /inventory/hosts.
+func (h *InventoryHandler) Hosts(w http.ResponseWriter, r *http.Request) {
+	f, sortKey, desc := inventoryQuery(r)
+	limit := min(parseIntQuery(r, "limit", 50), maxInventoryPageSize)
+	page := parseIntQuery(r, "page", 1)
+	hosts, total, err := h.inventory.Hosts(r.Context(), f.Search, f.Platform, sortKey, desc, limit, (page-1)*limit)
+	if err != nil {
+		Error(w, http.StatusInternalServerError, "Failed to load the hosts")
+		return
+	}
+	data := make([]map[string]any, len(hosts))
+	for i, it := range hosts {
+		data[i] = map[string]any{
+			"id":            it.ID,
+			"friendly_name": it.Name,
+			"hostname":      it.Hostname,
+			"os_type":       it.OSType,
+			"os_version":    it.OSVersion,
+			"architecture":  it.Architecture,
+			"cpu_model":     it.CPUModel,
+			"cpu_cores":     it.CPUCores,
+			"ram_installed": it.RAMInstalled,
+			"ip":            it.IP,
+			"mac_address":   it.MAC,
+			"programs":      it.Programs,
+			"outdated":      it.Outdated,
+			"status":        it.Status,
+			"last_update":   pgTimeToISOPtr(it.LastUpdate),
+		}
+	}
+	JSON(w, http.StatusOK, map[string]any{"items": data, "page": page, "limit": limit, "total": total})
+}
+
 // Export handles GET /inventory/export and returns every match as CSV.
 func (h *InventoryHandler) Export(w http.ResponseWriter, r *http.Request) {
 	f, sortKey, desc := inventoryQuery(r)
