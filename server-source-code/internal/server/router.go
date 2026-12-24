@@ -39,6 +39,9 @@ import (
 // rdpTicketRateLimit is RDP ticket requests per user per minute.
 const rdpTicketRateLimit = 10
 
+// aiRouteTimeout leaves room to report the timeout of a slow self-hosted model.
+const aiRouteTimeout = ai.LocalRequestTimeout + 10*time.Second
+
 func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *redisclient.Client, registry *agentregistry.Registry, queueClient *asynq.Client, queueInspector *asynq.Inspector, ctxRegistry *hostctx.Registry, poolCache *hostctx.PoolCache, redisCache *hostctx.RedisCache, notifyEmit *notifications.Emitter, log *slog.Logger, frontendFS fs.FS) (http.Handler, *guacd.Process) {
 	r := chi.NewRouter()
 
@@ -308,7 +311,11 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(middleware.HSTS(resolved.EnableHSTS))
-		r.Use(middleware.Timeout(30 * time.Second))
+		r.Use(middleware.Timeout(30*time.Second, map[string]time.Duration{
+			"/api/v1/ai/test":     aiRouteTimeout,
+			"/api/v1/ai/assist":   aiRouteTimeout,
+			"/api/v1/ai/complete": aiRouteTimeout,
+		}))
 		r.Use(middleware.BodyLimitFor(cfgResolver, func(rc *config.ResolvedConfig) int64 { return rc.JSONBodyLimitBytes }))
 		// Internal: registry reload (provisioner calls after creating context)
 		if ctxRegistry != nil && cfg.RegistryReloadSecret != "" {
@@ -525,6 +532,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(hostctx.RequireModule("ai")).Get("/ai/providers", aiHandler.GetProviders)
 			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("ai")).Get("/ai/settings", aiHandler.GetSettings)
 			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("ai")).Put("/ai/settings", aiHandler.UpdateSettings)
+			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("ai")).Get("/ai/models", aiHandler.GetModels)
 			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("ai")).Get("/ai/debug", aiHandler.GetDebug)
 			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("ai")).Post("/ai/test", aiHandler.TestConnection)
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("ai")).Post("/ai/assist", aiHandler.Assist)

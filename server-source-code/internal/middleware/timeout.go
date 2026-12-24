@@ -12,12 +12,18 @@ import (
 // WebSocket connections are long-lived and must not be interrupted by a
 // request-level timeout. Attempting to write a timeout response to a hijacked
 // connection causes "response.WriteHeader on hijacked connection" errors.
-func Timeout(dt time.Duration) func(http.Handler) http.Handler {
+//
+// longer gives single request paths more time than dt.
+func Timeout(dt time.Duration, longer map[string]time.Duration) func(http.Handler) http.Handler {
 	timeoutMw := chimw.Timeout(dt)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if isWebSocketUpgrade(r) {
 				next.ServeHTTP(w, r)
+				return
+			}
+			if d, ok := longer[r.URL.Path]; ok {
+				chimw.Timeout(d)(next).ServeHTTP(w, r)
 				return
 			}
 			timeoutMw(next).ServeHTTP(w, r)

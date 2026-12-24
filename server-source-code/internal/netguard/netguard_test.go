@@ -86,3 +86,19 @@ func TestGuardedClientConfigured(t *testing.T) {
 		t.Fatal("CheckRedirect is nil")
 	}
 }
+
+func TestValidateLocalURL(t *testing.T) {
+	for raw, allowed := range map[string]bool{
+		"http://127.0.0.1:11434":            true,
+		"http://[::1]:11434":                true,
+		"http://192.168.1.10:11434":         true,
+		"http://169.254.169.254/latest":     false,
+		"http://[::ffff:169.254.169.254]/x": false,
+		"http://[fd00:ec2::254]/x":          false,
+		"http://0.0.0.0/x":                  false,
+	} {
+		if err := ValidateLocalURL(raw); (err == nil) != allowed {
+			t.Errorf("ValidateLocalURL(%q) = %v, want allowed %v", raw, err, allowed)
+		}
+	}
+}

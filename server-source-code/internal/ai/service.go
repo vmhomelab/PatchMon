@@ -2,10 +2,12 @@ package ai
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"unicode"
 
@@ -25,6 +27,9 @@ type ProviderConfig struct {
 	Name         string  `json:"name"`
 	Models       []Model `json:"models"`
 	DefaultModel string  `json:"defaultModel"`
+	// Local marks a self-hosted provider, which needs a server URL and a model
+	// name instead of an API key.
+	Local bool `json:"local"`
 }
 
 // Provider definitions matching Node aiService.js
@@ -33,6 +38,8 @@ var providers = map[string]struct {
 	baseURL      string
 	models       []Model
 	defaultModel string
+	local        bool
+	order        int
 }{
 	"openrouter": {
 		name:    "OpenRouter",
@@ -56,6 +63,7 @@ var providers = map[string]struct {
 			{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5"},
 		},
 		defaultModel: "claude-sonnet-5-5",
+		order:        1,
 	},
 	"openai": {
 		name:    "OpenAI",
@@ -66,6 +74,7 @@ var providers = map[string]struct {
 			{ID: "gpt-5.6-sol", Name: "GPT-5.6 Sol"},
 		},
 		defaultModel: "gpt-4o-mini",
+		order:        2,
 	},
 	"gemini": {
 		name:    "Google Gemini",
@@ -76,6 +85,19 @@ var providers = map[string]struct {
 			{ID: "gemini-3.8-flash", Name: "Gemini 3.8 Flash"},
 		},
 		defaultModel: "gemini-3.5-flash-lite",
+		order:        3,
+	},
+	ProviderOllama: {
+		name:   "Ollama (local)",
+		models: []Model{},
+		local:  true,
+		order:  4,
+	},
+	ProviderCustom: {
+		name:   "OpenAI-compatible server (local)",
+		models: []Model{},
+		local:  true,
+		order:  5,
 	},
 }
 
@@ -195,8 +217,10 @@ func (s *Service) GetProviders() []ProviderConfig {
 			Name:         cfg.name,
 			Models:       cfg.models,
 			DefaultModel: cfg.defaultModel,
+			Local:        cfg.local,
 		})
 	}
+	sort.Slice(out, func(i, j int) bool { return providers[out[i].ID].order < providers[out[j].ID].order })
 	return out
 }
 
@@ -213,22 +237,22 @@ type callOptions struct {
 }
 
 // GetAssistance returns AI assistance for terminal questions.
-func (s *Service) GetAssistance(settings *models.Settings, question, context string, history []Message) (string, error) {
-	return s.callAI(settings, question, &callOptions{
+func (s *Service) GetAssistance(ctx context.Context, settings *models.Settings, question, termContext string, history []Message) (string, error) {
+	return s.callAI(ctx, settings, question, &callOptions{
 		maxTokens:   1024,
 		temperature: 0.7,
-	}, systemPromptAssistant, context, history)
+	}, systemPromptAssistant, termContext, history)
 }
 
 // GetCompletion returns a command completion suggestion.
-func (s *Service) GetCompletion(settings *models.Settings, input, context string) (string, error) {
+func (s *Service) GetCompletion(ctx context.Context, settings *models.Settings, input, termContext string) (string, error) {
 	if len(strings.TrimSpace(input)) < 2 {
 		return "", nil
 	}
-	response, err := s.callAI(settings, "<typed>"+input+"</typed>", &callOptions{
+	response, err := s.callAI(ctx, settings, "<typed>"+input+"</typed>", &callOptions{
 		maxTokens:   100,
 		temperature: 0.2,
-	}, systemPromptCompletion, context, nil)
+	}, systemPromptCompletion, termContext, nil)
 	if err != nil {
 		return "", err
 	}
@@ -284,22 +308,34 @@ func completionSuffix(input, out string) (string, bool) {
 	return suffix, true
 }
 
-func (s *Service) callAI(settings *models.Settings, prompt string, opts *callOptions, systemPrompt, context string, history []Message) (string, error) {
+// decryptKey returns the stored API key, or "" when none is stored.
+func (s *Service) decryptKey(settings *models.Settings) (string, error) {
+	if settings.AiAPIKey == nil || *settings.AiAPIKey == "" {
+		return "", nil
+	}
 	if s.enc == nil {
 		return "", fmt.Errorf("encryption not configured")
-	}
-	if settings.AiAPIKey == nil || *settings.AiAPIKey == "" {
-		return "", fmt.Errorf("AI API key not configured")
 	}
 	apiKey, err := s.enc.Decrypt(*settings.AiAPIKey)
 	if err != nil || apiKey == "" {
 		return "", fmt.Errorf("failed to decrypt AI API key")
 	}
+	return apiKey, nil
+}
+
+func (s *Service) callAI(ctx context.Context, settings *models.Settings, prompt string, opts *callOptions, systemPrompt, termContext string, history []Message) (string, error) {
+	if err := CheckConfigured(settings); err != nil {
+		return "", err
+	}
+	apiKey, err := s.decryptKey(settings)
+	if err != nil {
+		return "", err
+	}
 
 	messages := []Message{{Role: "system", Content: systemPrompt}}
-	if context != "" {
+	if termContext != "" {
 		messages = append(messages,
-			Message{Role: "user", Content: "Recent terminal output:\n```\n" + context + "\n```"},
+			Message{Role: "user", Content: "Recent terminal output:\n```\n" + termContext + "\n```"},
 			Message{Role: "assistant", Content: "I've noted the terminal context. How can I help?"},
 		)
 	}
@@ -308,7 +344,7 @@ func (s *Service) callAI(settings *models.Settings, prompt string, opts *callOpt
 
 	provider := settings.AiProvider
 	if provider == "" {
-		provider = "openrouter"
+		provider = defaultProvider
 	}
 	model := ""
 	if settings.AiModel != nil {
@@ -325,6 +361,8 @@ func (s *Service) callAI(settings *models.Settings, prompt string, opts *callOpt
 		return callOpenAI(apiKey, model, messages, opts)
 	case "gemini":
 		return callGemini(apiKey, model, messages, opts)
+	case ProviderOllama, ProviderCustom:
+		return callLocal(ctx, provider, *settings.AiBaseURL, apiKey, model, messages, opts)
 	default:
 		return "", fmt.Errorf("unknown AI provider: %s", provider)
 	}

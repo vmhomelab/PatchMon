@@ -67,6 +67,8 @@ func (h *AIHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 			"ai_enabled":         false,
 			"ai_provider":        "openrouter",
 			"ai_model":           nil,
+			"ai_base_url":        nil,
+			"ai_configured":      false,
 			"ai_api_key_set":     false,
 			"ai_api_key_invalid": false,
 		})
@@ -94,6 +96,8 @@ func (h *AIHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 		"ai_enabled":         s.AiEnabled,
 		"ai_provider":        s.AiProvider,
 		"ai_model":           aiModel,
+		"ai_base_url":        s.AiBaseURL,
+		"ai_configured":      ai.CheckConfigured(s) == nil && !apiKeyInvalid,
 		"ai_api_key_set":     apiKeyValid,
 		"ai_api_key_invalid": apiKeyInvalid,
 	})
@@ -104,11 +108,9 @@ type UpdateSettingsRequest struct {
 	AiEnabled  *bool   `json:"ai_enabled"`
 	AiProvider *string `json:"ai_provider"`
 	AiModel    *string `json:"ai_model"`
-	AiAPIKey   *string `json:"ai_api_key"`
-}
-
-var allowedProviders = map[string]bool{
-	"openrouter": true, "anthropic": true, "openai": true, "gemini": true,
+	AiBaseURL  *string `json:"ai_base_url"`
+	// AiAPIKey replaces the stored key; an empty string removes it.
+	AiAPIKey *string `json:"ai_api_key"`
 }
 
 // UpdateSettings updates AI settings (admin only).
@@ -128,8 +130,14 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	if req.AiEnabled != nil {
 		s.AiEnabled = *req.AiEnabled
 	}
-	if req.AiProvider != nil && allowedProviders[*req.AiProvider] {
-		s.AiProvider = *req.AiProvider
+	if req.AiProvider != nil && ai.IsProvider(*req.AiProvider) {
+		ai.SetProvider(s, *req.AiProvider)
+	}
+	if req.AiBaseURL != nil && ai.IsLocalProvider(s.AiProvider) {
+		if err := ai.SetBaseURL(s, *req.AiBaseURL); err != nil {
+			Error(w, http.StatusBadRequest, "Invalid AI server URL: "+err.Error())
+			return
+		}
 	}
 	if req.AiModel != nil {
 		s.AiModel = req.AiModel
@@ -137,7 +145,9 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 			s.AiModel = nil
 		}
 	}
-	if req.AiAPIKey != nil && *req.AiAPIKey != "" {
+	if req.AiAPIKey != nil && *req.AiAPIKey == "" {
+		s.AiAPIKey = nil
+	} else if req.AiAPIKey != nil {
 		if util.IsEncrypted(*req.AiAPIKey) {
 			s.AiAPIKey = req.AiAPIKey
 		} else {
@@ -161,6 +171,7 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 		"ai_enabled":     s.AiEnabled,
 		"ai_provider":    s.AiProvider,
 		"ai_model":       s.AiModel,
+		"ai_base_url":    s.AiBaseURL,
 		"ai_api_key_set": apiKeySet,
 	})
 }
@@ -207,6 +218,21 @@ func (h *AIHandler) GetDebug(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GetModels lists the models the configured self-hosted server offers (admin only).
+func (h *AIHandler) GetModels(w http.ResponseWriter, r *http.Request) {
+	s, err := h.settings.GetFirst(r.Context())
+	if err != nil {
+		Error(w, http.StatusInternalServerError, "Failed to load settings")
+		return
+	}
+	list, err := h.aiSvc.ListLocalModels(r.Context(), s)
+	if err != nil {
+		Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	JSON(w, http.StatusOK, map[string]interface{}{"models": list})
+}
+
 // TestConnection tests the AI connection (admin only).
 func (h *AIHandler) TestConnection(w http.ResponseWriter, r *http.Request) {
 	s, err := h.settings.GetFirst(r.Context())
@@ -214,12 +240,12 @@ func (h *AIHandler) TestConnection(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusInternalServerError, "Failed to load settings")
 		return
 	}
-	if s.AiAPIKey == nil || *s.AiAPIKey == "" {
-		Error(w, http.StatusBadRequest, "AI API key not configured")
+	if err := ai.CheckConfigured(s); err != nil {
+		Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response, err := h.aiSvc.GetAssistance(s, "Respond with exactly: 'Connection successful!' - nothing else.", "", nil)
+	response, err := h.aiSvc.GetAssistance(r.Context(), s, "Respond with exactly: 'Connection successful!' - nothing else.", "", nil)
 	if err != nil {
 		Error(w, http.StatusBadRequest, "Connection test failed: "+err.Error())
 		return
@@ -260,8 +286,8 @@ func (h *AIHandler) Assist(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "AI assistant is not enabled")
 		return
 	}
-	if s.AiAPIKey == nil || *s.AiAPIKey == "" {
-		Error(w, http.StatusBadRequest, "AI API key not configured")
+	if err := ai.CheckConfigured(s); err != nil {
+		Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -301,7 +327,7 @@ func (h *AIHandler) Assist(w http.ResponseWriter, r *http.Request) {
 		sanitized = append(sanitized, ai.Message{Role: role, Content: content})
 	}
 
-	response, err := h.aiSvc.GetAssistance(s, req.Question, req.Context, sanitized)
+	response, err := h.aiSvc.GetAssistance(r.Context(), s, req.Question, req.Context, sanitized)
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "AI request failed: "+err.Error())
 		return
@@ -332,8 +358,8 @@ func (h *AIHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusBadRequest, "AI assistant is not enabled")
 		return
 	}
-	if s.AiAPIKey == nil || *s.AiAPIKey == "" {
-		Error(w, http.StatusBadRequest, "AI API key not configured")
+	if err := ai.CheckConfigured(s); err != nil {
+		Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -351,7 +377,7 @@ func (h *AIHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		req.Context = req.Context[:5000]
 	}
 
-	completion, err := h.aiSvc.GetCompletion(s, req.Input, req.Context)
+	completion, err := h.aiSvc.GetCompletion(r.Context(), s, req.Input, req.Context)
 	if err != nil {
 		Error(w, http.StatusInternalServerError, "Completion request failed: "+err.Error())
 		return
