@@ -54,7 +54,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 	const [plaintextApiKey, setPlaintextApiKey] = useState(null);
 	const [connectionStage, setConnectionStage] = useState("waiting");
 	const [hasNavigated, setHasNavigated] = useState(false);
-	const [windowsIgnoreSsl, setWindowsIgnoreSsl] = useState(false);
+	const [ignoreSsl, setIgnoreSsl] = useState(false);
 	const [windowsUseCurl, setWindowsUseCurl] = useState(false);
 	const transitionTimeoutRef = useRef(null);
 	const navigate = useNavigate();
@@ -78,10 +78,10 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		enabled: isOpen,
 	});
 
-	// Sync Windows SSL bypass with global setting when it loads
+	// Sync the SSL bypass with global setting when it loads
 	useEffect(() => {
 		if (settings?.ignore_ssl_self_signed !== undefined) {
-			setWindowsIgnoreSsl(settings.ignore_ssl_self_signed);
+			setIgnoreSsl(settings.ignore_ssl_self_signed);
 		}
 	}, [settings?.ignore_ssl_self_signed]);
 
@@ -90,7 +90,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		(import.meta.env.PROD
 			? `${window.location.protocol}//${window.location.host}`
 			: "http://localhost:3001");
-	const curlFlags = settings?.ignore_ssl_self_signed ? "-sk" : "-s";
+	const curlFlags = ignoreSsl ? "-sSk" : "-sS";
 
 	const buildInstallUrl = (force = false) => {
 		const base = `${serverUrl}/api/v1/hosts/install`;
@@ -98,6 +98,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		if (platform === "freebsd") params.set("os", "freebsd");
 		if (platform === "windows") params.set("os", "windows");
 		if (force && platform !== "windows") params.set("force", "true");
+		if (ignoreSsl && platform !== "windows") params.set("insecure", "true");
 		const qs = params.toString();
 		return qs ? `${base}?${qs}` : base;
 	};
@@ -260,7 +261,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		const forceInstall = false;
 		const command =
 			platform === "windows"
-				? getWindowsInstallCommand(windowsIgnoreSsl, windowsUseCurl)
+				? getWindowsInstallCommand(ignoreSsl, windowsUseCurl)
 				: `curl ${curlFlags} "${buildInstallUrl(forceInstall)}" -H "X-API-ID: ${createdHost.api_id}" -H "X-API-KEY: ${plaintextApiKey}" | ${getShellCommand(forceInstall)}`;
 		try {
 			if (navigator.clipboard && window.isSecureContext) {
@@ -296,7 +297,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		setPlaintextApiKey(null);
 		setConnectionStage("waiting");
 		setHasNavigated(false);
-		setWindowsIgnoreSsl(false);
+		setIgnoreSsl(settings?.ignore_ssl_self_signed === true);
 		setWindowsUseCurl(false);
 		setError("");
 	};
@@ -571,19 +572,19 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 							. After copying, the wizard will wait for the connection.
 						</p>
 						<ServerUrlCorsWarning enabled={isOpen} />
-						{platform === "windows" && (
-							<div className="flex flex-wrap items-center gap-4">
-								<label className="flex items-center gap-2 cursor-pointer">
-									<input
-										type="checkbox"
-										checked={windowsIgnoreSsl}
-										onChange={(e) => setWindowsIgnoreSsl(e.target.checked)}
-										className="rounded border-secondary-400 text-primary-600 focus:ring-primary-500"
-									/>
-									<span className="text-sm text-secondary-600 dark:text-white">
-										Self-signed certificate (SSL bypass)
-									</span>
-								</label>
+						<div className="flex flex-wrap items-center gap-4">
+							<label className="flex items-center gap-2 cursor-pointer">
+								<input
+									type="checkbox"
+									checked={ignoreSsl}
+									onChange={(e) => setIgnoreSsl(e.target.checked)}
+									className="rounded border-secondary-400 text-primary-600 focus:ring-primary-500"
+								/>
+								<span className="text-sm text-secondary-600 dark:text-white">
+									Self-signed certificate (SSL bypass)
+								</span>
+							</label>
+							{platform === "windows" && (
 								<label className="flex items-center gap-2 cursor-pointer">
 									<input
 										type="checkbox"
@@ -595,17 +596,14 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 										Use curl instead of Invoke-WebRequest (if download fails)
 									</span>
 								</label>
-							</div>
-						)}
+							)}
+						</div>
 						<div className="flex flex-col gap-2">
 							{platform === "windows" ? (
 								<textarea
 									readOnly
-									rows={windowsIgnoreSsl && !windowsUseCurl ? 6 : 2}
-									value={getWindowsInstallCommand(
-										windowsIgnoreSsl,
-										windowsUseCurl,
-									)}
+									rows={ignoreSsl && !windowsUseCurl ? 6 : 2}
+									value={getWindowsInstallCommand(ignoreSsl, windowsUseCurl)}
 									className="w-full px-3 py-2 border-2 border-secondary-300 dark:border-secondary-600 rounded-lg bg-secondary-50 dark:bg-secondary-900 text-xs font-mono break-all resize-none"
 								/>
 							) : (

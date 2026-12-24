@@ -18,7 +18,7 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 	const [showApiKey, setShowApiKey] = useState(false);
 	const [activeTab, setActiveTab] = useState("quick-install");
 	const [forceInstall, setForceInstall] = useState(false);
-	const [windowsIgnoreSsl, setWindowsIgnoreSsl] = useState(false);
+	const [ignoreSsl, setIgnoreSsl] = useState(false);
 	const [windowsUseCurl, setWindowsUseCurl] = useState(false);
 	const [regeneratedCredentials, setRegeneratedCredentials] = useState(null);
 	const [isRegenerating, setIsRegenerating] = useState(false);
@@ -72,9 +72,9 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 		queryFn: () => settingsAPI.get().then((res) => res.data),
 	});
 
-	// Helper function to get curl flags based on settings
+	// -S shows why a download failed, which -s alone hides
 	const getCurlFlags = () => {
-		return settings?.ignore_ssl_self_signed ? "-sk" : "-s";
+		return ignoreSsl ? "-sSk" : "-sS";
 	};
 
 	// Helper function to get the install URL (OS-specific)
@@ -86,6 +86,7 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 			params.set("os", "windows");
 		if (forceInstall && host?.expected_platform !== "windows")
 			params.set("force", "true");
+		if (ignoreSsl && !isWindowsHost) params.set("insecure", "true");
 		const qs = params.toString();
 		return qs ? `${base}?${qs}` : base;
 	};
@@ -100,18 +101,18 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 	const isWindowsHost =
 		host?.expected_platform === "windows" || host?.os_type === "windows";
 
-	// Sync Windows SSL bypass with global setting when it loads
+	// Sync the SSL bypass with global setting when it loads
 	useEffect(() => {
 		if (settings?.ignore_ssl_self_signed !== undefined) {
-			setWindowsIgnoreSsl(settings.ignore_ssl_self_signed);
+			setIgnoreSsl(settings.ignore_ssl_self_signed);
 		}
 	}, [settings?.ignore_ssl_self_signed]);
 
 	const getWindowsInstallCommand = () => {
 		const installUrl = getInstallUrl();
-		const sslBlock = windowsIgnoreSsl ? WINDOWS_SSL_BYPASS : "";
+		const sslBlock = ignoreSsl ? WINDOWS_SSL_BYPASS : "";
 		if (windowsUseCurl) {
-			const curlInsecure = windowsIgnoreSsl ? " -k" : "";
+			const curlInsecure = ignoreSsl ? " -k" : "";
 			return `${sslBlock}curl.exe${curlInsecure} -s -H "X-API-ID: ${effectiveApiId}" -H "X-API-KEY: ${effectiveApiKey}" -o "$env:TEMP\\patchmon-install.ps1" "${installUrl}"; if ($LASTEXITCODE -eq 0) { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force; & "$env:TEMP\\patchmon-install.ps1" } else { Write-Error "curl failed with exit code $LASTEXITCODE" }`;
 		}
 		// -OutFile writes the response bytes straight to disk. Reading
@@ -288,20 +289,20 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 								</div>
 							)}
 
-							{/* Windows options: SSL bypass and curl alternative */}
-							{isWindowsHost && (
-								<div className="mb-3 flex flex-wrap items-center gap-4">
-									<label className="flex items-center gap-2 cursor-pointer">
-										<input
-											type="checkbox"
-											checked={windowsIgnoreSsl}
-											onChange={(e) => setWindowsIgnoreSsl(e.target.checked)}
-											className="rounded border-secondary-400 text-primary-600 focus:ring-primary-500"
-										/>
-										<span className="text-xs md:text-sm text-primary-800 dark:text-primary-200">
-											Self-signed certificate (SSL bypass)
-										</span>
-									</label>
+							{/* SSL bypass, and the curl alternative on Windows */}
+							<div className="mb-3 flex flex-wrap items-center gap-4">
+								<label className="flex items-center gap-2 cursor-pointer">
+									<input
+										type="checkbox"
+										checked={ignoreSsl}
+										onChange={(e) => setIgnoreSsl(e.target.checked)}
+										className="rounded border-secondary-400 text-primary-600 focus:ring-primary-500"
+									/>
+									<span className="text-xs md:text-sm text-primary-800 dark:text-primary-200">
+										Self-signed certificate (SSL bypass)
+									</span>
+								</label>
+								{isWindowsHost && (
 									<label className="flex items-center gap-2 cursor-pointer">
 										<input
 											type="checkbox"
@@ -313,8 +314,8 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 											Use curl instead of Invoke-WebRequest
 										</span>
 									</label>
-								</div>
-							)}
+								)}
+							</div>
 
 							{isApiKeyHash && (
 								<div className="mb-3 p-3 bg-warning-50 dark:bg-warning-900/20 border border-warning-200 dark:border-warning-700 rounded-lg">
@@ -352,7 +353,7 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 								{isWindowsHost ? (
 									<textarea
 										readOnly
-										rows={windowsIgnoreSsl && !windowsUseCurl ? 6 : 2}
+										rows={ignoreSsl && !windowsUseCurl ? 6 : 2}
 										value={
 											isApiKeyHash
 												? "API key not available - click Regenerate above"
