@@ -27,7 +27,11 @@ import ModalPortal from "../../components/ui/ModalPortal";
 import { useToast } from "../../contexts/ToastContext";
 import { formatDate } from "../../utils/api";
 import { buildRunStreamURL, patchingAPI } from "../../utils/patchingApi";
-import { hasExtraDependencies, runMessageNotice } from "../../utils/patchRun";
+import {
+	hasExtraDependencies,
+	runInitiator,
+	runMessageNotice,
+} from "../../utils/patchRun";
 import { RESTART_REQUIRED_BANNER } from "../../utils/windowsPatching";
 
 // Statuses where we should open the live WebSocket stream and show the Stop
