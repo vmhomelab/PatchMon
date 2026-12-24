@@ -38,6 +38,10 @@ export const hostCommandsAPI = {
 		api
 			.post("/host-commands/unblock-update", { host_ids: hostIds, kb })
 			.then((r) => r.data),
+	updateContainer: (containerId) =>
+		api
+			.post(`/docker/containers/${encodeURIComponent(containerId)}/update`)
+			.then((r) => r.data),
 	installedUpdates: (hostId) =>
 		api
 			.get(`/hosts/${encodeURIComponent(hostId)}/installed-updates`)
@@ -59,6 +63,8 @@ export const commandLabel = (command) => {
 			return `Uninstall ${command.kb}${command.block_reinstall ? " and block it" : ""}`;
 		case "unblock_update":
 			return `Allow ${command.kb} again`;
+		case "docker_update":
+			return `Update container ${command.container_name}`;
 		default:
 			return command.kind;
 	}

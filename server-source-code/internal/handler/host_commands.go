@@ -17,6 +17,7 @@ import (
 	"github.com/PatchMon/PatchMon/server-source-code/internal/safeconv"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/store"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -27,6 +28,7 @@ const (
 	uninstallTimeout     = 2 * 60 * 60
 	unblockTimeout       = 30 * 60
 	rebootTimeout        = 5 * 60
+	dockerUpdateTimeout  = 60 * 60
 	defaultRebootDelay   = 30
 	maxRebootDelay       = 60 * 60
 )
@@ -39,10 +41,12 @@ type agentMessenger interface {
 	SendJSON(apiID string, v any) error
 }
 
-// HostCommandsHandler runs PowerShell scripts, restarts and Windows update removals on hosts.
+// HostCommandsHandler runs PowerShell scripts, restarts, Windows update removals and
+// container updates on hosts.
 type HostCommandsHandler struct {
 	commands    *store.HostCommandsStore
 	hosts       *store.HostsStore
+	docker      *store.DockerStore
 	permissions *store.PermissionsStore
 	audit       *store.AuditLogsStore
 	agents      agentMessenger
@@ -50,8 +54,8 @@ type HostCommandsHandler struct {
 }
 
 // NewHostCommandsHandler creates a new host commands handler.
-func NewHostCommandsHandler(commands *store.HostCommandsStore, hosts *store.HostsStore, permissions *store.PermissionsStore, audit *store.AuditLogsStore, agents agentMessenger, log *slog.Logger) *HostCommandsHandler {
-	return &HostCommandsHandler{commands: commands, hosts: hosts, permissions: permissions, audit: audit, agents: agents, log: log}
+func NewHostCommandsHandler(commands *store.HostCommandsStore, hosts *store.HostsStore, docker *store.DockerStore, permissions *store.PermissionsStore, audit *store.AuditLogsStore, agents agentMessenger, log *slog.Logger) *HostCommandsHandler {
+	return &HostCommandsHandler{commands: commands, hosts: hosts, docker: docker, permissions: permissions, audit: audit, agents: agents, log: log}
 }
 
 // commandPermission is what a role needs to start or cancel each kind of command.
@@ -60,6 +64,7 @@ var commandPermission = map[string]func(*models.RolePermission) bool{
 	store.HostCommandReboot:          func(p *models.RolePermission) bool { return p.CanManageHosts },
 	store.HostCommandUninstallUpdate: func(p *models.RolePermission) bool { return p.CanManagePatching },
 	store.HostCommandUnblockUpdate:   func(p *models.RolePermission) bool { return p.CanManagePatching },
+	store.HostCommandDockerUpdate:    func(p *models.RolePermission) bool { return p.CanManageDocker },
 }
 
 func (h *HostCommandsHandler) mayUse(r *http.Request, kind string) bool {
@@ -153,6 +158,28 @@ func (h *HostCommandsHandler) updateCommand(w http.ResponseWriter, r *http.Reque
 	})
 }
 
+// UpdateContainer handles POST /docker/containers/{id}/update.
+func (h *HostCommandsHandler) UpdateContainer(w http.ResponseWriter, r *http.Request) {
+	detail, err := h.docker.GetContainer(r.Context(), chi.URLParam(r, "id"))
+	if errors.Is(err, pgx.ErrNoRows) {
+		Error(w, http.StatusNotFound, "Container not found")
+		return
+	}
+	if err != nil {
+		h.log.Error("host commands: load container", "error", err)
+		Error(w, http.StatusInternalServerError, "Failed to load the container")
+		return
+	}
+	c := detail.Container
+	if c.UpdateStatus != store.ImageStatusUpdateAvailable && c.UpdateStatus != store.ImageStatusRecreateNeeded {
+		Error(w, http.StatusConflict, "No update is known for this container")
+		return
+	}
+	h.create(w, r, []string{c.HostID}, store.NewHostCommand{
+		Kind: store.HostCommandDockerUpdate, ContainerID: c.ContainerID, ContainerName: c.Name, TimeoutSeconds: dockerUpdateTimeout,
+	})
+}
+
 type rejectedHost struct {
 	HostID   string `json:"host_id"`
 	HostName string `json:"host_name,omitempty"`
@@ -186,7 +213,7 @@ func (h *HostCommandsHandler) create(w http.ResponseWriter, r *http.Request, hos
 		reject := func(reason string) {
 			rejected = append(rejected, rejectedHost{HostID: hostID, HostName: host.FriendlyName, Reason: reason})
 		}
-		if !store.IsWindowsOSType(host.OSType) {
+		if c.Kind != store.HostCommandDockerUpdate && !store.IsWindowsOSType(host.OSType) {
 			reject("This function is only available on Windows hosts")
 			continue
 		}
@@ -228,6 +255,10 @@ func (h *HostCommandsHandler) recordAudit(r *http.Request, event string, c store
 		meta["kb"] = c.KB
 		meta["block_reinstall"] = c.BlockReinstall
 	}
+	if c.ContainerID != "" {
+		meta["container_id"] = c.ContainerID
+		meta["container_name"] = c.ContainerName
+	}
 	if c.Script != "" {
 		// The script may hold secrets, so the log only identifies it.
 		sum := sha256.Sum256([]byte(c.Script))
@@ -252,7 +283,7 @@ func (h *HostCommandsHandler) List(w http.ResponseWriter, r *http.Request) {
 	for i, c := range rows {
 		out[i] = map[string]any{
 			"id": c.ID, "host_id": c.HostID, "host_name": c.HostName, "kind": c.Kind, "status": c.Status,
-			"kb": c.Kb, "block_reinstall": c.BlockReinstall, "exit_code": c.ExitCode,
+			"kb": c.Kb, "block_reinstall": c.BlockReinstall, "container_name": c.ContainerName, "exit_code": c.ExitCode,
 			"error_message": c.ErrorMessage, "reboot_required": c.RebootRequired, "triggered_by": c.TriggeredBy,
 			"created_at": pgTimeToISOPtr(c.CreatedAt), "started_at": pgTimeToISOPtr(c.StartedAt), "completed_at": pgTimeToISOPtr(c.CompletedAt),
 		}
@@ -260,8 +291,8 @@ func (h *HostCommandsHandler) List(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, map[string]any{"commands": out})
 }
 
-// Get handles GET /host-commands/{id}. A script and what it printed may hold secrets, so
-// they are only shown to roles that may run scripts.
+// Get handles GET /host-commands/{id}. A script, what it printed and the log lines of a
+// failed container may hold secrets, so only roles that may start such a command see them.
 func (h *HostCommandsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	row, ok := h.load(w, r)
 	if !ok {
@@ -270,12 +301,12 @@ func (h *HostCommandsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	c := row.HostCommand
 	out := map[string]any{
 		"id": c.ID, "host_id": c.HostID, "host_name": row.HostName, "kind": c.Kind, "status": c.Status,
-		"kb": c.Kb, "block_reinstall": c.BlockReinstall, "timeout_seconds": c.TimeoutSeconds, "delay_seconds": c.DelaySeconds,
+		"kb": c.Kb, "block_reinstall": c.BlockReinstall, "container_name": c.ContainerName, "timeout_seconds": c.TimeoutSeconds, "delay_seconds": c.DelaySeconds,
 		"script": c.Script, "output": c.Output, "output_hidden": false,
 		"exit_code": c.ExitCode, "error_message": c.ErrorMessage, "reboot_required": c.RebootRequired, "triggered_by": row.TriggeredBy,
 		"created_at": pgTimeToISOPtr(c.CreatedAt), "started_at": pgTimeToISOPtr(c.StartedAt), "completed_at": pgTimeToISOPtr(c.CompletedAt),
 	}
-	if c.Kind == store.HostCommandPowerShell && !h.mayUse(r, c.Kind) {
+	if (c.Kind == store.HostCommandPowerShell || c.Kind == store.HostCommandDockerUpdate) && !h.mayUse(r, c.Kind) {
 		out["script"], out["output"], out["output_hidden"] = "", "", true
 	}
 	JSON(w, http.StatusOK, out)
@@ -316,6 +347,9 @@ func (h *HostCommandsHandler) Cancel(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case c.Status != store.HostCommandPending && c.Status != store.HostCommandRunning:
 			Error(w, http.StatusConflict, "The command has already ended")
+			return
+		case c.Kind == store.HostCommandDockerUpdate:
+			Error(w, http.StatusConflict, "The update is already running, so it cannot be stopped safely")
 			return
 		case c.Kind != store.HostCommandPowerShell:
 			Error(w, http.StatusConflict, "Windows is already carrying this out, so it cannot be stopped safely")
@@ -374,7 +408,7 @@ func (h *HostCommandsHandler) AgentClaim(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	JSON(w, http.StatusOK, map[string]any{
-		"id": c.ID, "kind": c.Kind, "script": c.Script, "kb": c.Kb, "block_reinstall": c.BlockReinstall,
+		"id": c.ID, "kind": c.Kind, "script": c.Script, "kb": c.Kb, "block_reinstall": c.BlockReinstall, "container_id": c.ContainerID,
 		"timeout_seconds": c.TimeoutSeconds, "delay_seconds": c.DelaySeconds,
 	})
 }

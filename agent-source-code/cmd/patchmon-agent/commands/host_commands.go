@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"patchmon-agent/internal/client"
+	"patchmon-agent/internal/integrations/docker"
 	"patchmon-agent/internal/logutil"
 	"patchmon-agent/internal/packages"
 	"patchmon-agent/pkg/models"
@@ -18,6 +19,7 @@ import (
 
 const (
 	powerShellIntegration = "powershell-enabled"
+	dockerIntegration     = "docker"
 
 	// maxCommandOutput stays below what the server stores for one command.
 	maxCommandOutput     = 480 * 1024
@@ -42,6 +44,7 @@ type hostCommandActions struct {
 	restart    func(ctx context.Context, delay time.Duration, log func(string)) error
 	uninstall  func(ctx context.Context, kb string, block bool, log func(string)) (bool, error)
 	unblock    func(ctx context.Context, kb string, log func(string)) error
+	container  func(ctx context.Context, containerID string, log func(string)) error
 }
 
 var windowsHostCommandActions = hostCommandActions{
@@ -52,6 +55,14 @@ var windowsHostCommandActions = hostCommandActions{
 	},
 	unblock: func(ctx context.Context, kb string, log func(string)) error {
 		return packages.NewUpdateUninstaller(log).Unblock(ctx, kb)
+	},
+}
+
+var dockerHostCommandActions = hostCommandActions{
+	container: func(ctx context.Context, containerID string, log func(string)) error {
+		d := docker.New(logger)
+		defer func() { _ = d.Close() }()
+		return d.UpdateContainer(ctx, containerID, log)
 	},
 }
 
@@ -98,14 +109,21 @@ func runHostCommand(id string) {
 	})
 	stopFlushing := sink.start(commandFlushInterval)
 	var result models.HostCommandOutput
-	if runtime.GOOS == "windows" {
+	switch {
+	case cmd.Kind == models.HostCommandDockerUpdate:
+		result = executeHostCommand(ctx, *cmd, dockerHostCommandActions, sink.Write)
+	case runtime.GOOS == "windows":
 		result = executeHostCommand(ctx, *cmd, windowsHostCommandActions, sink.Write)
-	} else {
+	default:
 		result = models.HostCommandOutput{Stage: models.HostCommandFailed, ErrorMessage: "This command is only available on Windows hosts."}
 	}
 	stopFlushing()
 	result.Output = sink.Output()
 	log.WithField("result", result.Stage).Info("Command finished")
+	if cmd.Kind == models.HostCommandDockerUpdate {
+		reportContainerUpdate(httpClient, id, result)
+		return
+	}
 	sendHostCommandResult(httpClient, id, result)
 
 	if cmd.Kind == models.HostCommandUninstallUpdate || cmd.Kind == models.HostCommandUnblockUpdate {
@@ -113,6 +131,19 @@ func runHostCommand(id string) {
 			log.WithError(err).Warn("Report after the command failed")
 		}
 	}
+}
+
+// reportContainerUpdate sends the new inventory first, so that the replaced container is
+// already listed when the result arrives.
+func reportContainerUpdate(httpClient *client.Client, id string, result models.HostCommandOutput) {
+	started := time.Now()
+	uploadDockerInventory(context.Background())
+	sendHostCommandResult(httpClient, id, result)
+	if time.Since(started) > 10*time.Second {
+		// The server was away, for example because its own container was updated.
+		uploadDockerInventory(context.Background())
+	}
+	go dockerImageCheck.Run(context.Background())
 }
 
 func stopHostCommand(id string) {
@@ -161,6 +192,12 @@ func executeHostCommand(ctx context.Context, cmd models.HostCommand, do hostComm
 		}
 	case models.HostCommandUnblockUpdate:
 		err = do.unblock(ctx, cmd.KB, log)
+	case models.HostCommandDockerUpdate:
+		if !cfgManager.IsIntegrationEnabled(dockerIntegration) {
+			err = errors.New("the Docker integration is not enabled on this host")
+			break
+		}
+		err = do.container(ctx, cmd.ContainerID, log)
 	default:
 		err = errors.New("this agent does not know the command, update the agent")
 	}

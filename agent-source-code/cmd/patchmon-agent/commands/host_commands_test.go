@@ -158,3 +158,22 @@ func TestInstallMetaOnlyReachesServersThatAcceptIt(t *testing.T) {
 		}
 	}
 }
+
+func TestExecuteHostCommandDockerUpdateNeedsIntegration(t *testing.T) {
+	m := withTestConfig(t, "false")
+	var updated []string
+	do := hostCommandActions{container: func(_ context.Context, id string, _ func(string)) error { updated = append(updated, id); return nil }}
+	cmd := models.HostCommand{Kind: models.HostCommandDockerUpdate, ContainerID: "abc"}
+	if err := m.SetIntegrationEnabled(dockerIntegration, false); err != nil {
+		t.Fatal(err)
+	}
+	if out := executeHostCommand(context.Background(), cmd, do, func(string) {}); out.Stage != models.HostCommandFailed || len(updated) != 0 {
+		t.Fatalf("updated = %v, result = %+v", updated, out)
+	}
+	if err := m.SetIntegrationEnabled(dockerIntegration, true); err != nil {
+		t.Fatal(err)
+	}
+	if out := executeHostCommand(context.Background(), cmd, do, func(string) {}); out.Stage != models.HostCommandCompleted || len(updated) != 1 || updated[0] != "abc" {
+		t.Fatalf("updated = %v, result = %+v", updated, out)
+	}
+}

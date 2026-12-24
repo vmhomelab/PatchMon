@@ -69,7 +69,7 @@ const claimHostCommand = `-- name: ClaimHostCommand :one
 UPDATE host_commands
 SET status = 'running', started_at = NOW()
 WHERE id = $1 AND host_id = $2 AND status = 'pending'
-RETURNING id, host_id, kind, status, script, kb, block_reinstall, timeout_seconds, delay_seconds, output, exit_code, error_message, reboot_required, triggered_by_user_id, created_at, started_at, completed_at
+RETURNING id, host_id, kind, status, script, kb, block_reinstall, timeout_seconds, delay_seconds, output, exit_code, error_message, reboot_required, triggered_by_user_id, created_at, started_at, completed_at, container_id, container_name
 `
 
 type ClaimHostCommandParams struct {
@@ -98,6 +98,8 @@ func (q *Queries) ClaimHostCommand(ctx context.Context, arg ClaimHostCommandPara
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.CompletedAt,
+		&i.ContainerID,
+		&i.ContainerName,
 	)
 	return i, err
 }
@@ -153,7 +155,7 @@ SET status = $3,
     reboot_required = $7,
     completed_at = NOW()
 WHERE id = $1 AND host_id = $2 AND status = 'running'
-RETURNING id, host_id, kind, status, script, kb, block_reinstall, timeout_seconds, delay_seconds, output, exit_code, error_message, reboot_required, triggered_by_user_id, created_at, started_at, completed_at
+RETURNING id, host_id, kind, status, script, kb, block_reinstall, timeout_seconds, delay_seconds, output, exit_code, error_message, reboot_required, triggered_by_user_id, created_at, started_at, completed_at, container_id, container_name
 `
 
 type FinishHostCommandParams struct {
@@ -195,12 +197,14 @@ func (q *Queries) FinishHostCommand(ctx context.Context, arg FinishHostCommandPa
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.CompletedAt,
+		&i.ContainerID,
+		&i.ContainerName,
 	)
 	return i, err
 }
 
 const getHostCommand = `-- name: GetHostCommand :one
-SELECT c.id, c.host_id, c.kind, c.status, c.script, c.kb, c.block_reinstall, c.timeout_seconds, c.delay_seconds, c.output, c.exit_code, c.error_message, c.reboot_required, c.triggered_by_user_id, c.created_at, c.started_at, c.completed_at, h.friendly_name AS host_name, h.api_id, u.username AS triggered_by
+SELECT c.id, c.host_id, c.kind, c.status, c.script, c.kb, c.block_reinstall, c.timeout_seconds, c.delay_seconds, c.output, c.exit_code, c.error_message, c.reboot_required, c.triggered_by_user_id, c.created_at, c.started_at, c.completed_at, c.container_id, c.container_name, h.friendly_name AS host_name, h.api_id, u.username AS triggered_by
 FROM host_commands c
 JOIN hosts h ON h.id = c.host_id
 LEFT JOIN users u ON u.id = c.triggered_by_user_id
@@ -235,6 +239,8 @@ func (q *Queries) GetHostCommand(ctx context.Context, id string) (GetHostCommand
 		&i.HostCommand.CreatedAt,
 		&i.HostCommand.StartedAt,
 		&i.HostCommand.CompletedAt,
+		&i.HostCommand.ContainerID,
+		&i.HostCommand.ContainerName,
 		&i.HostName,
 		&i.ApiID,
 		&i.TriggeredBy,
@@ -243,8 +249,8 @@ func (q *Queries) GetHostCommand(ctx context.Context, id string) (GetHostCommand
 }
 
 const insertHostCommand = `-- name: InsertHostCommand :exec
-INSERT INTO host_commands (id, host_id, kind, script, kb, block_reinstall, timeout_seconds, delay_seconds, triggered_by_user_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO host_commands (id, host_id, kind, script, kb, block_reinstall, timeout_seconds, delay_seconds, triggered_by_user_id, container_id, container_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertHostCommandParams struct {
@@ -257,6 +263,8 @@ type InsertHostCommandParams struct {
 	TimeoutSeconds    int32   `json:"timeout_seconds"`
 	DelaySeconds      int32   `json:"delay_seconds"`
 	TriggeredByUserID *string `json:"triggered_by_user_id"`
+	ContainerID       string  `json:"container_id"`
+	ContainerName     string  `json:"container_name"`
 }
 
 func (q *Queries) InsertHostCommand(ctx context.Context, arg InsertHostCommandParams) error {
@@ -270,6 +278,8 @@ func (q *Queries) InsertHostCommand(ctx context.Context, arg InsertHostCommandPa
 		arg.TimeoutSeconds,
 		arg.DelaySeconds,
 		arg.TriggeredByUserID,
+		arg.ContainerID,
+		arg.ContainerName,
 	)
 	return err
 }
@@ -304,7 +314,7 @@ func (q *Queries) ListHostBlockedUpdates(ctx context.Context, hostID string) ([]
 }
 
 const listHostCommands = `-- name: ListHostCommands :many
-SELECT c.id, c.host_id, h.friendly_name AS host_name, c.kind, c.status, c.kb, c.block_reinstall,
+SELECT c.id, c.host_id, h.friendly_name AS host_name, c.kind, c.status, c.kb, c.block_reinstall, c.container_name,
        c.exit_code, c.error_message, c.reboot_required, c.created_at, c.started_at, c.completed_at,
        u.username AS triggered_by
 FROM host_commands c
@@ -328,6 +338,7 @@ type ListHostCommandsRow struct {
 	Status         string           `json:"status"`
 	Kb             string           `json:"kb"`
 	BlockReinstall bool             `json:"block_reinstall"`
+	ContainerName  string           `json:"container_name"`
 	ExitCode       *int64           `json:"exit_code"`
 	ErrorMessage   *string          `json:"error_message"`
 	RebootRequired *bool            `json:"reboot_required"`
@@ -354,6 +365,7 @@ func (q *Queries) ListHostCommands(ctx context.Context, arg ListHostCommandsPara
 			&i.Status,
 			&i.Kb,
 			&i.BlockReinstall,
+			&i.ContainerName,
 			&i.ExitCode,
 			&i.ErrorMessage,
 			&i.RebootRequired,

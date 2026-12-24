@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import UpdateContainerModal, {
+	UpdateContainerButton,
+} from "../components/docker/UpdateContainer";
 import UpdateStatusBadge, {
 	RecreateNeededBadge,
 } from "../components/docker/UpdateStatusBadge";
@@ -78,6 +81,7 @@ const Docker = () => {
 		VALID_UPDATE_FILTERS.includes(urlUpdateStatus) ? urlUpdateStatus : "all",
 	);
 	const [driverFilter, setDriverFilter] = useState("all");
+	const [updateTarget, setUpdateTarget] = useState(null);
 	const [deleteContainerModal, setDeleteContainerModal] = useState(null);
 	const [deleteImageModal, setDeleteImageModal] = useState(null);
 	const [deleteVolumeModal, setDeleteVolumeModal] = useState(null);
@@ -1032,6 +1036,10 @@ const Docker = () => {
 													<ExternalLink className="h-4 w-4" />
 													View
 												</Link>
+												<UpdateContainerButton
+													container={container}
+													onClick={setUpdateTarget}
+												/>
 												<button
 													type="button"
 													onClick={() => setDeleteContainerModal(container)}
@@ -1140,6 +1148,10 @@ const Docker = () => {
 															>
 																<ExternalLink className="h-4 w-4" />
 															</Link>
+															<UpdateContainerButton
+																container={container}
+																onClick={setUpdateTarget}
+															/>
 															<button
 																type="button"
 																onClick={() =>
@@ -2136,6 +2148,13 @@ const Docker = () => {
 						))}
 				</div>
 			</div>
+
+			{updateTarget && (
+				<UpdateContainerModal
+					container={updateTarget}
+					onClose={() => setUpdateTarget(null)}
+				/>
+			)}
 
 			{/* Delete Container Modal */}
 

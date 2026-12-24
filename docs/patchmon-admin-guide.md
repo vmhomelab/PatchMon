@@ -2781,7 +2781,7 @@ Each Docker report from a host replaces that host's containers, volumes and netw
 
 **Module required:** `docker`. Plans without the module show a tier-badge prompt on the Docker tab and the `/docker` routes. Contact your PatchMon administrator to enable it.
 
-**Permission required:** `can_view_hosts` to view the inventory; `can_manage_docker` to delete Docker resources and to run **Check for updates** across the fleet; `can_manage_hosts` to run **Check for updates** on a single host.
+**Permission required:** `can_view_hosts` to view the inventory; `can_manage_docker` to update containers, to delete Docker resources and to run **Check for updates** across the fleet; `can_manage_hosts` to run **Check for updates** on a single host.
 
 ### Getting to the Docker Page
 
@@ -2844,6 +2844,7 @@ Filters:
 
 Actions:
 
+- **Update**: shown when an update is known for the container. See [Updating a Container](#updating-a-container). Requires `can_manage_docker`.
 - **Delete** (trash icon): deletes the container via the agent. Requires `can_manage_docker`. Errors are surfaced in an alert.
 
 #### Images tab
@@ -2930,6 +2931,31 @@ Shows driver, mountpoint, size (when Docker reports it), labels, and options. Th
 #### Network detail: `/docker/networks/:id`
 
 Shows driver, scope, IPAM configuration, and options. The **Containers attached** list shows what's connected to the network.
+
+### Updating a Container {#updating-a-container}
+
+When a container shows **Update available** or **Recreate needed**, users with `can_manage_docker` see an **Update** button in the container list, on the container and image pages, and in the per-host Docker view. The host must be connected and its agent must support this function, so update the agents together with the server.
+
+After you confirm, the agent on the host:
+
+1. Pulls the newest image for the container's tag, using the registry logins already on the host. If the pull fails, the container is not touched, unless a newer image is already on the host. The agent then uses that one.
+2. Stops the container and creates a new one with the same name, settings, volumes and networks. Defaults that came from the old image are replaced by those of the new image.
+3. Waits until the new container passes its health check. A container without a health check has to keep running for 10 seconds.
+4. Removes the old container. If the new one did not come up, the agent removes that instead, starts the old one again, and shows the last log lines of the failed container.
+
+The output appears live. You can close the window; the result stays under **Container updates** in the per-host Docker view.
+
+What to know before you use it:
+
+- **The container is unavailable during the change**, and longer if it takes long to become healthy.
+- **Restoring the old container does not restore its data.** If the new version has already converted a database, the old version may not be able to read it. Back up first.
+- **The tag stays the same.** `postgres:17` gets the newest build of `17`, never `18`. To move to another tag, change it where you define the container.
+- **Dependent containers are recreated too**: those that share the container's network, IPC or PID namespace, take their volumes from it, or link to it. They use the image their tag points at on the host.
+- **Compose projects keep working.** The Compose file is not needed or changed. A later `docker compose up -d` may recreate containers that share another container's network once more.
+- **Old images are not deleted.** Remove them with `docker image prune` when you no longer need them.
+- **The PatchMon server's own container can be updated this way** if its host runs an agent. The page loses its connection until the server is back, and the result appears afterwards.
+
+There is no update for containers that are pinned to a digest, were created from an image ID, were built on the host, were started with `--rm`, are paused, or are managed by Docker Swarm or Kubernetes.
 
 ### Image Update Checks {#image-update-checks}
 
@@ -5021,7 +5047,7 @@ Create, modify and delete hosts, packages, and containers.
 |----------------|-------|--------------------------|
 | `can_manage_hosts` | Manage Hosts | Create / edit / delete hosts, host groups, repositories and integrations |
 | `can_manage_packages` | Manage Packages | Edit package inventory and metadata |
-| `can_manage_docker` | Manage Docker | Delete Docker containers, images, volumes and networks |
+| `can_manage_docker` | Manage Docker | Update Docker containers; delete Docker containers, images, volumes and networks |
 
 #### Operations (Medium-High risk)
 

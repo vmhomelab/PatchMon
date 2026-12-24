@@ -9,6 +9,10 @@ import {
 	Server,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import {
+	ContainerUpdateScope,
+	UpdateContainerButton,
+} from "../../components/docker/UpdateContainer";
 import UpdateStatusBadge, {
 	RecreateNeededBadge,
 } from "../../components/docker/UpdateStatusBadge";
@@ -30,9 +34,7 @@ const Digest = ({ value }) =>
 		<span className="text-secondary-400">-</span>
 	);
 
-const ImageDetail = () => {
-	const { id } = useParams();
-
+const ImageView = ({ id, onUpdate }) => {
 	const { data, isLoading, error } = useQuery({
 		queryKey: ["docker", "image", id],
 		queryFn: async () => {
@@ -440,6 +442,10 @@ const ImageDetail = () => {
 										<span>{hostLabel(container.host_id, container.host)}</span>
 										<UpdateStatusBadge status={container.update_status} />
 									</div>
+									<UpdateContainerButton
+										container={container}
+										onClick={onUpdate}
+									/>
 								</div>
 							))}
 						</div>
@@ -497,13 +503,19 @@ const ImageDetail = () => {
 												<UpdateStatusBadge status={container.update_status} />
 											</td>
 											<td className="px-3 sm:px-4 py-2 whitespace-nowrap text-sm font-medium">
-												<Link
-													to={`/docker/containers/${container.id}`}
-													className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 inline-flex items-center"
-												>
-													View
-													<ExternalLink className="ml-1 h-4 w-4" />
-												</Link>
+												<div className="flex items-center gap-3">
+													<Link
+														to={`/docker/containers/${container.id}`}
+														className="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 inline-flex items-center"
+													>
+														View
+														<ExternalLink className="ml-1 h-4 w-4" />
+													</Link>
+													<UpdateContainerButton
+														container={container}
+														onClick={onUpdate}
+													/>
+												</div>
 											</td>
 										</tr>
 									))}
@@ -585,6 +597,15 @@ const ImageDetail = () => {
 				</div>
 			</div>
 		</div>
+	);
+};
+
+const ImageDetail = () => {
+	const { id } = useParams();
+	return (
+		<ContainerUpdateScope>
+			{(openUpdate) => <ImageView id={id} onUpdate={openUpdate} />}
+		</ContainerUpdateScope>
 	);
 };
 

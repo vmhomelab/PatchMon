@@ -1,6 +1,6 @@
 -- name: InsertHostCommand :exec
-INSERT INTO host_commands (id, host_id, kind, script, kb, block_reinstall, timeout_seconds, delay_seconds, triggered_by_user_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO host_commands (id, host_id, kind, script, kb, block_reinstall, timeout_seconds, delay_seconds, triggered_by_user_id, container_id, container_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: PruneHostCommands :exec
 -- Keeps the newest commands of a host; one still in progress is never removed.
@@ -58,7 +58,7 @@ WHERE (status = 'pending' AND created_at < NOW() - INTERVAL '2 minutes')
    OR (status = 'running' AND started_at < NOW() - make_interval(secs => timeout_seconds) - INTERVAL '10 minutes');
 
 -- name: ListHostCommands :many
-SELECT c.id, c.host_id, h.friendly_name AS host_name, c.kind, c.status, c.kb, c.block_reinstall,
+SELECT c.id, c.host_id, h.friendly_name AS host_name, c.kind, c.status, c.kb, c.block_reinstall, c.container_name,
        c.exit_code, c.error_message, c.reboot_required, c.created_at, c.started_at, c.completed_at,
        u.username AS triggered_by
 FROM host_commands c
