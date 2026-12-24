@@ -1,16 +1,19 @@
 name: Push image to Docker Hub
 
 # Started by hand: Actions > Push image to Docker Hub > Run workflow.
+# A run on the branch dev pushes only the tag dev. Its version counts as a
+# pre-release of the one entered (2.2.7-dev.34), so every dev build is an update
+# for the agents, and so is the real 2.2.7 later.
 # Needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version, e.g. 2.2.0. Agents update only to a higher one.
+        description: Version, e.g. 2.2.0, also for the dev tag. Agents update only to a higher one.
         required: true
         type: string
       latest:
-        description: Also tag it as latest
+        description: Also tag it as latest (ignored on the branch dev)
         type: boolean
         default: true
 
@@ -28,10 +31,22 @@ jobs:
     timeout-minutes: 60
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      VERSION: ${{ inputs.version }}
       LATEST: ${{ inputs.latest }}
     steps:
-      # First, so that a missing or wrong secret fails before the long build.
+      - name: Choose version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Enter a version like 2.2.0. To push the tag dev, run this workflow on the branch dev."
+            exit 1
+          fi
+          if [ "$GITHUB_REF" = "refs/heads/dev" ]; then
+            INPUT_VERSION="$INPUT_VERSION-dev.$GITHUB_RUN_NUMBER"
+          fi
+          echo "VERSION=$INPUT_VERSION" >> "$GITHUB_ENV"
+
+      # Early, so that a missing or wrong secret fails before the long build.
       - name: Check secrets
         env:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -82,8 +97,12 @@ jobs:
           image="$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')/patchmon-server"
           {
             echo "tags<<EOF"
-            echo "$image:$VERSION"
-            if [ "$LATEST" = "true" ]; then echo "$image:latest"; fi
+            if [ "$GITHUB_REF" = "refs/heads/dev" ]; then
+              echo "$image:dev"
+            else
+              echo "$image:$VERSION"
+              if [ "$LATEST" = "true" ]; then echo "$image:latest"; fi
+            fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 

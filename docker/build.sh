@@ -49,8 +49,9 @@ done
 # update that can never satisfy it.
 #
 # Local builds always produce a bare release version. The only deliberate
-# pre-release is the one CI mints for edge images, in
-# .github/actions/release-context.
+# pre-releases are the ones CI mints: for edge images, in
+# .github/actions/release-context, and for the dev tag, in
+# .github/workflows/dockerhub.yml (2.0.3-dev.61).
 if [ -z "$VERSION" ]; then
   VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
 fi
@@ -64,9 +65,9 @@ if [ -z "$VERSION" ]; then
       ./docker/build.sh --version 2.0.3"
 fi
 
-if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$'; then
   die "version '$VERSION' is not MAJOR.MINOR.PATCH. Local builds must pass a bare
-  release version; edge pre-releases like 2.0.3-rc.61 are minted by CI only."
+  release version; pre-releases like 2.0.3-rc.61 are minted by CI only."
 fi
 
 echo "==> Version: $VERSION"
