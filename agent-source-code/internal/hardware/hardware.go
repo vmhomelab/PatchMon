@@ -135,16 +135,34 @@ func newDiskInfo(partition disk.PartitionStat, usage *disk.UsageStat) models.Dis
 	}
 }
 
+// mergePartitions adds the partitions that fixed does not list yet. A drive without
+// a medium comes without a mount point and is left out.
+func mergePartitions(fixed, partitions []disk.PartitionStat) []disk.PartitionStat {
+	merged := slices.Clone(fixed)
+	for _, p := range partitions {
+		known := slices.ContainsFunc(fixed, func(f disk.PartitionStat) bool { return f.Mountpoint == p.Mountpoint })
+		if p.Mountpoint != "" && !known {
+			merged = append(merged, p)
+		}
+	}
+	return merged
+}
+
 // getDiskDetails gets disk information
 func (m *Manager) getDiskDetails() []models.DiskInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	fixed, err := fixedDrives()
+	if err != nil {
+		m.logger.WithError(err).Warn("Failed to get the local drives")
+	}
 	partitions, err := disk.PartitionsWithContext(ctx, false) // false for physical devices only
 	if err != nil {
-		m.logger.WithError(err).Warn("Failed to get disk partitions")
-		return []models.DiskInfo{}
+		// The error can cover a single drive, so keep what was found.
+		m.logger.WithError(err).Warn("Failed to get all disk partitions")
 	}
+	partitions = mergePartitions(fixed, partitions)
 
 	// Use non-nil slice so JSON encodes as [] instead of null when no disks are found
 	// (e.g. overlay root, all partitions filtered, or Usage fails on all)
@@ -162,9 +180,15 @@ func (m *Manager) getDiskDetails() []models.DiskInfo {
 			continue
 		}
 
-		usage, err := disk.UsageWithContext(ctx, partition.Mountpoint)
+		usage, err := disk.UsageWithContext(ctx, usagePath(partition.Mountpoint))
 		if err != nil {
 			m.logger.WithError(err).WithField("mountpoint", partition.Mountpoint).Warn("Failed to get disk usage")
+			continue
+		}
+
+		// A volume without a size has no percentage either: on Windows it is NaN,
+		// which JSON cannot carry, so the whole report would fail.
+		if usage.Total == 0 {
 			continue
 		}
 

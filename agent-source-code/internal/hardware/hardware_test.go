@@ -2,6 +2,7 @@ package hardware
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/shirou/gopsutil/v4/disk"
@@ -106,6 +107,30 @@ func TestNewDiskInfo_WireShape(t *testing.T) {
 			}
 			if string(got) != c.want {
 				t.Errorf("got  %s\nwant %s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestMergePartitions(t *testing.T) {
+	at := func(mountpoints ...string) (ps []disk.PartitionStat) {
+		for _, m := range mountpoints {
+			ps = append(ps, disk.PartitionStat{Mountpoint: m})
+		}
+		return ps
+	}
+	cases := []struct {
+		name                    string
+		fixed, partitions, want []disk.PartitionStat
+	}{
+		{"nothing from gopsutil", at("C:"), nil, at("C:")},
+		{"empty DVD drive and a mounted folder", at("C:"), at("C:", "", `C:\data\`), at("C:", `C:\data\`)},
+		{"no fixed drives outside Windows", nil, at("/", "/home"), at("/", "/home")},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := mergePartitions(c.fixed, c.partitions); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
 	}
