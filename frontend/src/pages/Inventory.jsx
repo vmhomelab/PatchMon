@@ -66,8 +66,13 @@ const StatusBadge = ({ item }) => {
 	);
 };
 
-const StatCard = ({ icon: Icon, label, value }) => (
-	<div className="card p-4 flex items-center">
+const StatCard = ({ icon: Icon, label, value, active, ...props }) => (
+	<button
+		type="button"
+		aria-pressed={active}
+		className={`card p-4 flex items-center text-left w-full cursor-pointer hover:shadow-card-hover dark:hover:shadow-card-hover-dark transition-shadow duration-200 ${active ? "outline outline-2 outline-primary-500" : ""}`}
+		{...props}
+	>
 		<Icon className="h-5 w-5 text-primary-600 mr-2 flex-shrink-0" />
 		<div>
 			<p className="text-sm text-secondary-500 dark:text-white">{label}</p>
@@ -75,7 +80,7 @@ const StatCard = ({ icon: Icon, label, value }) => (
 				{value ?? "-"}
 			</p>
 		</div>
-	</div>
+	</button>
 );
 
 const Inventory = () => {
@@ -133,6 +138,24 @@ const Inventory = () => {
 	useEffect(() => {
 		if (data && page > totalPages) setPage(totalPages);
 	}, [data, page, totalPages]);
+
+	const clearHostFilter = () =>
+		setSearchParams(
+			(prev) => {
+				const next = new URLSearchParams(prev);
+				next.delete("host");
+				return next;
+			},
+			{ replace: true },
+		);
+
+	const showAll = () => {
+		setSearchTerm("");
+		setSearch("");
+		setPlatform("");
+		setOutdated(false);
+		if (hostFilter) clearHostFilter();
+	};
 
 	const handleSort = (key) =>
 		setSort((prev) => ({
@@ -205,17 +228,38 @@ const Inventory = () => {
 			</div>
 
 			<div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6 flex-shrink-0">
-				<StatCard icon={Boxes} label="Programs" value={totals?.programs} />
+				<StatCard
+					icon={Boxes}
+					label="Programs"
+					value={totals?.programs}
+					onClick={() => setSort({ key: "name", dir: "asc" })}
+					title="Sort by program"
+				/>
 				<StatCard
 					icon={Package}
 					label="Installations"
 					value={totals?.installations}
+					onClick={showAll}
+					title="Clear all filters"
 				/>
-				<StatCard icon={Server} label="Hosts" value={totals?.hosts} />
+				<StatCard
+					icon={Server}
+					label="Hosts"
+					value={totals?.hosts}
+					onClick={() => setSort({ key: "host", dir: "asc" })}
+					title="Sort by host"
+				/>
 				<StatCard
 					icon={Clock}
 					label="Updates available"
 					value={totals?.outdated}
+					active={outdated}
+					onClick={() => setOutdated((prev) => !prev)}
+					title={
+						outdated
+							? "Show software without updates too"
+							: "Show only software with updates"
+					}
 				/>
 			</div>
 
@@ -235,16 +279,7 @@ const Inventory = () => {
 					{hostFilter && (
 						<button
 							type="button"
-							onClick={() =>
-								setSearchParams(
-									(prev) => {
-										const next = new URLSearchParams(prev);
-										next.delete("host");
-										return next;
-									},
-									{ replace: true },
-								)
-							}
+							onClick={clearHostFilter}
 							className="flex items-center gap-2 px-3 py-2 text-sm bg-primary-50 dark:bg-primary-900 border border-primary-200 dark:border-primary-700 rounded-md text-primary-700 dark:text-primary-300"
 							title="Show all hosts"
 						>

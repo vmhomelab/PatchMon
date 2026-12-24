@@ -95,6 +95,44 @@ describe("Inventory", () => {
 		);
 	});
 
+	it("filters and sorts from the stat cards", async () => {
+		renderPage("/inventory?host=h1");
+		await screen.findAllByText("7-Zip");
+		const card = (name) => screen.getByRole("button", { name });
+		const lastCall = () => list.mock.lastCall[0];
+
+		fireEvent.click(card(/^Updates available/));
+		await waitFor(() => expect(lastCall()).toMatchObject({ outdated: true }));
+		expect(card(/^Updates available/)).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByLabelText("Only with updates")).toBeChecked();
+
+		fireEvent.click(card(/^Hosts/));
+		await waitFor(() =>
+			expect(lastCall()).toMatchObject({ sort: "host", outdated: true }),
+		);
+		fireEvent.click(card(/^Programs/));
+		await waitFor(() => expect(lastCall()).toMatchObject({ sort: "name" }));
+
+		fireEvent.change(screen.getByLabelText("Search the inventory"), {
+			target: { value: "zip" },
+		});
+		await waitFor(() => expect(lastCall()).toMatchObject({ search: "zip" }));
+		fireEvent.click(card(/^Installations/));
+		await waitFor(() =>
+			expect(lastCall()).toEqual({
+				sort: "name",
+				dir: "asc",
+				page: 1,
+				limit: 50,
+			}),
+		);
+		expect(screen.getByLabelText("Search the inventory")).toHaveValue("");
+
+		fireEvent.click(card(/^Updates available/));
+		fireEvent.click(card(/^Updates available/));
+		expect(screen.getByLabelText("Only with updates")).not.toBeChecked();
+	});
+
 	it("hides the export without can_export_data", async () => {
 		auth.canExport = false;
 		renderPage();

@@ -1324,7 +1324,7 @@ From there, you can drill into individual packages, set up a patch run, or narro
 | **Status** | Up to date, update available, or security update. |
 | **Source** | The repository, where known. |
 
-Search covers name, version, publisher and host. Filter by operating system or by **Only with updates**, and click a column heading to sort. **Export CSV** downloads every row that matches the filters, not only the current page.
+Search covers name, version, publisher and host. Filter by operating system or by **Only with updates**, and click a column heading to sort. The cards at the top are shortcuts: **Updates available** turns the update filter on and off, **Installations** clears every filter, and **Programs** and **Hosts** sort the list by name or by host. **Export CSV** downloads every row that matches the filters, not only the current page.
 
 About the install date:
 
