@@ -4,7 +4,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Inventory from "../../pages/Inventory";
 import InventoryHost from "../../pages/InventoryHost";
-import { dashboardAPI, formatInstallDate, inventoryAPI } from "../../utils/api";
+import {
+	alertsAPI,
+	dashboardAPI,
+	formatInstallDate,
+	inventoryAPI,
+} from "../../utils/api";
 
 const auth = vi.hoisted(() => ({ canExport: true, canViewHosts: true }));
 vi.mock("../../contexts/AuthContext", () => ({
@@ -178,10 +183,22 @@ describe("Inventory hosts", () => {
 				total: 1,
 			},
 		});
+		vi.spyOn(alertsAPI, "getAlertConfigByType").mockResolvedValue({
+			data: { data: {} },
+		});
 		vi.spyOn(dashboardAPI, "getHostDetail").mockResolvedValue({
 			data: {
 				...HOST,
-				disk_details: [{ name: "C:", mountpoint: "C:", size: "99.00GB" }],
+				disk_details: [
+					{
+						name: "C:",
+						mountpoint: "C:",
+						size: "99.00GB",
+						usedPercent: 48.5,
+						totalBytes: 106300440576,
+						freeBytes: 54975581388,
+					},
+				],
 				network_interfaces: [
 					{
 						name: "Ethernet",
@@ -209,7 +226,7 @@ describe("Inventory hosts", () => {
 		expect(row).toHaveTextContent("2 with updates");
 
 		fireEvent.click(link);
-		expect(await screen.findByText("99.00GB")).toBeInTheDocument();
+		expect(await screen.findByText(/free of/)).toBeInTheDocument();
 		expect(screen.getByText("aa:bb:cc:00:00:06")).toBeInTheDocument();
 		expect(screen.getByText("10.0.0.6/24")).toBeInTheDocument();
 		expect((await screen.findAllByText("7-Zip")).length).toBeGreaterThan(0);
