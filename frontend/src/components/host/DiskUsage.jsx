@@ -1,4 +1,4 @@
-import { AlertTriangle, HardDrive } from "lucide-react";
+import { AlertTriangle, Disc, HardDrive } from "lucide-react";
 import {
 	diskUsageLevel,
 	formatDiskBytes,
@@ -38,30 +38,41 @@ export const DiskUsageBadge = ({ percent, threshold }) => {
 	);
 };
 
+const volumeLabel = (disk) => disk.mountpoint || disk.name || "";
+
+/** A read-only volume, such as a CD-ROM, is always full, so it gets no usage bar. */
 const Volume = ({ disk, index, threshold }) => {
 	const known = typeof disk.usedPercent === "number";
-	const level =
-		known && !disk.readOnly
-			? diskUsageLevel(disk.usedPercent, threshold)
-			: "ok";
+	const level = known ? diskUsageLevel(disk.usedPercent, threshold) : "ok";
+	const Icon = disk.readOnly ? Disc : HardDrive;
 	return (
 		<div className="bg-secondary-50 dark:bg-secondary-700 p-3 rounded-lg">
 			<div className="flex items-center gap-2 mb-2">
-				<HardDrive className="h-4 w-4 shrink-0 text-secondary-500" />
+				<Icon className="h-4 w-4 shrink-0 text-secondary-500" />
 				<span
 					className="font-medium text-secondary-900 dark:text-white text-sm truncate"
 					title={disk.mountpoint}
 				>
-					{disk.mountpoint || disk.name || `Disk ${index + 1}`}
+					{volumeLabel(disk) || `Disk ${index + 1}`}
 				</span>
-				{level === "full" && (
+				{disk.readOnly && (
+					<span className="badge ml-auto shrink-0 bg-secondary-200 text-secondary-700 dark:bg-secondary-600 dark:text-secondary-200">
+						Read-only
+					</span>
+				)}
+				{level === "full" && !disk.readOnly && (
 					<span className={`badge gap-1 ml-auto shrink-0 ${BADGE_COLORS.full}`}>
 						<AlertTriangle className="h-3 w-3" />
 						Low space
 					</span>
 				)}
 			</div>
-			{known ? (
+			{known && disk.readOnly && (
+				<p className="text-xs text-secondary-600 dark:text-white">
+					Size: {formatDiskBytes(disk.totalBytes)}
+				</p>
+			)}
+			{known && !disk.readOnly && (
 				<>
 					<div className="flex justify-between gap-2 text-xs text-secondary-600 dark:text-white mb-1">
 						<span>
@@ -79,12 +90,11 @@ const Volume = ({ disk, index, threshold }) => {
 						/>
 					</div>
 				</>
-			) : (
-				disk.size && (
-					<p className="text-xs text-secondary-600 dark:text-white">
-						Size: {disk.size}
-					</p>
-				)
+			)}
+			{!known && disk.size && (
+				<p className="text-xs text-secondary-600 dark:text-white">
+					Size: {disk.size}
+				</p>
 			)}
 			{disk.mountpoint && disk.name && disk.name !== disk.mountpoint && (
 				<p
@@ -92,17 +102,17 @@ const Volume = ({ disk, index, threshold }) => {
 					title={disk.name}
 				>
 					{disk.name}
-					{disk.readOnly && " (read-only)"}
 				</p>
 			)}
 		</div>
 	);
 };
 
-/** Volume list for the host page, fullest first. */
+/** Volume list for the host page, in alphabetical order. */
 export const DiskUsageList = ({ disks, threshold, className }) => {
-	const rank = (d) => (d.readOnly ? -1 : (d.usedPercent ?? -1));
-	const sorted = [...disks].sort((a, b) => rank(b) - rank(a));
+	const sorted = [...disks].sort((a, b) =>
+		volumeLabel(a).localeCompare(volumeLabel(b), undefined, { numeric: true }),
+	);
 	return (
 		<div className={className}>
 			{sorted.map((disk, index) => (

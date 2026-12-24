@@ -1346,7 +1346,7 @@ Click a host to see everything PatchMon knows about it on one page:
 
 - **Operating system:** version, architecture, kernel, hostname and uptime.
 - **Hardware:** CPU model and cores, RAM and swap.
-- **Disks:** every mounted file system with its size and usage, fullest first.
+- **Disks:** every mounted file system with its size and usage, in alphabetical order. Read-only volumes such as CD-ROMs show only their size. Windows agents from before the disk usage display was added do not report that a volume is read-only, so their CD-ROMs show as full until the agent is updated.
 - **Network:** IP, gateway, DNS servers, and each interface with its MAC and IP addresses.
 - **Installed software:** the Software list for this host only, with the same search, sorting and CSV export.
 

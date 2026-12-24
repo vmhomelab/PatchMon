@@ -41,22 +41,25 @@ describe("disk usage helpers", () => {
 });
 
 describe("DiskUsageList", () => {
-	it("lists the fullest volume first and marks only full writable volumes", () => {
+	it("lists volumes alphabetically and shows read-only ones without usage", () => {
 		render(
 			<DiskUsageList
 				disks={[
-					disk("media", 100, { readOnly: true }),
-					disk("root", 40),
-					disk("var", 95),
+					disk("E:", 95),
+					disk("D:", 100, { readOnly: true }),
+					disk("C:", 40),
 				]}
 				threshold={90}
 			/>,
 		);
-		expect(
-			screen.getAllByText(/^(media|root|var)$/).map((el) => el.textContent),
-		).toEqual(["var", "root", "media"]);
+		expect(screen.getAllByText(/^[C-E]:$/).map((el) => el.textContent)).toEqual(
+			["C:", "D:", "E:"],
+		);
 		expect(screen.getAllByText("Low space")).toHaveLength(1);
 		expect(screen.getByText("5.0 GB free of 100 GB")).toBeInTheDocument();
+		expect(screen.getByText("Read-only")).toBeInTheDocument();
+		expect(screen.getByText("Size: 100 GB")).toBeInTheDocument();
+		expect(screen.queryByText("100%")).not.toBeInTheDocument();
 	});
 
 	it("shows the raw size when the usage is unknown", () => {
