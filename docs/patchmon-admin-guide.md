@@ -1346,7 +1346,7 @@ Click a host to see everything PatchMon knows about it on one page:
 
 - **Operating system:** version, architecture, kernel, hostname and uptime.
 - **Hardware:** CPU model and cores, RAM and swap.
-- **Disks:** every mounted file system with its size.
+- **Disks:** every mounted file system with its size and usage, fullest first.
 - **Network:** IP, gateway, DNS servers, and each interface with its MAC and IP addresses.
 - **Installed software:** the Software list for this host only, with the same search, sorting and CSV export.
 

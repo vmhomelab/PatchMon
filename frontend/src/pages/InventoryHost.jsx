@@ -10,7 +10,9 @@ import {
 	RefreshCw,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { DiskUsageList } from "../components/host/DiskUsage";
 import SoftwareInventory from "../components/inventory/SoftwareInventory";
+import { useDiskThreshold } from "../hooks/useDiskThreshold";
 import { usePageRefresh } from "../hooks/usePageRefresh";
 import {
 	dashboardAPI,
@@ -91,6 +93,7 @@ const InventoryHost = () => {
 		queryFn: () =>
 			dashboardAPI.getHostDetail(hostId, { limit: 1 }).then((r) => r.data),
 	});
+	const diskThreshold = useDiskThreshold();
 	const { refresh, isRefreshing } = usePageRefresh(REFRESH_KEYS);
 
 	const back = (
@@ -194,15 +197,11 @@ const InventoryHost = () => {
 				{disks.length === 0 ? (
 					<Empty>This host has not reported any disks.</Empty>
 				) : (
-					<Table head={["Device", "Mounted at", "Size"]}>
-						{disks.map((disk) => (
-							<tr key={`${disk.name}:${disk.mountpoint}`}>
-								<td className="pr-4 py-2 font-medium">{disk.name || "-"}</td>
-								<td className="pr-4 py-2">{disk.mountpoint || "-"}</td>
-								<td className="pr-4 py-2">{disk.size || "-"}</td>
-							</tr>
-						))}
-					</Table>
+					<DiskUsageList
+						disks={disks}
+						threshold={diskThreshold}
+						className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"
+					/>
 				)}
 			</Section>
 
