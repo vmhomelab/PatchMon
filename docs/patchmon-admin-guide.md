@@ -2893,6 +2893,8 @@ Filters:
 Actions:
 
 - **Update**: shown when an update is known for the container. See [Updating a Container](#updating-a-container). Requires `can_manage_docker`.
+- **Update several**: shown next to the search field when an update is known for at least one listed container. See [Updating Several Containers](#updating-several-containers). Requires `can_manage_docker`.
+- **Auto on / Auto off**: switches automatic updates for this container. See [Automatic Container Updates](#automatic-container-updates). Requires `can_manage_docker`.
 - **Delete** (trash icon): deletes the container via the agent. Requires `can_manage_docker`. Errors are surfaced in an alert.
 
 #### Images tab
@@ -3000,10 +3002,32 @@ What to know before you use it:
 - **The tag stays the same.** `postgres:17` gets the newest build of `17`, never `18`. To move to another tag, change it where you define the container.
 - **Dependent containers are recreated too**: those that share the container's network, IPC or PID namespace, take their volumes from it, or link to it. They use the image their tag points at on the host.
 - **Compose projects keep working.** The Compose file is not needed or changed. A later `docker compose up -d` may recreate containers that share another container's network once more.
-- **Old images are not deleted.** Remove them with `docker image prune` when you no longer need them.
+- **The replaced image is deleted** after a successful update unless you clear **Delete the replaced image**. PatchMon only deletes the image that this update replaced, and keeps it when any container, running or stopped, still uses it, when it has another tag, or when it is also known under another repository. The output says which image was deleted or why it was kept. Images left over from earlier updates are not touched; remove those with `docker image prune`.
 - **The PatchMon server's own container can be updated this way** if its host runs an agent. The page loses its connection until the server is back, and the result appears afterwards.
 
 There is no update for containers that are pinned to a digest, were created from an image ID, were built on the host, were started with `--rm`, are paused, or are managed by Docker Swarm or Kubernetes.
+
+### Updating Several Containers {#updating-several-containers}
+
+**Update several** on the **Containers** tab and in the per-host Docker view opens a list of the containers with a known update. On the **Containers** tab, the search field and the status filter also narrow this list. Select up to 100 containers, or **Select all**, and confirm. The dialog then shows the progress of each container; click one to see its output.
+
+Every container is updated on its own, exactly as described above: if one fails, its previous version is restored and the others continue. A host replaces one container at a time and pulls up to three images at once. Different hosts work at the same time. Containers on hosts that are offline are listed as not started.
+
+### Automatic Container Updates {#automatic-container-updates}
+
+Automatic updates are off for every container until you switch them on with **Auto off** in the container list, on the container's page or in the per-host Docker view. The setting belongs to the container's name on that host, so it stays when the container is recreated, and also applies to a new container that gets the same name.
+
+**Automatic updates** at the top of the `/docker` page sets when they run: every day, on weekdays of your choice, or once a month, at a time in the organization timezone. The default is every day at 04:00. The dialog also lists the containers that are switched on and what happened last time, and has the setting **Delete replaced images** (on by default, with the same limits as for a manual update).
+
+At that time, PatchMon updates the containers with a known update from the last [image update check](#image-update-checks). What to know:
+
+- **A version that failed is not tried again.** When a new version does not come up, the previous one is restored and the switch turns yellow. The container is updated automatically again once the tag points at a newer image. To retry the same version, update the container by hand, or switch **Auto** off and on. A failure before the container was touched, such as a registry that cannot be reached, is tried again next time.
+- **Skipped until the next time**: containers on hosts that are offline, containers that are not running, and containers whose last update check failed. If the server was off for more than an hour past the set time, all of them wait for the next time.
+- **There is no backup.** Do not switch this on for databases and other containers whose data you could not restore.
+- **A failed automatic update raises the event** `container_auto_update_failed`, which you can route to a notification channel.
+- **Agents must be from the same release as the server or newer.** An older one refuses and answers that the command is only available on Windows, or that it does not know the command.
+
+The results are listed under **Container updates** in the per-host Docker view.
 
 ### Image Update Checks {#image-update-checks}
 
@@ -3870,6 +3894,7 @@ The following alert types fire from the server code in 2.0. Each can be individu
 | `container_stopped` | docker | A tracked Docker container stops unexpectedly |
 | `container_started` | docker | A previously-stopped container starts again |
 | `container_image_update_available` | docker | An image update check finds that the registry has a different image for a tag on the host. Raised once per host and image |
+| `container_auto_update_failed` | docker | An [automatic container update](#automatic-container-updates) fails |
 | `ssh_session_started` | remote_access | A user opens a web SSH session to a host |
 | `rdp_session_started` | remote_access | A user opens a web RDP session to a host |
 | `user_login` | system | A user signs in |

@@ -155,6 +155,23 @@ type ComplianceScan struct {
 	UpdatedAt     pgtype.Timestamp `json:"updated_at"`
 }
 
+type ContainerAutoUpdate struct {
+	HostID        string           `json:"host_id"`
+	ContainerName string           `json:"container_name"`
+	FailedImageID string           `json:"failed_image_id"`
+	CreatedAt     pgtype.Timestamp `json:"created_at"`
+}
+
+type ContainerAutoUpdateSetting struct {
+	ID              bool             `json:"id"`
+	CronExpr        string           `json:"cron_expr"`
+	Timezone        string           `json:"timezone"`
+	RemoveOldImages bool             `json:"remove_old_images"`
+	NextRunAt       pgtype.Timestamp `json:"next_run_at"`
+	LastRunAt       pgtype.Timestamp `json:"last_run_at"`
+	LastResult      []byte           `json:"last_result"`
+}
+
 type DashboardLayout struct {
 	UserID        string           `json:"user_id"`
 	StatsColumns  int32            `json:"stats_columns"`
@@ -371,6 +388,8 @@ type HostCommand struct {
 	CompletedAt       pgtype.Timestamp `json:"completed_at"`
 	ContainerID       string           `json:"container_id"`
 	ContainerName     string           `json:"container_name"`
+	RemoveOldImage    bool             `json:"remove_old_image"`
+	SkipImageID       string           `json:"skip_image_id"`
 }
 
 type HostGroup struct {

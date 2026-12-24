@@ -44,7 +44,7 @@ type hostCommandActions struct {
 	restart    func(ctx context.Context, delay time.Duration, log func(string)) error
 	uninstall  func(ctx context.Context, kb string, block bool, log func(string)) (bool, error)
 	unblock    func(ctx context.Context, kb string, log func(string)) error
-	container  func(ctx context.Context, containerID string, log func(string)) error
+	container  func(ctx context.Context, containerID string, opts docker.UpdateOptions, log func(string)) (failedImageID string, err error)
 }
 
 var windowsHostCommandActions = hostCommandActions{
@@ -61,10 +61,10 @@ var windowsHostCommandActions = hostCommandActions{
 var unixHostCommandActions = hostCommandActions{restart: scheduleUnixRestart}
 
 var dockerHostCommandActions = hostCommandActions{
-	container: func(ctx context.Context, containerID string, log func(string)) error {
+	container: func(ctx context.Context, containerID string, opts docker.UpdateOptions, log func(string)) (string, error) {
 		d := docker.New(logger)
 		defer func() { _ = d.Close() }()
-		return d.UpdateContainer(ctx, containerID, log)
+		return d.UpdateContainer(ctx, containerID, opts, log)
 	},
 }
 
@@ -112,7 +112,7 @@ func runHostCommand(id string) {
 	stopFlushing := sink.start(commandFlushInterval)
 	var result models.HostCommandOutput
 	switch {
-	case cmd.Kind == models.HostCommandDockerUpdate:
+	case cmd.IsContainerUpdate():
 		result = executeHostCommand(ctx, *cmd, dockerHostCommandActions, sink.Write)
 	case runtime.GOOS == "windows":
 		result = executeHostCommand(ctx, *cmd, windowsHostCommandActions, sink.Write)
@@ -124,7 +124,7 @@ func runHostCommand(id string) {
 	stopFlushing()
 	result.Output = sink.Output()
 	log.WithField("result", result.Stage).Info("Command finished")
-	if cmd.Kind == models.HostCommandDockerUpdate {
+	if cmd.IsContainerUpdate() {
 		reportContainerUpdate(httpClient, id, result)
 		return
 	}
@@ -147,7 +147,7 @@ func reportContainerUpdate(httpClient *client.Client, id string, result models.H
 		// The server was away, for example because its own container was updated.
 		uploadDockerInventory(context.Background())
 	}
-	go dockerImageCheck.Run(context.Background())
+	containerUpdateCheck.Trigger()
 }
 
 func stopHostCommand(id string) {
@@ -196,12 +196,14 @@ func executeHostCommand(ctx context.Context, cmd models.HostCommand, do hostComm
 		}
 	case models.HostCommandUnblockUpdate:
 		err = do.unblock(ctx, cmd.KB, log)
-	case models.HostCommandDockerUpdate:
+	case models.HostCommandDockerUpdate, models.HostCommandDockerAutoUpdate:
 		if !cfgManager.IsIntegrationEnabled(dockerIntegration) {
 			err = errors.New("the Docker integration is not enabled on this host")
 			break
 		}
-		err = do.container(ctx, cmd.ContainerID, log)
+		out.FailedImageID, err = do.container(ctx, cmd.ContainerID, docker.UpdateOptions{
+			RemoveOldImage: cmd.RemoveOldImage, SkipImageID: cmd.SkipImageID,
+		}, log)
 	default:
 		err = errors.New("this agent does not know the command, update the agent")
 	}

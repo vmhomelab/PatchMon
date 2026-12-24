@@ -8,6 +8,7 @@ import {
 	Server,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import AutoUpdateToggle from "../../components/docker/AutoUpdateToggle";
 import {
 	ContainerUpdateScope,
 	UpdateContainerButton,
@@ -111,7 +112,8 @@ const ContainerView = ({ id, onUpdate }) => {
 							Container ID: {container.container_id.substring(0, 12)}
 						</p>
 					</div>
-					<div className="ml-auto pl-4">
+					<div className="ml-auto pl-4 flex flex-wrap items-center justify-end gap-3">
+						<AutoUpdateToggle container={container} />
 						<UpdateContainerButton
 							container={{ ...container, host_id: container.host?.id }}
 							onClick={onUpdate}

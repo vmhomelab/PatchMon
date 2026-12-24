@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 const (
 	oldImageID = "sha256:old"
 	newImageID = "sha256:new"
+	testDigest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 )
 
 // fakeDocker holds containers by ID. Methods it does not override panic.
@@ -34,6 +36,10 @@ type fakeDocker struct {
 	pullErr    error
 	failNew    string // name of a container whose replacement exits at once
 	created    []client.ContainerCreateOptions
+	removed    []string // images
+	opts       UpdateOptions
+	replaced   sync.Map
+	failedID   string // image the last update reported as failed
 }
 
 func (f *fakeDocker) get(id string) (*container.InspectResponse, error) {
@@ -64,8 +70,8 @@ func (f *fakeDocker) ContainerInspect(_ context.Context, id string, _ client.Con
 
 func (f *fakeDocker) ContainerList(context.Context, client.ContainerListOptions) (client.ContainerListResult, error) {
 	var out client.ContainerListResult
-	for id := range f.containers {
-		out.Items = append(out.Items, container.Summary{ID: id})
+	for id, c := range f.containers {
+		out.Items = append(out.Items, container.Summary{ID: id, ImageID: c.Image})
 	}
 	return out, nil
 }
@@ -134,6 +140,14 @@ func (f *fakeDocker) ImagePull(context.Context, string, client.ImagePullOptions)
 	return nil, f.pullErr
 }
 
+func (f *fakeDocker) ImageRemove(_ context.Context, id string, o client.ImageRemoveOptions) (client.ImageRemoveResult, error) {
+	if o.Force {
+		return client.ImageRemoveResult{}, errors.New("images must not be removed by force")
+	}
+	f.removed = append(f.removed, id)
+	return client.ImageRemoveResult{}, nil
+}
+
 func fakeContainer(id, name, img string, running bool) *container.InspectResponse {
 	return &container.InspectResponse{
 		ID: id, Name: "/" + name, Image: oldImageID,
@@ -162,13 +176,20 @@ func newFakeDocker() *fakeDocker {
 	}
 }
 
+func (f *fakeDocker) setOld(img image.InspectResponse) {
+	img.ID, img.Config = oldImageID, &v1.DockerOCIImageConfig{}
+	f.images[oldImageID] = img
+}
+
 func runUpdate(f *fakeDocker, id string) (string, error) {
 	var log strings.Builder
 	u := &containerUpdater{
 		api: f, log: func(s string) { log.WriteString(s + "\n") }, hostname: "agenthost",
 		auth: func(context.Context, string, string) string { return "" }, settle: time.Millisecond, poll: time.Millisecond,
+		opts: f.opts, replaced: &f.replaced,
 	}
-	err := u.update(context.Background(), id)
+	var err error
+	f.failedID, err = u.update(context.Background(), id)
 	return log.String(), err
 }
 
@@ -190,6 +211,8 @@ func TestUpdateRestoresEverythingOnFailure(t *testing.T) {
 		_, err := runUpdate(f, "web1")
 		require.ErrorContains(t, err, "exit code 7")
 		require.ErrorContains(t, err, "The previous version was restored")
+		assert.Equal(t, newImageID, f.failedID)
+		assert.Empty(t, f.removed)
 		require.Len(t, f.containers, 3)
 		for name, id := range map[string]string{"web": "web1", "side": "side1"} {
 			c := f.byName(name)
@@ -208,6 +231,67 @@ func TestUpdateKeepsStoppedContainerStopped(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "new-web", f.byName("web").ID)
 	assert.False(t, f.byName("web").State.Running)
+}
+
+func TestUpdateRemovesOnlyTheReplacedImage(t *testing.T) {
+	tests := map[string]struct {
+		change  func(*fakeDocker)
+		removed bool
+		log     string
+	}{
+		"unused":                 {func(*fakeDocker) {}, true, "Removed the previous image old"},
+		"not asked for":          {func(f *fakeDocker) { f.opts.RemoveOldImage = false }, false, ""},
+		"used by another":        {func(f *fakeDocker) { f.containers["other1"].Image = oldImageID }, false, "a container still uses it"},
+		"used by a stopped one":  {func(f *fakeDocker) { c := f.containers["other1"]; c.Image, c.State.Running = oldImageID, false }, false, "a container still uses it"},
+		"tagged":                 {func(f *fakeDocker) { f.setOld(image.InspectResponse{RepoTags: []string{"app:1.0"}}) }, false, "still tagged as app:1.0"},
+		"digest of the same tag": {func(f *fakeDocker) { f.setOld(image.InspectResponse{RepoDigests: []string{"app@" + testDigest}}) }, true, "Removed"},
+		"digest elsewhere": {func(f *fakeDocker) {
+			f.setOld(image.InspectResponse{RepoDigests: []string{"mirror/app@" + testDigest}})
+		}, false, "also known as mirror/app"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeDocker()
+			delete(f.containers, "side1")
+			f.containers["other1"].Image = "sha256:unrelated"
+			f.opts.RemoveOldImage = true
+			tt.change(f)
+			log, err := runUpdate(f, "web1")
+			require.NoError(t, err)
+			assert.Contains(t, log, tt.log)
+			if tt.removed {
+				assert.Equal(t, []string{oldImageID}, f.removed)
+			} else {
+				assert.Empty(t, f.removed)
+			}
+		})
+	}
+}
+
+func TestUpdateSkipsAnImageThatFailedBefore(t *testing.T) {
+	f := newFakeDocker()
+	f.opts.SkipImageID = newImageID
+	log, err := runUpdate(f, "web1")
+	require.NoError(t, err)
+	assert.Contains(t, log, "Skipped")
+	assert.Equal(t, newImageID, f.failedID)
+	assert.Equal(t, "web1", f.byName("web").ID)
+	assert.True(t, f.byName("web").State.Running)
+
+	f.opts.SkipImageID = "sha256:older"
+	_, err = runUpdate(f, "web1")
+	require.NoError(t, err)
+	assert.Empty(t, f.failedID)
+	assert.Equal(t, "new-web", f.byName("web").ID)
+}
+
+func TestUpdateFollowsContainersReplacedAsDependents(t *testing.T) {
+	f := newFakeDocker()
+	_, err := runUpdate(f, "web1")
+	require.NoError(t, err)
+	require.Equal(t, "new-side", f.byName("side").ID)
+	_, err = runUpdate(f, "side1")
+	require.ErrorContains(t, err, "built on this host", "the old ID must lead to the new container")
 }
 
 func TestUpdateLeavesContainerAlone(t *testing.T) {

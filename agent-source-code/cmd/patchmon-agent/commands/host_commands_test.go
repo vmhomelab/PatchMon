@@ -13,6 +13,7 @@ import (
 
 	"patchmon-agent/internal/client"
 	"patchmon-agent/internal/config"
+	"patchmon-agent/internal/integrations/docker"
 	"patchmon-agent/pkg/models"
 )
 
@@ -162,8 +163,11 @@ func TestInstallMetaOnlyReachesServersThatAcceptIt(t *testing.T) {
 func TestExecuteHostCommandDockerUpdateNeedsIntegration(t *testing.T) {
 	m := withTestConfig(t, "false")
 	var updated []string
-	do := hostCommandActions{container: func(_ context.Context, id string, _ func(string)) error { updated = append(updated, id); return nil }}
-	cmd := models.HostCommand{Kind: models.HostCommandDockerUpdate, ContainerID: "abc"}
+	do := hostCommandActions{container: func(_ context.Context, id string, opts docker.UpdateOptions, _ func(string)) (string, error) {
+		updated = append(updated, id)
+		return opts.SkipImageID, nil
+	}}
+	cmd := models.HostCommand{Kind: models.HostCommandDockerAutoUpdate, ContainerID: "abc", SkipImageID: "sha256:bad"}
 	if err := m.SetIntegrationEnabled(dockerIntegration, false); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +177,7 @@ func TestExecuteHostCommandDockerUpdateNeedsIntegration(t *testing.T) {
 	if err := m.SetIntegrationEnabled(dockerIntegration, true); err != nil {
 		t.Fatal(err)
 	}
-	if out := executeHostCommand(context.Background(), cmd, do, func(string) {}); out.Stage != models.HostCommandCompleted || len(updated) != 1 || updated[0] != "abc" {
+	if out := executeHostCommand(context.Background(), cmd, do, func(string) {}); out.Stage != models.HostCommandCompleted || len(updated) != 1 || updated[0] != "abc" || out.FailedImageID != "sha256:bad" {
 		t.Fatalf("updated = %v, result = %+v", updated, out)
 	}
 }

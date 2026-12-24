@@ -24,6 +24,9 @@ type DockerContainer struct {
 	RestartCount int        `db:"restart_count" json:"restart_count"`
 	ImageDigest  *string    `db:"image_digest" json:"image_digest"`
 	UpdateStatus string     `db:"-" json:"update_status"`
+	AutoUpdate   bool       `db:"-" json:"auto_update"`
+	// AutoUpdateFailed means that automatic updates wait for a newer image than the one that failed.
+	AutoUpdateFailed bool `db:"-" json:"auto_update_failed"`
 }
 
 // DockerImage matches docker_images table, plus the update-check summary computed on read.

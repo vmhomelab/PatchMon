@@ -64,6 +64,10 @@ const EVENT_TYPES = [
 		value: "container_image_update_available",
 		label: "Container image update available",
 	},
+	{
+		value: "container_auto_update_failed",
+		label: "Automatic container update failed",
+	},
 	{ value: "ssh_session_started", label: "SSH session started" },
 	{ value: "rdp_session_started", label: "RDP session started" },
 	{

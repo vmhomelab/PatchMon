@@ -21,7 +21,17 @@ const (
 	dockerImageCheckServerCooldown = 10 * time.Minute
 )
 
-var dockerImageCheck = docker.NewSingleFlight(runDockerImageCheck)
+var (
+	dockerImageCheck = docker.NewSingleFlight(runDockerImageCheck)
+
+	// containerUpdateCheck checks once after a batch of container updates. It waits for a
+	// check in progress, which may have looked at the images before the last update.
+	containerUpdateCheck = docker.NewDebouncer(dockerEventDebounce, func() {
+		for !dockerImageCheck.Run(context.Background()) {
+			time.Sleep(dockerEventDebounce)
+		}
+	})
+)
 
 func consumeDockerEvents(ctx context.Context, events <-chan interface{}) {
 	debounce := docker.NewDebouncer(dockerEventDebounce, func() { uploadDockerInventory(ctx) })
