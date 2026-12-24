@@ -175,7 +175,7 @@ func (q *Queries) DismissHostIdentityConflict(ctx context.Context, id string) (i
 }
 
 const getHostByApiID = `-- name: GetHostByApiID :one
-SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts WHERE api_id = $1
+SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, disk_used_percent, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts WHERE api_id = $1
 `
 
 func (q *Queries) GetHostByApiID(ctx context.Context, apiID string) (Host, error) {
@@ -200,6 +200,7 @@ func (q *Queries) GetHostByApiID(ctx context.Context, apiID string) (Host, error
 		&i.CpuCores,
 		&i.CpuModel,
 		&i.DiskDetails,
+		&i.DiskUsedPercent,
 		&i.DnsServers,
 		&i.GatewayIp,
 		&i.Hostname,
@@ -250,7 +251,7 @@ func (q *Queries) GetHostByApiID(ctx context.Context, apiID string) (Host, error
 }
 
 const getHostByID = `-- name: GetHostByID :one
-SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts WHERE id = $1
+SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, disk_used_percent, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts WHERE id = $1
 `
 
 func (q *Queries) GetHostByID(ctx context.Context, id string) (Host, error) {
@@ -275,6 +276,7 @@ func (q *Queries) GetHostByID(ctx context.Context, id string) (Host, error) {
 		&i.CpuCores,
 		&i.CpuModel,
 		&i.DiskDetails,
+		&i.DiskUsedPercent,
 		&i.DnsServers,
 		&i.GatewayIp,
 		&i.Hostname,
@@ -325,7 +327,7 @@ func (q *Queries) GetHostByID(ctx context.Context, id string) (Host, error) {
 }
 
 const getHostByMachineIDAndName = `-- name: GetHostByMachineIDAndName :one
-SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts
+SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, disk_used_percent, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts
 WHERE (lower(replace(enrolment_machine_id, '-', '')) = $1::text
        OR lower(replace(machine_id, '-', '')) = $1::text)
   AND lower(friendly_name) = lower($2)
@@ -360,6 +362,7 @@ func (q *Queries) GetHostByMachineIDAndName(ctx context.Context, arg GetHostByMa
 		&i.CpuCores,
 		&i.CpuModel,
 		&i.DiskDetails,
+		&i.DiskUsedPercent,
 		&i.DnsServers,
 		&i.GatewayIp,
 		&i.Hostname,
@@ -468,7 +471,7 @@ func (q *Queries) GetHostCheckin(ctx context.Context, apiID string) (GetHostChec
 }
 
 const getHostsByIDs = `-- name: GetHostsByIDs :many
-SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts WHERE id = ANY($1::text[])
+SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, disk_used_percent, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts WHERE id = ANY($1::text[])
 `
 
 func (q *Queries) GetHostsByIDs(ctx context.Context, dollar_1 []string) ([]Host, error) {
@@ -499,6 +502,7 @@ func (q *Queries) GetHostsByIDs(ctx context.Context, dollar_1 []string) ([]Host,
 			&i.CpuCores,
 			&i.CpuModel,
 			&i.DiskDetails,
+			&i.DiskUsedPercent,
 			&i.DnsServers,
 			&i.GatewayIp,
 			&i.Hostname,
@@ -631,7 +635,7 @@ func (q *Queries) ListHostOptions(ctx context.Context, arg ListHostOptionsParams
 }
 
 const listHosts = `-- name: ListHosts :many
-SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts ORDER BY friendly_name
+SELECT id, machine_id, friendly_name, ip, os_type, os_version, architecture, last_update, status, created_at, updated_at, api_id, api_key, agent_version, auto_update, cpu_cores, cpu_model, disk_details, disk_used_percent, dns_servers, gateway_ip, hostname, kernel_version, installed_kernel_version, load_average, network_interfaces, ram_installed, selinux_status, swap_size, system_uptime, boot_time, notes, needs_reboot, reboot_reason, patch_reboot_pending_boot_time, docker_enabled, compliance_enabled, compliance_on_demand_only, compliance_openscap_enabled, compliance_docker_bench_enabled, compliance_scanner_status, compliance_scanner_updated_at, compliance_default_profile_id, host_down_alerts_enabled, expected_platform, package_manager, primary_interface, awaiting_post_patch_report_run_id, packages_hash, repos_hash, interfaces_hash, hostname_hash, docker_hash, compliance_hash, last_full_report_at, config_version, reported_host_id, enrolment_token_id, credentials_reissued_at, identity_fingerprint, identity_prev_fingerprint, identity_fingerprint_changed_at, identity_conflict_at, enrolment_machine_id FROM hosts ORDER BY friendly_name
 `
 
 func (q *Queries) ListHosts(ctx context.Context) ([]Host, error) {
@@ -662,6 +666,7 @@ func (q *Queries) ListHosts(ctx context.Context) ([]Host, error) {
 			&i.CpuCores,
 			&i.CpuModel,
 			&i.DiskDetails,
+			&i.DiskUsedPercent,
 			&i.DnsServers,
 			&i.GatewayIp,
 			&i.Hostname,
@@ -1122,51 +1127,53 @@ UPDATE hosts SET
     ram_installed  = COALESCE($3::double precision, ram_installed),
     swap_size      = COALESCE($4::double precision, swap_size),
     disk_details   = COALESCE($5::jsonb, disk_details),
-    system_uptime  = COALESCE($6::text, system_uptime),
-    boot_time      = COALESCE($7::timestamptz, boot_time),
-    load_average   = COALESCE($8::jsonb, load_average),
+    disk_used_percent = CASE WHEN $5::jsonb IS NULL THEN disk_used_percent ELSE $6::double precision END,
+    system_uptime  = COALESCE($7::text, system_uptime),
+    boot_time      = COALESCE($8::timestamptz, boot_time),
+    load_average   = COALESCE($9::jsonb, load_average),
     -- A run that needed a restart pins needs_reboot until boot_time moves; 60s absorbs uptime jitter.
-    needs_reboot   = COALESCE($9::boolean, needs_reboot) OR (patch_reboot_pending_boot_time IS NOT NULL
-            AND ABS(EXTRACT(EPOCH FROM (COALESCE($7::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60),
+    needs_reboot   = COALESCE($10::boolean, needs_reboot) OR (patch_reboot_pending_boot_time IS NOT NULL
+            AND ABS(EXTRACT(EPOCH FROM (COALESCE($8::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60),
     -- Not a plain COALESCE: that would make the reason unclearable. Tied to
     -- needs_reboot so clearing the flag clears both, while a ping asserting the
     -- flag without a reason leaves the stored one alone.
     reboot_reason  = CASE
         WHEN (patch_reboot_pending_boot_time IS NOT NULL
-                AND ABS(EXTRACT(EPOCH FROM (COALESCE($7::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60)
-             AND NOT COALESCE($9::boolean, false) THEN 'Restart required to finish a patch run'
-        WHEN $9::boolean IS NULL THEN reboot_reason
-        WHEN $9::boolean IS TRUE
-             AND $10::text IS NULL THEN reboot_reason
-        ELSE $10::text
+                AND ABS(EXTRACT(EPOCH FROM (COALESCE($8::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60)
+             AND NOT COALESCE($10::boolean, false) THEN 'Restart required to finish a patch run'
+        WHEN $10::boolean IS NULL THEN reboot_reason
+        WHEN $10::boolean IS TRUE
+             AND $11::text IS NULL THEN reboot_reason
+        ELSE $11::text
     END,
-    agent_version  = COALESCE($11::text, agent_version),
+    agent_version  = COALESCE($12::text, agent_version),
     patch_reboot_pending_boot_time = CASE WHEN (patch_reboot_pending_boot_time IS NOT NULL
-            AND ABS(EXTRACT(EPOCH FROM (COALESCE($7::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60) THEN patch_reboot_pending_boot_time END,
+            AND ABS(EXTRACT(EPOCH FROM (COALESCE($8::timestamptz, boot_time) - patch_reboot_pending_boot_time))) < 60) THEN patch_reboot_pending_boot_time END,
     config_version = CASE
-        WHEN $12::text IS NOT NULL THEN $12::text
-        WHEN $11::text IS NOT NULL THEN NULL
+        WHEN $13::text IS NOT NULL THEN $13::text
+        WHEN $12::text IS NOT NULL THEN NULL
         ELSE config_version
     END,
-    reported_host_id = COALESCE($13::text, reported_host_id)
-WHERE id = $14
+    reported_host_id = COALESCE($14::text, reported_host_id)
+WHERE id = $15
 `
 
 type UpdateHostMetricsParams struct {
-	CpuCores       *int32             `json:"cpu_cores"`
-	CpuModel       *string            `json:"cpu_model"`
-	RamInstalled   *float64           `json:"ram_installed"`
-	SwapSize       *float64           `json:"swap_size"`
-	DiskDetails    []byte             `json:"disk_details"`
-	SystemUptime   *string            `json:"system_uptime"`
-	BootTime       pgtype.Timestamptz `json:"boot_time"`
-	LoadAverage    []byte             `json:"load_average"`
-	NeedsReboot    *bool              `json:"needs_reboot"`
-	RebootReason   *string            `json:"reboot_reason"`
-	AgentVersion   *string            `json:"agent_version"`
-	ConfigVersion  *string            `json:"config_version"`
-	ReportedHostID *string            `json:"reported_host_id"`
-	ID             string             `json:"id"`
+	CpuCores        *int32             `json:"cpu_cores"`
+	CpuModel        *string            `json:"cpu_model"`
+	RamInstalled    *float64           `json:"ram_installed"`
+	SwapSize        *float64           `json:"swap_size"`
+	DiskDetails     []byte             `json:"disk_details"`
+	DiskUsedPercent *float64           `json:"disk_used_percent"`
+	SystemUptime    *string            `json:"system_uptime"`
+	BootTime        pgtype.Timestamptz `json:"boot_time"`
+	LoadAverage     []byte             `json:"load_average"`
+	NeedsReboot     *bool              `json:"needs_reboot"`
+	RebootReason    *string            `json:"reboot_reason"`
+	AgentVersion    *string            `json:"agent_version"`
+	ConfigVersion   *string            `json:"config_version"`
+	ReportedHostID  *string            `json:"reported_host_id"`
+	ID              string             `json:"id"`
 }
 
 // Ping-side write of volatile metrics. Every column is guarded so a ping that
@@ -1178,6 +1185,7 @@ func (q *Queries) UpdateHostMetrics(ctx context.Context, arg UpdateHostMetricsPa
 		arg.RamInstalled,
 		arg.SwapSize,
 		arg.DiskDetails,
+		arg.DiskUsedPercent,
 		arg.SystemUptime,
 		arg.BootTime,
 		arg.LoadAverage,

@@ -226,6 +226,7 @@ CREATE TABLE IF NOT EXISTS hosts (
     cpu_cores INTEGER,
     cpu_model TEXT,
     disk_details JSONB,
+    disk_used_percent DOUBLE PRECISION,
     dns_servers JSONB,
     gateway_ip TEXT,
     hostname TEXT,

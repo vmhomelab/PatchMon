@@ -40,6 +40,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AddHostWizard from "../components/AddHostWizard";
 import HostStatusPills from "../components/HostStatusPills";
+import { DiskUsageBadge } from "../components/host/DiskUsage";
 import {
 	AgentVersionIndicators,
 	ConfigVersionValue,
@@ -49,6 +50,7 @@ import InlineMultiGroupEdit from "../components/InlineMultiGroupEdit";
 import InlineToggle from "../components/InlineToggle";
 import ModalPortal from "../components/ui/ModalPortal";
 import Tooltip from "../components/ui/Tooltip";
+import { useDiskThreshold } from "../hooks/useDiskThreshold";
 import {
 	HOSTS_SORT_FIELDS,
 	useHostsUrlFilters,
@@ -274,17 +276,18 @@ const Hosts = () => {
 			{ id: "status", label: "Reporting", visible: true, order: 12 },
 			{ id: "needs_reboot", label: "Reboot", visible: true, order: 13 },
 			{ id: "uptime", label: "Uptime", visible: true, order: 14 },
-			{ id: "updates", label: "Updates", visible: true, order: 15 },
+			{ id: "disk_usage", label: "Disk", visible: true, order: 15 },
+			{ id: "updates", label: "Updates", visible: true, order: 16 },
 			{
 				id: "security_updates",
 				label: "Security Updates",
 				visible: true,
-				order: 16,
+				order: 17,
 			},
-			{ id: "ssg_version", label: "SSG Version", visible: false, order: 17 },
-			{ id: "notes", label: "Notes", visible: false, order: 18 },
-			{ id: "last_update", label: "Last Update", visible: true, order: 19 },
-			{ id: "actions", label: "Actions", visible: true, order: 20 },
+			{ id: "ssg_version", label: "SSG Version", visible: false, order: 18 },
+			{ id: "notes", label: "Notes", visible: false, order: 19 },
+			{ id: "last_update", label: "Last Update", visible: true, order: 20 },
+			{ id: "actions", label: "Actions", visible: true, order: 21 },
 		],
 		[],
 	);
@@ -571,6 +574,8 @@ const Hosts = () => {
 		const parsed = Number.parseInt(raw, 10);
 		return Number.isFinite(parsed) && parsed > 0 ? parsed : 30;
 	}, [hostDownAlertConfig]);
+
+	const diskThreshold = useDiskThreshold();
 
 	// update_interval drives the Reporting pill threshold (×1 = green→amber,
 	// ×2 = amber→red). Default 60 matches the backend default and applies
@@ -970,6 +975,10 @@ const Hosts = () => {
 					// Sort by boolean: false (0) comes before true (1)
 					aValue = a.needs_reboot ? 1 : 0;
 					bValue = b.needs_reboot ? 1 : 0;
+					break;
+				case "disk_usage":
+					aValue = a.disk_used_percent ?? -1;
+					bValue = b.disk_used_percent ?? -1;
 					break;
 				case "uptime": {
 					// Prefer boot_time (TIMESTAMPTZ) when present — matches the
@@ -1606,6 +1615,13 @@ const Hosts = () => {
 							</span>
 						)}
 					</div>
+				);
+			case "disk_usage":
+				return (
+					<DiskUsageBadge
+						percent={host.disk_used_percent}
+						threshold={diskThreshold}
+					/>
 				);
 			case "uptime": {
 				const live = formatLiveUptime(host.boot_time, tickNow);
@@ -2361,6 +2377,21 @@ const Hosts = () => {
 																		)}
 																</div>
 
+																{typeof host.disk_used_percent === "number" &&
+																	visibleColumns.some(
+																		(col) => col.id === "disk_usage",
+																	) && (
+																		<div className="flex items-center gap-1.5 text-sm">
+																			<span className="text-secondary-500 dark:text-white">
+																				Disk:
+																			</span>
+																			<DiskUsageBadge
+																				percent={host.disk_used_percent}
+																				threshold={diskThreshold}
+																			/>
+																		</div>
+																	)}
+
 																{/* Updates info */}
 																<div className="flex items-center gap-4 pt-2 border-t border-secondary-200 dark:border-secondary-600">
 																	{visibleColumns.some(
@@ -2570,6 +2601,15 @@ const Hosts = () => {
 																			>
 																				{column.label}
 																				{getSortIcon("needs_reboot")}
+																			</button>
+																		) : column.id === "disk_usage" ? (
+																			<button
+																				type="button"
+																				onClick={() => handleSort("disk_usage")}
+																				className="flex items-center gap-2 hover:text-secondary-700"
+																			>
+																				{column.label}
+																				{getSortIcon("disk_usage")}
 																			</button>
 																		) : column.id === "uptime" ? (
 																			<button

@@ -4,6 +4,7 @@ package hardware
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -117,6 +118,23 @@ func isPodVolumeMount(mountpoint string) bool {
 	return strings.Contains(mountpoint, "/volumes/kubernetes.io~")
 }
 
+func newDiskInfo(partition disk.PartitionStat, usage *disk.UsageStat) models.DiskInfo {
+	return models.DiskInfo{
+		Name: partition.Device,
+		Size: fmt.Sprintf("%.2fGB (%.2fGB used, %.2fGB free, %.1f%% used)",
+			float64(usage.Total)/(1024*1024*1024),
+			float64(usage.Used)/(1024*1024*1024),
+			float64(usage.Free)/(1024*1024*1024),
+			usage.UsedPercent),
+		MountPoint:  partition.Mountpoint,
+		TotalBytes:  usage.Total,
+		UsedBytes:   usage.Used,
+		FreeBytes:   usage.Free,
+		UsedPercent: usage.UsedPercent,
+		ReadOnly:    slices.Contains(partition.Opts, "ro"),
+	}
+}
+
 // getDiskDetails gets disk information
 func (m *Manager) getDiskDetails() []models.DiskInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -150,17 +168,7 @@ func (m *Manager) getDiskDetails() []models.DiskInfo {
 			continue
 		}
 
-		diskInfo := models.DiskInfo{
-			Name: partition.Device,
-			Size: fmt.Sprintf("%.2fGB (%.2fGB used, %.2fGB free, %.1f%% used)",
-				float64(usage.Total)/(1024*1024*1024),
-				float64(usage.Used)/(1024*1024*1024),
-				float64(usage.Free)/(1024*1024*1024),
-				usage.UsedPercent),
-			MountPoint: partition.Mountpoint,
-		}
-
-		disks = append(disks, diskInfo)
+		disks = append(disks, newDiskInfo(partition, usage))
 	}
 
 	return disks

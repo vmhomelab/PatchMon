@@ -297,6 +297,7 @@ type Host struct {
 	CpuCores                     *int32             `json:"cpu_cores"`
 	CpuModel                     *string            `json:"cpu_model"`
 	DiskDetails                  []byte             `json:"disk_details"`
+	DiskUsedPercent              *float64           `json:"disk_used_percent"`
 	DnsServers                   []byte             `json:"dns_servers"`
 	GatewayIp                    *string            `json:"gateway_ip"`
 	Hostname                     *string            `json:"hostname"`

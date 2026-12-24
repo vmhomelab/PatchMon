@@ -74,6 +74,8 @@ const EVENT_TYPES = [
 		value: "host_pending_updates_exceeded",
 		label: "Pending updates threshold exceeded",
 	},
+	{ value: "host_disk_usage_exceeded", label: "Low disk space" },
+	{ value: "host_disk_usage_resolved", label: "Disk space recovered" },
 	{ value: "user_login", label: "User login" },
 	{ value: "user_login_failed", label: "Failed login attempt" },
 	{ value: "account_locked", label: "Account locked" },

@@ -36,13 +36,6 @@ type PingMetrics struct {
 	RebootReason *string    `json:"rebootReason,omitempty"`
 }
 
-// DiskInfo mirrors the agent's DiskInfo wire shape.
-type DiskInfo struct {
-	Name       string `json:"name"`
-	Size       string `json:"size"`
-	MountPoint string `json:"mountpoint"`
-}
-
 // PingRequest is the agent's check-in body. All fields are optional — an
 // empty body retains the legacy "heartbeat only" semantics so old agents
 // keep working unmodified.
