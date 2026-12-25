@@ -151,6 +151,12 @@ export const patchingAPI = {
 					: {}),
 				...(opts.include_excluded ? { include_excluded: true } : {}),
 				...(opts.script_set_id ? { script_set_id: opts.script_set_id } : {}),
+				...(opts.snapshot_keep_days
+					? {
+							snapshot_keep_days: opts.snapshot_keep_days,
+							snapshot_optional: !!opts.snapshot_optional,
+						}
+					: {}),
 				...(opts.windows_scope
 					? {
 							windows_scope: {
@@ -218,6 +224,38 @@ export const patchingAPI = {
 			.then((res) => res.data),
 	deleteExclusion: (id) =>
 		api.delete(`/patching/exclusions/${encodeURIComponent(id)}`),
+
+	// Snapshots of VMs before patching
+	getHypervisors: () =>
+		api.get("/patching/hypervisors").then((res) => res.data.hypervisors),
+	createHypervisor: (data) =>
+		api.post("/patching/hypervisors", data).then((res) => res.data),
+	updateHypervisor: (id, data) =>
+		api
+			.put(`/patching/hypervisors/${encodeURIComponent(id)}`, data)
+			.then((res) => res.data),
+	deleteHypervisor: (id) =>
+		api.delete(`/patching/hypervisors/${encodeURIComponent(id)}`),
+	getVms: () =>
+		api.get("/patching/vms", { timeout: 120000 }).then((res) => res.data),
+	getHostVms: () => api.get("/patching/host-vms").then((res) => res.data.hosts),
+	matchHostVms: () =>
+		api
+			.post("/patching/host-vms/match", null, { timeout: 120000 })
+			.then((res) => res.data),
+	setHostVm: (hostId, hypervisor_id, ref) =>
+		api
+			.put(`/patching/host-vms/${encodeURIComponent(hostId)}`, {
+				hypervisor_id,
+				ref,
+			})
+			.then((res) => res.data),
+	resetHostVm: (hostId) =>
+		api.delete(`/patching/host-vms/${encodeURIComponent(hostId)}`),
+	getSnapshots: () =>
+		api.get("/patching/snapshots").then((res) => res.data.snapshots),
+	deleteSnapshot: (id) =>
+		api.delete(`/patching/snapshots/${encodeURIComponent(id)}`),
 
 	// Policies
 	getPolicies: () => api.get("/patching/policies").then((res) => res.data),

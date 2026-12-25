@@ -91,4 +91,20 @@ describe("RunDetail", () => {
 		});
 		expect(await screen.findByText("Waiting")).toBeInTheDocument();
 	});
+
+	it("shows why there is no snapshot", async () => {
+		renderRun({
+			status: "failed",
+			snapshot: {
+				status: "failed",
+				keep_days: 3,
+				required: true,
+				error_message: "Proxmox: storage is full",
+			},
+		});
+		expect(
+			await screen.findByText("No snapshot could be taken."),
+		).toBeInTheDocument();
+		expect(screen.getByText("Proxmox: storage is full")).toBeInTheDocument();
+	});
 });

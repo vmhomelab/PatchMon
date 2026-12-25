@@ -14,6 +14,7 @@ import { patchingAPI } from "../../utils/patchingApi";
 import { describeCron, describeResult } from "../../utils/patchSchedule";
 import ScheduleModal from "./ScheduleModal";
 import { useScriptSets } from "./ScriptSetSelect";
+import { daysLabel } from "./SnapshotFields";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -211,6 +212,12 @@ const SchedulesTab = () => {
 							<Fact label="Installs">
 								{schedule.security_only ? "Security updates" : "All updates"}
 								{schedule.reboot_if_needed && ", restarts if needed"}
+								{schedule.snapshot_keep_days && (
+									<span className="block text-xs text-secondary-500 dark:text-secondary-400">
+										Snapshot before, kept for{" "}
+										{daysLabel(schedule.snapshot_keep_days)}
+									</span>
+								)}
 								{schedule.script_set_id && (
 									<span className="block text-xs text-secondary-500 dark:text-secondary-400">
 										Scripts: {scriptsName(schedule) || "…"}

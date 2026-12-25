@@ -178,7 +178,7 @@ func (h *PatchSchedulesHandler) startRun(ctx context.Context, d *database.DB, te
 			return fail(err)
 		}
 	}
-	opts := store.CreateRunOpts{Scripts: scripts, ScheduleName: &s.Name, StartBefore: &startBefore, RebootIfNeeded: s.RebootIfNeeded}
+	opts := store.CreateRunOpts{Scripts: scripts, ScheduleName: &s.Name, StartBefore: &startBefore, RebootIfNeeded: s.RebootIfNeeded, SnapshotKeepDays: s.SnapshotKeepDays, SnapshotOptional: !s.SnapshotRequired}
 	payload := RunPatchPayload{HostID: host.ID, Host: tenantHost, ApiID: host.ApiID, PatchRunID: uuid.New().String(), PatchType: "patch_all"}
 	switch {
 	case s.SecurityOnly:

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	CalendarClock,
+	Camera,
 	CheckCircle,
 	CheckSquare,
 	ChevronDown,
@@ -40,6 +41,7 @@ import PatchWizard from "../components/PatchWizard";
 import ExclusionsTab from "../components/patching/ExclusionsTab";
 import SchedulesTab from "../components/patching/SchedulesTab";
 import ScriptsTab from "../components/patching/ScriptsTab";
+import SnapshotsTab from "../components/patching/SnapshotsTab";
 import {
 	PatchingActivePolicies,
 	PatchingPendingApproval,
@@ -68,7 +70,9 @@ const PATCHING_TABS = [
 	{ id: "policies", label: "Policies", icon: Shield },
 	{ id: "exclusions", label: "Exclusions", icon: PackageX },
 	{ id: "scripts", label: "Scripts", icon: SquareTerminal },
+	{ id: "snapshots", label: "Snapshots", icon: Camera },
 ];
+const TAB_IDS = PATCHING_TABS.map((tab) => tab.id);
 
 const ValidatedBadge = () => (
 	<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
@@ -84,9 +88,7 @@ const Patching = () => {
 	const { hasModule } = useAuth();
 	const policiesLocked = !hasModule("patching_policies");
 	const urlTab = searchParams.get("tab");
-	const initialTab = PATCHING_TABS.some((tab) => tab.id === urlTab)
-		? urlTab
-		: "overview";
+	const initialTab = TAB_IDS.includes(urlTab) ? urlTab : "overview";
 	const initialStatus = searchParams.get("status") || "";
 	const initialType = searchParams.get("type") || "";
 	const [activeTab, setActiveTab] = useState(initialTab);
@@ -94,7 +96,7 @@ const Patching = () => {
 	useTabParam(activeTab);
 
 	useEffect(() => {
-		if (PATCHING_TABS.some((tab) => tab.id === urlTab)) {
+		if (TAB_IDS.includes(urlTab)) {
 			setActiveTab(urlTab);
 		}
 	}, [urlTab]);
@@ -555,6 +557,7 @@ const Patching = () => {
 				))}
 			{activeTab === "exclusions" && <ExclusionsTab />}
 			{activeTab === "scripts" && <ScriptsTab />}
+			{activeTab === "snapshots" && <SnapshotsTab />}
 
 			{/* Flow 7: Approve wizard - single-row Approve/Skip & Patch and
 			    bulk Approve selected both route through here. Step 3 only

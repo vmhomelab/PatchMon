@@ -1938,6 +1938,8 @@ The wizard has a fixed six-step sequence, but it auto-skips steps that have no d
 
 The first step you see also offers [scripts before and after patching](#patch-scripts), if any exist and your role has `can_run_scripts`.
 
+It also offers a [snapshot of the VM before patching](#vm-snapshots), once a connection to a Proxmox VE or vSphere server is set up.
+
 Navigation is forward-only through the wizard; the **Back** button steps through enabled steps and skips the hidden ones.
 
 ---
@@ -2185,6 +2187,7 @@ A schedule installs updates regularly, without anyone starting or approving the 
 | Updates | Security updates only, or all updates. Applications on Windows (winget) are a separate choice. |
 | Restart hosts that need it afterwards | Restarts a host after a successful run if the host reports that a restart is needed. Also needs the `can_manage_hosts` permission. |
 | Scripts before and after patching | Runs [scripts](#patch-scripts) on each host around the installation. Creating, changing and starting such a schedule also needs the `can_run_scripts` permission. |
+| Take a snapshot of the VM before patching | Takes a [snapshot](#vm-snapshots) of each VM first and deletes it after the number of days you choose. |
 | Skip hosts that stay offline longer than | A host that is offline at the start is patched when it comes back within this time. After that, its run is cancelled until the next time. |
 
 **Run now** starts an active schedule within a minute. The list shows the next run, what the last run did, and why hosts were skipped. The runs themselves are under **Runs & History**, with the schedule under *Initiated by*.
@@ -2248,6 +2251,43 @@ What to know before you use them:
 - Scripts that a schedule uses cannot be deleted.
 
 The scripts of a run and their output are shown on the page of the run. Creating, changing and choosing scripts, and approving a run that has some, needs `can_run_scripts`.
+
+### Snapshots Before Patching {#vm-snapshots}
+
+PatchMon can take a snapshot of a VM before it patches the host in it, and delete the snapshot some days later. It supports VMs and LXC containers on **Proxmox VE** and VMs on **VMware vSphere** (vCenter or a single ESXi host). Agents need no update for this.
+
+**1. Create an account for PatchMon.**
+
+On Proxmox VE, run this as root on one node. The last command prints the token secret once:
+
+```bash
+pveum role add PatchMon -privs "VM.Audit VM.Snapshot"
+pveum user add patchmon@pve
+pveum acl modify /vms -user patchmon@pve -role PatchMon
+pveum user token add patchmon@pve snapshots -privsep 0
+```
+
+On vSphere, create a role with the privileges **Virtual machine → Snapshot management → Create snapshot** and **Remove snapshot**, and give it to an account on the vCenter with **Propagate to children**. The free ESXi license does not allow snapshots through the API.
+
+**2. Add the connection** under **Patching → Snapshots** (needs `can_manage_settings`). PatchMon signs in before it saves. If the server has a self-signed certificate, PatchMon shows its fingerprint; compare it and confirm it. PatchMon then only accepts this certificate, so confirm the new one here after the certificate is renewed. The PatchMon server must be able to reach the address. Add a Proxmox cluster only once.
+
+**3. Check which VM each host runs in.** PatchMon finds it by the MAC address the agent reports. Where that does not work, for example because two VMs have the same address, choose the VM by hand (needs `can_manage_hosts`).
+
+**4. Choose the snapshot** in the first step of the patch wizard or in a [recurring schedule](#recurring-patch-schedules), and how long to keep it (1 to 30 days).
+
+| What happens | Result |
+|---|---|
+| Another operation locks the VM, such as a backup | PatchMon tries again for up to 30 minutes |
+| No VM is found, or the snapshot fails | The run fails and nothing is installed, unless you chose **Also patch hosts without a snapshot** |
+| The snapshot cannot be deleted | PatchMon tries again every hour and shows the reason under **Patching → Snapshots** |
+
+- **A snapshot is not a backup.** It lies on the same storage as the VM and grows while it exists. Leave enough free space, and do not keep it longer than you need.
+- **To roll back**, use the interface of Proxmox or vSphere. Everything the VM has written since the snapshot is lost.
+- Snapshots do not contain the memory of the VM. After a rollback it is switched off or starts as after a power failure.
+- On Proxmox VE the storage must support snapshots, for example ZFS, LVM-thin, Ceph or qcow2 files. Containers with bind mounts cannot be snapshotted.
+- PatchMon only deletes snapshots it has created. Their names start with `patchmon-`. Delete one early under **Patching → Snapshots** (needs `can_manage_patching`).
+- If you delete a connection, its snapshots stay on the server, and you have to delete them there.
+- A validation (dry run) takes no snapshot.
 
 ---
 

@@ -52,9 +52,9 @@ func (q *Queries) ClearPatchRunReboot(ctx context.Context, id string) (int64, er
 }
 
 const createPatchSchedule = `-- name: CreatePatchSchedule :one
-INSERT INTO patch_schedules (id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, script_set_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-RETURNING id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id
+INSERT INTO patch_schedules (id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, script_set_id, snapshot_keep_days, snapshot_required)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+RETURNING id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id, snapshot_keep_days, snapshot_required
 `
 
 type CreatePatchScheduleParams struct {
@@ -71,6 +71,8 @@ type CreatePatchScheduleParams struct {
 	StartWindowMinutes int32            `json:"start_window_minutes"`
 	NextRunAt          pgtype.Timestamp `json:"next_run_at"`
 	ScriptSetID        *string          `json:"script_set_id"`
+	SnapshotKeepDays   *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired   bool             `json:"snapshot_required"`
 }
 
 func (q *Queries) CreatePatchSchedule(ctx context.Context, arg CreatePatchScheduleParams) (PatchSchedule, error) {
@@ -88,6 +90,8 @@ func (q *Queries) CreatePatchSchedule(ctx context.Context, arg CreatePatchSchedu
 		arg.StartWindowMinutes,
 		arg.NextRunAt,
 		arg.ScriptSetID,
+		arg.SnapshotKeepDays,
+		arg.SnapshotRequired,
 	)
 	var i PatchSchedule
 	err := row.Scan(
@@ -108,6 +112,8 @@ func (q *Queries) CreatePatchSchedule(ctx context.Context, arg CreatePatchSchedu
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ScriptSetID,
+		&i.SnapshotKeepDays,
+		&i.SnapshotRequired,
 	)
 	return i, err
 }
@@ -125,7 +131,7 @@ func (q *Queries) DeletePatchSchedule(ctx context.Context, id string) (int64, er
 }
 
 const getPatchSchedule = `-- name: GetPatchSchedule :one
-SELECT id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id FROM patch_schedules WHERE id = $1
+SELECT id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id, snapshot_keep_days, snapshot_required FROM patch_schedules WHERE id = $1
 `
 
 func (q *Queries) GetPatchSchedule(ctx context.Context, id string) (PatchSchedule, error) {
@@ -149,6 +155,8 @@ func (q *Queries) GetPatchSchedule(ctx context.Context, id string) (PatchSchedul
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ScriptSetID,
+		&i.SnapshotKeepDays,
+		&i.SnapshotRequired,
 	)
 	return i, err
 }
@@ -255,7 +263,7 @@ func (q *Queries) ListPatchScheduleHosts(ctx context.Context, arg ListPatchSched
 }
 
 const listPatchSchedules = `-- name: ListPatchSchedules :many
-SELECT id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id FROM patch_schedules ORDER BY name, id
+SELECT id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id, snapshot_keep_days, snapshot_required FROM patch_schedules ORDER BY name, id
 `
 
 func (q *Queries) ListPatchSchedules(ctx context.Context) ([]PatchSchedule, error) {
@@ -285,6 +293,8 @@ func (q *Queries) ListPatchSchedules(ctx context.Context) ([]PatchSchedule, erro
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ScriptSetID,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 		); err != nil {
 			return nil, err
 		}
@@ -368,9 +378,10 @@ func (q *Queries) SetPatchScheduleResult(ctx context.Context, arg SetPatchSchedu
 const updatePatchSchedule = `-- name: UpdatePatchSchedule :one
 UPDATE patch_schedules
 SET name = $2, enabled = $3, cron_expr = $4, timezone = $5, host_ids = $6, host_group_ids = $7,
-    security_only = $8, include_apps = $9, reboot_if_needed = $10, start_window_minutes = $11, next_run_at = $12, script_set_id = $13, updated_at = NOW()
+    security_only = $8, include_apps = $9, reboot_if_needed = $10, start_window_minutes = $11, next_run_at = $12, script_set_id = $13,
+    snapshot_keep_days = $14, snapshot_required = $15, updated_at = NOW()
 WHERE id = $1
-RETURNING id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id
+RETURNING id, name, enabled, cron_expr, timezone, host_ids, host_group_ids, security_only, include_apps, reboot_if_needed, start_window_minutes, next_run_at, last_run_at, last_result, created_at, updated_at, script_set_id, snapshot_keep_days, snapshot_required
 `
 
 type UpdatePatchScheduleParams struct {
@@ -387,6 +398,8 @@ type UpdatePatchScheduleParams struct {
 	StartWindowMinutes int32            `json:"start_window_minutes"`
 	NextRunAt          pgtype.Timestamp `json:"next_run_at"`
 	ScriptSetID        *string          `json:"script_set_id"`
+	SnapshotKeepDays   *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired   bool             `json:"snapshot_required"`
 }
 
 func (q *Queries) UpdatePatchSchedule(ctx context.Context, arg UpdatePatchScheduleParams) (PatchSchedule, error) {
@@ -404,6 +417,8 @@ func (q *Queries) UpdatePatchSchedule(ctx context.Context, arg UpdatePatchSchedu
 		arg.StartWindowMinutes,
 		arg.NextRunAt,
 		arg.ScriptSetID,
+		arg.SnapshotKeepDays,
+		arg.SnapshotRequired,
 	)
 	var i PatchSchedule
 	err := row.Scan(
@@ -424,6 +439,8 @@ func (q *Queries) UpdatePatchSchedule(ctx context.Context, arg UpdatePatchSchedu
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ScriptSetID,
+		&i.SnapshotKeepDays,
+		&i.SnapshotRequired,
 	)
 	return i, err
 }

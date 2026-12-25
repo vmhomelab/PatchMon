@@ -53,6 +53,11 @@ import {
 } from "../utils/windowsPatching";
 import ExcludedPackagesNotice from "./patching/ExcludedPackagesNotice";
 import ScriptSetSelect, { useScriptSets } from "./patching/ScriptSetSelect";
+import SnapshotFields, {
+	daysLabel,
+	NO_SNAPSHOT,
+	snapshotBody,
+} from "./patching/SnapshotFields";
 import ModalPortal from "./ui/ModalPortal";
 
 const VALIDATION_CONCURRENCY = 5;
@@ -286,6 +291,7 @@ export default function PatchWizard({
 	const [windowsScope, setWindowsScope] = useState(DEFAULT_WINDOWS_SCOPE);
 	const [scriptSetId, setScriptSetId] = useState("");
 	const [includeExcluded, setIncludeExcluded] = useState(false);
+	const [snapshot, setSnapshot] = useState(NO_SNAPSHOT);
 	const { data: scriptSets = [] } = useScriptSets(Boolean(scriptSetId));
 
 	// --- Host discovery (only used when !lockHosts) ---
@@ -444,6 +450,7 @@ export default function PatchWizard({
 		setWindowsScope(DEFAULT_WINDOWS_SCOPE);
 		setScriptSetId("");
 		setIncludeExcluded(false);
+		setSnapshot(NO_SNAPSHOT);
 		setSubmitResultByTarget({});
 		setSubmitMode(null);
 		hasReported.current = false;
@@ -777,6 +784,7 @@ export default function PatchWizard({
 				scope: isPatchAll && isWindowsTarget(target) ? windowsScope : null,
 				scripts: scriptSetId,
 				includeExcluded,
+				snapshot,
 			}),
 		[
 			patchType,
@@ -785,6 +793,7 @@ export default function PatchWizard({
 			windowsScope,
 			scriptSetId,
 			includeExcluded,
+			snapshot,
 		],
 	);
 
@@ -860,6 +869,7 @@ export default function PatchWizard({
 	const runOptionsBody = {
 		...(scriptSetId ? { script_set_id: scriptSetId } : {}),
 		...(includeExcluded && !isPatchAll ? { include_excluded: true } : {}),
+		...(snapshot.keepDays ? snapshotBody(snapshot) : {}),
 	};
 
 	const featureUpgradesSelected = isPatchAll
@@ -878,6 +888,11 @@ export default function PatchWizard({
 
 	const changeIncludeExcluded = (include) => {
 		setIncludeExcluded(include);
+		setValidationByTarget({});
+	};
+
+	const changeSnapshot = (value) => {
+		setSnapshot(value);
 		setValidationByTarget({});
 	};
 
@@ -1503,7 +1518,7 @@ export default function PatchWizard({
 					{/* The first step is the only one every flow passes before a
 					    validation run is created. */}
 					{!isApprove && step === 0 && (
-						<div className="mb-4 space-y-3 empty:hidden">
+						<div className="mb-4 space-y-4 empty:hidden">
 							<ScriptSetSelect
 								value={scriptSetId}
 								onChange={changeScripts}
@@ -1513,6 +1528,11 @@ export default function PatchWizard({
 								packageNames={isPatchAll ? null : selectedPkgs}
 								include={includeExcluded}
 								onChange={changeIncludeExcluded}
+								disabled={isValidating}
+							/>
+							<SnapshotFields
+								value={snapshot}
+								onChange={changeSnapshot}
 								disabled={isValidating}
 							/>
 						</div>
@@ -2406,6 +2426,13 @@ export default function PatchWizard({
 									<strong>
 										{scriptSets.find((s) => s.id === scriptSetId)?.name}
 									</strong>
+								</p>
+							)}
+
+							{snapshot.keepDays && (
+								<p className="text-sm text-secondary-700 dark:text-secondary-200">
+									Snapshot before patching:{" "}
+									<strong>kept for {daysLabel(snapshot.keepDays)}</strong>
 								</p>
 							)}
 

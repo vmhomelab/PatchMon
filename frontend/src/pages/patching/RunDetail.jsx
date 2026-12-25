@@ -25,6 +25,7 @@ import {
 import { PatchRunStatusBadge } from "../../components/PatchRunStatusBadge";
 import RunItemsCard from "../../components/patching/RunItemsCard";
 import RunScriptsCard from "../../components/patching/RunScriptsCard";
+import RunSnapshotCard from "../../components/patching/RunSnapshotCard";
 import ModalPortal from "../../components/ui/ModalPortal";
 import { useToast } from "../../contexts/ToastContext";
 import { formatDate } from "../../utils/api";
@@ -801,6 +802,8 @@ const RunDetail = () => {
 							</p>
 						</div>
 					)}
+
+					<RunSnapshotCard run={run} />
 
 					<RunItemsCard items={run.items} />
 

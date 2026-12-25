@@ -152,6 +152,7 @@ type Querier interface {
 	// Dashboard stats
 	CountDockerHosts(ctx context.Context) (int32, error)
 	CountEnabledHostRepositories(ctx context.Context) (int32, error)
+	CountExistingVMSnapshots(ctx context.Context) ([]CountExistingVMSnapshotsRow, error)
 	CountHostWindowsUpdateRows(ctx context.Context, hostID string) (CountHostWindowsUpdateRowsRow, error)
 	CountHosts(ctx context.Context) (int64, error)
 	// Total count matching the same filter set as GetHostsWithCounts. Used by
@@ -186,6 +187,7 @@ type Querier interface {
 	CreateDiscordUser(ctx context.Context, arg CreateDiscordUserParams) error
 	CreateHost(ctx context.Context, arg CreateHostParams) error
 	CreateHostGroup(ctx context.Context, arg CreateHostGroupParams) error
+	CreateHypervisor(ctx context.Context, arg CreateHypervisorParams) (Hypervisor, error)
 	CreateNotificationDestination(ctx context.Context, arg CreateNotificationDestinationParams) (NotificationDestination, error)
 	CreateNotificationRoute(ctx context.Context, arg CreateNotificationRouteParams) (NotificationRoute, error)
 	CreateOidcUser(ctx context.Context, arg CreateOidcUserParams) error
@@ -216,9 +218,12 @@ type Querier interface {
 	DeleteHostPackagesByHostID(ctx context.Context, hostID string) error
 	DeleteHostPackagesExceptWindowsUpdates(ctx context.Context, hostID string) error
 	DeleteHostRepositoriesByHostID(ctx context.Context, hostID string) error
+	DeleteHostVM(ctx context.Context, hostID string) (int64, error)
 	DeleteHostsByIDs(ctx context.Context, dollar_1 []string) error
+	DeleteHypervisor(ctx context.Context, id string) (int64, error)
 	DeleteImageByID(ctx context.Context, id string) error
 	DeleteImagesByIDs(ctx context.Context, dollar_1 []string) error
+	DeleteMatchedHostVM(ctx context.Context, hostID string) error
 	DeleteNetwork(ctx context.Context, id string) error
 	DeleteNotificationDestination(ctx context.Context, id string) error
 	DeleteNotificationRoute(ctx context.Context, id string) error
@@ -263,6 +268,7 @@ type Querier interface {
 	EnableContainerAutoUpdate(ctx context.Context, arg EnableContainerAutoUpdateParams) error
 	ExistsByUsernameOrEmail(ctx context.Context, arg ExistsByUsernameOrEmailParams) (bool, error)
 	ExistsPatchPolicyExclusion(ctx context.Context, arg ExistsPatchPolicyExclusionParams) (bool, error)
+	ExpireVMSnapshot(ctx context.Context, id string) (int64, error)
 	// An agent reports the start of a run at once. One that never does is too old to know
 	// exclusions, and it has ignored the whole run.
 	FailPatchRunsIgnoredForExclusions(ctx context.Context, errorMessage string) ([]FailPatchRunsIgnoredForExclusionsRow, error)
@@ -391,6 +397,7 @@ type Querier interface {
 	GetHostRepositoriesByHostID(ctx context.Context, hostID string) ([]GetHostRepositoriesByHostIDRow, error)
 	GetHostRepositoriesForRepo(ctx context.Context, repositoryID string) ([]GetHostRepositoriesForRepoRow, error)
 	GetHostRepositoryCountByHostIDs(ctx context.Context, dollar_1 []string) ([]GetHostRepositoryCountByHostIDsRow, error)
+	GetHostVM(ctx context.Context, hostID string) (GetHostVMRow, error)
 	// Windows Update (WUA) specific queries
 	// These operate on host_packages rows where category='Windows Update' and wua_guid IS NOT NULL
 	// Returns all Windows Update entries for a host, most recently checked first.
@@ -406,6 +413,7 @@ type Querier interface {
 	// package counts only for the visible page. Package-count sorting uses
 	// GetHostsWithCounts so the sort still applies across the full filtered set.
 	GetHostsWithPageCounts(ctx context.Context, arg GetHostsWithPageCountsParams) ([]GetHostsWithPageCountsRow, error)
+	GetHypervisor(ctx context.Context, id string) (Hypervisor, error)
 	// Images
 	GetImageByID(ctx context.Context, id string) (DockerImage, error)
 	GetImageCheckAggregatesByImageIDs(ctx context.Context, imageIds []string) ([]GetImageCheckAggregatesByImageIDsRow, error)
@@ -500,6 +508,8 @@ type Querier interface {
 	GetUserByOidcSubOrEmail(ctx context.Context, arg GetUserByOidcSubOrEmailParams) (User, error)
 	GetUserByUsername(ctx context.Context, lower string) (User, error)
 	GetUserByUsernameOrEmail(ctx context.Context, lower string) (User, error)
+	GetVMSnapshot(ctx context.Context, id string) (VmSnapshot, error)
+	GetVMSnapshotByRun(ctx context.Context, patchRunID string) (VmSnapshot, error)
 	// Volumes
 	GetVolumeByID(ctx context.Context, id string) (DockerVolume, error)
 	GetVolumesByHostID(ctx context.Context, hostID string) ([]DockerVolume, error)
@@ -532,6 +542,7 @@ type Querier interface {
 	// "—" for them). agent_execution_ms is the agent-side data-collection time
 	// shipped on the wire; nullable for older agents.
 	InsertUpdateHistory(ctx context.Context, arg InsertUpdateHistoryParams) error
+	InsertVMSnapshot(ctx context.Context, arg InsertVMSnapshotParams) (VmSnapshot, error)
 	ListActiveAlertsByType(ctx context.Context, type_ string) ([]ListActiveAlertsByTypeRow, error)
 	ListActiveComplianceScans(ctx context.Context) ([]ListActiveComplianceScansRow, error)
 	ListActivePatchRuns(ctx context.Context) ([]ListActivePatchRunsRow, error)
@@ -555,6 +566,8 @@ type Querier interface {
 	ListDockerImageChecksByHost(ctx context.Context, hostID string) ([]ListDockerImageChecksByHostRow, error)
 	ListExcludedPackagesForHost(ctx context.Context, hostID string) ([]string, error)
 	ListExistingHostApiIDs(ctx context.Context, dollar_1 []string) ([]string, error)
+	// Snapshots that are on a hypervisor, or may be.
+	ListExistingVMSnapshots(ctx context.Context) ([]ListExistingVMSnapshotsRow, error)
 	ListHostBlockedUpdates(ctx context.Context, hostID string) ([]ListHostBlockedUpdatesRow, error)
 	ListHostCommands(ctx context.Context, arg ListHostCommandsParams) ([]ListHostCommandsRow, error)
 	ListHostGroups(ctx context.Context) ([]HostGroup, error)
@@ -563,7 +576,9 @@ type Querier interface {
 	ListHosts(ctx context.Context) ([]Host, error)
 	ListHostsForComplianceDashboard(ctx context.Context) ([]ListHostsForComplianceDashboardRow, error)
 	ListHostsForPackage(ctx context.Context, arg ListHostsForPackageParams) ([]ListHostsForPackageRow, error)
+	ListHostsForVMMatch(ctx context.Context) ([]ListHostsForVMMatchRow, error)
 	ListHostsPaginated(ctx context.Context, arg ListHostsPaginatedParams) ([]ListHostsPaginatedRow, error)
+	ListHypervisors(ctx context.Context) ([]Hypervisor, error)
 	ListImages(ctx context.Context, arg ListImagesParams) ([]DockerImage, error)
 	ListInstalledHostUpdates(ctx context.Context, hostID string) ([]ListInstalledHostUpdatesRow, error)
 	ListJobHistoryByApiID(ctx context.Context, arg ListJobHistoryByApiIDParams) ([]JobHistory, error)
@@ -620,6 +635,9 @@ type Querier interface {
 	ListTrustedDevicesForUser(ctx context.Context, userID string) ([]UserTrustedDevice, error)
 	ListUpdateHistoryByDateRange(ctx context.Context, arg ListUpdateHistoryByDateRangeParams) ([]ListUpdateHistoryByDateRangeRow, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]User, error)
+	// Snapshots to delete or being deleted, and those whose run was ended while they were being
+	// created. The queue looks after a snapshot as long as its run is waiting for it.
+	ListVMSnapshotsToTend(ctx context.Context, now pgtype.Timestamp) ([]VmSnapshot, error)
 	ListVolumes(ctx context.Context, arg ListVolumesParams) ([]DockerVolume, error)
 	LockAdminSet(ctx context.Context) error
 	LockPatchRunStatus(ctx context.Context, arg LockPatchRunStatusParams) (LockPatchRunStatusRow, error)
@@ -665,6 +683,10 @@ type Querier interface {
 	SetContainerFailedImage(ctx context.Context, arg SetContainerFailedImageParams) error
 	SetHostAwaitingPostPatchReport(ctx context.Context, arg SetHostAwaitingPostPatchReportParams) error
 	SetHostPatchRebootPending(ctx context.Context, arg SetHostPatchRebootPendingParams) error
+	SetHostVM(ctx context.Context, arg SetHostVMParams) error
+	SetHypervisorChecked(ctx context.Context, arg SetHypervisorCheckedParams) error
+	// Never replaces a VM that a user has chosen.
+	SetMatchedHostVM(ctx context.Context, arg SetMatchedHostVMParams) error
 	SetNewsletterSubscribed(ctx context.Context, id string) error
 	SetPatchRunExcludedPackages(ctx context.Context, arg SetPatchRunExcludedPackagesParams) error
 	SetPatchRunPolicySnapshot(ctx context.Context, arg SetPatchRunPolicySnapshotParams) error
@@ -709,6 +731,7 @@ type Querier interface {
 	UpdateHostNotes(ctx context.Context, arg UpdateHostNotesParams) error
 	UpdateHostPing(ctx context.Context, id string) error
 	UpdateHostPrimaryInterface(ctx context.Context, arg UpdateHostPrimaryInterfaceParams) error
+	UpdateHypervisor(ctx context.Context, arg UpdateHypervisorParams) (Hypervisor, error)
 	// Task IDs recur across runs, so only the newest row for a job_id is the current run.
 	UpdateJobHistoryCompleted(ctx context.Context, jobID string) error
 	UpdateJobHistoryDelayed(ctx context.Context, jobID string) error
@@ -779,6 +802,7 @@ type Querier interface {
 	UpdateUserOidcProfile(ctx context.Context, arg UpdateUserOidcProfileParams) error
 	UpdateUserOidcProvider(ctx context.Context, arg UpdateUserOidcProviderParams) error
 	UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) error
+	UpdateVMSnapshot(ctx context.Context, arg UpdateVMSnapshotParams) error
 	UpgradePasswordHash(ctx context.Context, arg UpgradePasswordHashParams) (int64, error)
 	UpsertAlertConfig(ctx context.Context, arg UpsertAlertConfigParams) (AlertConfig, error)
 	// DO UPDATE rather than DO NOTHING so the row is always returned on conflict.

@@ -42,6 +42,8 @@ const rdpTicketRateLimit = 10
 // aiRouteTimeout leaves room to report the timeout of a slow self-hosted model.
 const aiRouteTimeout = ai.LocalRequestTimeout + 10*time.Second
 
+const vmRouteTimeout = 2 * time.Minute
+
 func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *redisclient.Client, registry *agentregistry.Registry, queueClient *asynq.Client, queueInspector *asynq.Inspector, ctxRegistry *hostctx.Registry, poolCache *hostctx.PoolCache, redisCache *hostctx.RedisCache, notifyEmit *notifications.Emitter, log *slog.Logger, frontendFS fs.FS) (http.Handler, *guacd.Process) {
 	r := chi.NewRouter()
 
@@ -286,6 +288,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	hostCommandsHandler := handler.NewHostCommandsHandler(store.NewHostCommandsStore(dbProvider), hostsStore, dockerStore, permissionsStore, auditLogsStore, registry, log).WithNotifications(dbProvider, notifyEmit)
 	containerAutoUpdatesHandler := handler.NewContainerAutoUpdatesHandler(dbProvider, dockerStore, settingsStore, auditLogsStore, cfg, log)
 	patchSchedulesHandler := handler.NewPatchSchedulesHandler(dbProvider, settingsStore, permissionsStore, auditLogsStore, cfg, log)
+	vmSnapshotsHandler := handler.NewVMSnapshotsHandler(dbProvider, permissionsStore, auditLogsStore, enc, log)
 	patchScriptsHandler := handler.NewPatchScriptsHandler(dbProvider, permissionsStore, auditLogsStore, log)
 	packageExclusionsHandler := handler.NewPackageExclusionsHandler(dbProvider, auditLogsStore, log)
 	inventoryHandler := handler.NewInventoryHandler(store.NewInventoryStore(dbProvider))
@@ -318,6 +321,9 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			"/api/v1/ai/test":     aiRouteTimeout,
 			"/api/v1/ai/assist":   aiRouteTimeout,
 			"/api/v1/ai/complete": aiRouteTimeout,
+			// They ask every hypervisor for all of its VMs.
+			"/api/v1/patching/vms":            vmRouteTimeout,
+			"/api/v1/patching/host-vms/match": vmRouteTimeout,
 		}))
 		r.Use(middleware.BodyLimitFor(cfgResolver, func(rc *config.ResolvedConfig) int64 { return rc.JSONBodyLimitBytes }))
 		// Internal: registry reload (provisioner calls after creating context)
@@ -691,6 +697,18 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Post("/patching/exclusions", packageExclusionsHandler.Create)
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Put("/patching/exclusions/{id}", packageExclusionsHandler.Update)
 			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/exclusions/{id}", packageExclusionsHandler.Delete)
+			// Snapshots of VMs before patching.
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/hypervisors", vmSnapshotsHandler.ListHypervisors)
+			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("patching")).Post("/patching/hypervisors", vmSnapshotsHandler.CreateHypervisor)
+			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("patching")).Put("/patching/hypervisors/{id}", vmSnapshotsHandler.UpdateHypervisor)
+			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/hypervisors/{id}", vmSnapshotsHandler.DeleteHypervisor)
+			r.With(middleware.RequirePermission("can_manage_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/vms", vmSnapshotsHandler.ListVMs)
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/host-vms", vmSnapshotsHandler.ListHostVMs)
+			r.With(middleware.RequirePermission("can_manage_hosts", permissionsStore), hostctx.RequireModule("patching")).Post("/patching/host-vms/match", vmSnapshotsHandler.MatchHostVMs)
+			r.With(middleware.RequirePermission("can_manage_hosts", permissionsStore), hostctx.RequireModule("patching")).Put("/patching/host-vms/{hostId}", vmSnapshotsHandler.SetHostVM)
+			r.With(middleware.RequirePermission("can_manage_hosts", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/host-vms/{hostId}", vmSnapshotsHandler.ResetHostVM)
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/snapshots", vmSnapshotsHandler.ListSnapshots)
+			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/snapshots/{id}", vmSnapshotsHandler.DeleteSnapshot)
 			// Windows Update metadata for a host (UI-facing). Part of the patching feature set.
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/windows-updates/{hostId}", windowsUpdatesHandler.ListForHost)
 

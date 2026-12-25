@@ -45,6 +45,9 @@ vi.mock("../../utils/patchingApi", () => ({
 		trigger: vi.fn(),
 		approveRun: vi.fn(),
 		getPreviewRun: vi.fn(),
+		getHypervisors: vi
+			.fn()
+			.mockResolvedValue([{ id: "p1", name: "Home", kind: "proxmox" }]),
 		getScriptSets: vi.fn(async () => [
 			{ id: "set1", name: "Backup", has_unix: true, has_windows: true },
 		]),
@@ -1332,6 +1335,22 @@ describe("PatchWizard scripts", () => {
 		for (const call of patchingAPI.trigger.mock.calls) {
 			expect(call[4]).toEqual({ script_set_id: "set1" });
 		}
+	});
+
+	it("sends the chosen snapshot with every run", async () => {
+		patchingAPI.trigger.mockResolvedValue({ patch_run_id: "r1" });
+		renderWizard(HOSTS.slice(0, 1), { initialStep: 0 });
+		fireEvent.click(await screen.findByLabelText(/Take a snapshot of the VM/));
+		for (let next; (next = screen.queryByRole("button", { name: "Next" })); ) {
+			await clickAndSettle(next);
+		}
+		expect(screen.getByText("kept for 3 days")).toBeInTheDocument();
+		await clickAndSettle(confirmButton());
+		await waitFor(() => expect(triggeredHosts()).toEqual(["h1"]));
+		expect(patchingAPI.trigger.mock.calls[0][4]).toEqual({
+			snapshot_keep_days: 3,
+			snapshot_optional: false,
+		});
 	});
 
 	it("does not offer scripts when approving a run", async () => {

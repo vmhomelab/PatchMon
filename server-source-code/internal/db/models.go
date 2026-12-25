@@ -454,6 +454,29 @@ type HostRepository struct {
 	LastChecked  pgtype.Timestamp `json:"last_checked"`
 }
 
+type HostVm struct {
+	HostID       string           `json:"host_id"`
+	HypervisorID string           `json:"hypervisor_id"`
+	VmRef        string           `json:"vm_ref"`
+	VmName       string           `json:"vm_name"`
+	Manual       bool             `json:"manual"`
+	UpdatedAt    pgtype.Timestamp `json:"updated_at"`
+}
+
+type Hypervisor struct {
+	ID              string           `json:"id"`
+	Name            string           `json:"name"`
+	Kind            string           `json:"kind"`
+	Url             string           `json:"url"`
+	Username        string           `json:"username"`
+	Secret          string           `json:"secret"`
+	CertFingerprint string           `json:"cert_fingerprint"`
+	LastCheckedAt   pgtype.Timestamp `json:"last_checked_at"`
+	LastError       *string          `json:"last_error"`
+	CreatedAt       pgtype.Timestamp `json:"created_at"`
+	UpdatedAt       pgtype.Timestamp `json:"updated_at"`
+}
+
 type InstallState struct {
 	ID               int32            `json:"id"`
 	SetupCompletedAt pgtype.Timestamp `json:"setup_completed_at"`
@@ -601,6 +624,8 @@ type PatchRun struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 }
 
 type PatchRunItem struct {
@@ -658,6 +683,8 @@ type PatchSchedule struct {
 	CreatedAt          pgtype.Timestamp `json:"created_at"`
 	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
 	ScriptSetID        *string          `json:"script_set_id"`
+	SnapshotKeepDays   *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired   bool             `json:"snapshot_required"`
 }
 
 type PatchScriptSet struct {
@@ -940,4 +967,23 @@ type UserTrustedDevice struct {
 	LastUsedAt pgtype.Timestamp `json:"last_used_at"`
 	ExpiresAt  pgtype.Timestamp `json:"expires_at"`
 	IsRevoked  bool             `json:"is_revoked"`
+}
+
+type VmSnapshot struct {
+	ID            string           `json:"id"`
+	PatchRunID    *string          `json:"patch_run_id"`
+	HostID        *string          `json:"host_id"`
+	HostName      string           `json:"host_name"`
+	HypervisorID  *string          `json:"hypervisor_id"`
+	VmRef         string           `json:"vm_ref"`
+	VmName        string           `json:"vm_name"`
+	Name          string           `json:"name"`
+	Status        string           `json:"status"`
+	TaskRef       string           `json:"task_ref"`
+	ErrorMessage  *string          `json:"error_message"`
+	DeleteAfter   pgtype.Timestamp `json:"delete_after"`
+	NextAttemptAt pgtype.Timestamp `json:"next_attempt_at"`
+	CompletedAt   pgtype.Timestamp `json:"completed_at"`
+	DeletedAt     pgtype.Timestamp `json:"deleted_at"`
+	CreatedAt     pgtype.Timestamp `json:"created_at"`
 }

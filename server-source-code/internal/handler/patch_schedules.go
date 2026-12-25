@@ -56,6 +56,8 @@ type patchScheduleRequest struct {
 	RebootIfNeeded     bool     `json:"reboot_if_needed"`
 	StartWindowMinutes int32    `json:"start_window_minutes"`
 	ScriptSetID        *string  `json:"script_set_id"`
+	SnapshotKeepDays   *int32   `json:"snapshot_keep_days"`
+	SnapshotOptional   bool     `json:"snapshot_optional"`
 }
 
 // validate cleans the request up and returns what is wrong with it, or "".
@@ -75,6 +77,8 @@ func (req *patchScheduleRequest) validate() string {
 		return "Too many hosts and host groups selected"
 	case req.StartWindowMinutes < minStartWindow || req.StartWindowMinutes > maxStartWindow:
 		return "The start window must be between 5 minutes and 12 hours"
+	case !validSnapshotDays(req.SnapshotKeepDays):
+		return invalidSnapshotDays
 	}
 	if err := notifications.ValidatePatchCron(req.CronExpr); err != nil {
 		return "Invalid schedule: " + err.Error()
@@ -98,8 +102,8 @@ func patchScheduleResponse(s db.PatchSchedule) map[string]any {
 		"host_ids": s.HostIds, "host_group_ids": s.HostGroupIds,
 		"security_only": s.SecurityOnly, "include_apps": s.IncludeApps, "reboot_if_needed": s.RebootIfNeeded,
 		"start_window_minutes": s.StartWindowMinutes, "next_run_at": pgTimeToISOPtr(s.NextRunAt), "last_run_at": pgTimeToISOPtr(s.LastRunAt),
-		"script_set_id": s.ScriptSetID,
-		"last_result":   json.RawMessage(s.LastResult),
+		"script_set_id": s.ScriptSetID, "snapshot_keep_days": s.SnapshotKeepDays, "snapshot_optional": !s.SnapshotRequired,
+		"last_result": json.RawMessage(s.LastResult),
 	}
 }
 
@@ -127,6 +131,7 @@ func (h *PatchSchedulesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		ID: uuid.New().String(), Name: req.Name, Enabled: req.Enabled, CronExpr: req.CronExpr, Timezone: tz,
 		HostIds: req.HostIDs, HostGroupIds: req.HostGroupIDs, SecurityOnly: req.SecurityOnly, IncludeApps: req.IncludeApps,
 		RebootIfNeeded: req.RebootIfNeeded, StartWindowMinutes: req.StartWindowMinutes, NextRunAt: pgtime.From(next), ScriptSetID: req.ScriptSetID,
+		SnapshotKeepDays: req.SnapshotKeepDays, SnapshotRequired: !req.SnapshotOptional,
 	})
 	if err != nil {
 		h.fail(w, "create", err)
@@ -146,6 +151,7 @@ func (h *PatchSchedulesHandler) Update(w http.ResponseWriter, r *http.Request) {
 		ID: chi.URLParam(r, "id"), Name: req.Name, Enabled: req.Enabled, CronExpr: req.CronExpr, Timezone: tz,
 		HostIds: req.HostIDs, HostGroupIds: req.HostGroupIDs, SecurityOnly: req.SecurityOnly, IncludeApps: req.IncludeApps,
 		RebootIfNeeded: req.RebootIfNeeded, StartWindowMinutes: req.StartWindowMinutes, NextRunAt: pgtime.From(next), ScriptSetID: req.ScriptSetID,
+		SnapshotKeepDays: req.SnapshotKeepDays, SnapshotRequired: !req.SnapshotOptional,
 	})
 	if err != nil {
 		h.fail(w, "update", err)
@@ -260,7 +266,7 @@ func (h *PatchSchedulesHandler) fail(w http.ResponseWriter, action string, err e
 
 func (h *PatchSchedulesHandler) recordAudit(r *http.Request, event string, s db.PatchSchedule) {
 	actor, _ := r.Context().Value(middleware.UserIDKey).(string)
-	meta := map[string]any{"schedule_id": s.ID, "name": s.Name, "enabled": s.Enabled, "cron_expr": s.CronExpr, "security_only": s.SecurityOnly, "reboot_if_needed": s.RebootIfNeeded, "script_set_id": s.ScriptSetID}
+	meta := map[string]any{"schedule_id": s.ID, "name": s.Name, "enabled": s.Enabled, "cron_expr": s.CronExpr, "security_only": s.SecurityOnly, "reboot_if_needed": s.RebootIfNeeded, "script_set_id": s.ScriptSetID, "snapshot_keep_days": s.SnapshotKeepDays}
 	if err := h.audit.Record(r.Context(), newAuditEntry(r, event, actor, "", true, meta)); err != nil {
 		h.log.Error("patch schedules: audit", "schedule_id", s.ID, "error", err)
 	}

@@ -12,7 +12,9 @@ import (
 	hostctx "github.com/PatchMon/PatchMon/server-source-code/internal/context"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/database"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/db"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/notifications"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/store"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/vmsnapshot"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/hibiken/asynq"
@@ -56,6 +58,8 @@ const (
 	QueuePatchSchedules          = "patch-schedules"
 	TypeContainerAutoUpdates     = "container-auto-updates"
 	QueueContainerAutoUpdates    = "container-auto-updates"
+	TypeVMSnapshots              = "vm-snapshots"
+	QueueVMSnapshots             = "vm-snapshots"
 	TypeUpdateThresholdMonitor   = "update-threshold-monitor"
 	QueueUpdateThresholdMonitor  = "update-threshold-monitor"
 	TypePatchRunCleanup          = "patch-run-cleanup"
@@ -705,13 +709,16 @@ type RunPatchHandler struct {
 	registry    *agentregistry.Registry
 	patchRuns   *store.PatchRunsStore
 	poolCache   *hostctx.PoolCache
-	queueClient *asynq.Client
+	queueClient taskEnqueuer
 	log         *slog.Logger
+	db          database.DBProvider
+	snapshots   *vmsnapshot.Service
+	emit        *notifications.Emitter
 }
 
 // NewRunPatchHandler creates a run_patch handler.
-func NewRunPatchHandler(registry *agentregistry.Registry, patchRuns *store.PatchRunsStore, poolCache *hostctx.PoolCache, queueClient *asynq.Client, log *slog.Logger) *RunPatchHandler {
-	return &RunPatchHandler{registry: registry, patchRuns: patchRuns, poolCache: poolCache, queueClient: queueClient, log: log}
+func NewRunPatchHandler(registry *agentregistry.Registry, patchRuns *store.PatchRunsStore, poolCache *hostctx.PoolCache, queueClient taskEnqueuer, log *slog.Logger, db database.DBProvider, snapshots *vmsnapshot.Service, emit *notifications.Emitter) *RunPatchHandler {
+	return &RunPatchHandler{registry: registry, patchRuns: patchRuns, poolCache: poolCache, queueClient: queueClient, log: log, db: db, snapshots: snapshots, emit: emit}
 }
 
 const scheduledRunSkippedReason = "Skipped: another patch run was in progress on this host when the scheduled window arrived"
@@ -756,6 +763,10 @@ const scheduleWindowMissedReason = "Skipped: the host could not be reached withi
 func (h *RunPatchHandler) expireScheduleRun(ctx context.Context, p RunPatchPayload) (bool, error) {
 	run, err := h.patchRuns.GetByID(ctx, p.PatchRunID)
 	if err != nil || run == nil || run.Status != "queued" || !run.StartBefore.Valid || time.Now().Before(run.StartBefore.Time) {
+		return false, err
+	}
+	// The run did start in time if its snapshot is being created.
+	if creating, err := h.snapshotInProgress(ctx, run); err != nil || creating && h.registry.IsConnected(p.ApiID) {
 		return false, err
 	}
 	if _, err := h.patchRuns.Cancel(ctx, p.PatchRunID, scheduleWindowMissedReason); err != nil {
@@ -887,6 +898,12 @@ func (h *RunPatchHandler) ProcessTask(ctx context.Context, t *asynq.Task) error 
 			return h.patchRuns.FailRun(ctx, p.PatchRunID, "Every selected package is excluded from updates on this host, so nothing was installed. See Patching, Exclusions.")
 		}
 		if err != nil {
+			return err
+		}
+	}
+	if run.SnapshotKeepDays != nil && !p.DryRun {
+		proceed, err := h.takeSnapshot(ctx, p, run)
+		if err != nil || !proceed {
 			return err
 		}
 	}

@@ -137,8 +137,8 @@ func (q *Queries) CreatePatchPolicyExclusion(ctx context.Context, arg CreatePatc
 }
 
 const createPatchRun = `-- name: CreatePatchRun :exec
-INSERT INTO patch_runs (id, host_id, job_id, patch_type, package_name, package_names, status, shell_output, triggered_by_user_id, dry_run, scheduled_at, policy_id, policy_name, policy_snapshot, validation_run_id, approved_by_user_id, windows_include_updates, windows_include_apps, schedule_name, start_before, reboot_if_needed, include_excluded, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, NOW(), NOW())
+INSERT INTO patch_runs (id, host_id, job_id, patch_type, package_name, package_names, status, shell_output, triggered_by_user_id, dry_run, scheduled_at, policy_id, policy_name, policy_snapshot, validation_run_id, approved_by_user_id, windows_include_updates, windows_include_apps, schedule_name, start_before, reboot_if_needed, include_excluded, snapshot_keep_days, snapshot_required, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, NOW(), NOW())
 `
 
 type CreatePatchRunParams struct {
@@ -164,6 +164,8 @@ type CreatePatchRunParams struct {
 	StartBefore           pgtype.Timestamp `json:"start_before"`
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 }
 
 // patch_runs
@@ -191,6 +193,8 @@ func (q *Queries) CreatePatchRun(ctx context.Context, arg CreatePatchRunParams) 
 		arg.StartBefore,
 		arg.RebootIfNeeded,
 		arg.IncludeExcluded,
+		arg.SnapshotKeepDays,
+		arg.SnapshotRequired,
 	)
 	return err
 }
@@ -367,7 +371,7 @@ func (q *Queries) GetPatchPolicyByID(ctx context.Context, id string) (PatchPolic
 }
 
 const getPatchRunByID = `-- name: GetPatchRunByID :one
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, h.package_manager AS host_package_manager, u.username AS triggered_by_username, au.username AS approved_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, h.package_manager AS host_package_manager, u.username AS triggered_by_username, au.username AS approved_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -406,6 +410,8 @@ type GetPatchRunByIDRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -448,6 +454,8 @@ func (q *Queries) GetPatchRunByID(ctx context.Context, id string) (GetPatchRunBy
 		&i.RebootIfNeeded,
 		&i.ExcludedPackages,
 		&i.IncludeExcluded,
+		&i.SnapshotKeepDays,
+		&i.SnapshotRequired,
 		&i.HostFriendlyName,
 		&i.HostHostname,
 		&i.HostOsType,
@@ -459,7 +467,7 @@ func (q *Queries) GetPatchRunByID(ctx context.Context, id string) (GetPatchRunBy
 }
 
 const getPatchRunByIDSimple = `-- name: GetPatchRunByIDSimple :one
-SELECT id, host_id, job_id, patch_type, package_name, package_names, status, shell_output, error_message, started_at, completed_at, scheduled_at, triggered_by_user_id, approved_by_user_id, dry_run, packages_affected, policy_id, policy_name, policy_snapshot, validation_run_id, created_at, updated_at, reboot_required, windows_include_updates, windows_include_apps, schedule_name, start_before, reboot_if_needed, excluded_packages, include_excluded FROM patch_runs WHERE id = $1
+SELECT id, host_id, job_id, patch_type, package_name, package_names, status, shell_output, error_message, started_at, completed_at, scheduled_at, triggered_by_user_id, approved_by_user_id, dry_run, packages_affected, policy_id, policy_name, policy_snapshot, validation_run_id, created_at, updated_at, reboot_required, windows_include_updates, windows_include_apps, schedule_name, start_before, reboot_if_needed, excluded_packages, include_excluded, snapshot_keep_days, snapshot_required FROM patch_runs WHERE id = $1
 `
 
 func (q *Queries) GetPatchRunByIDSimple(ctx context.Context, id string) (PatchRun, error) {
@@ -496,6 +504,8 @@ func (q *Queries) GetPatchRunByIDSimple(ctx context.Context, id string) (PatchRu
 		&i.RebootIfNeeded,
 		&i.ExcludedPackages,
 		&i.IncludeExcluded,
+		&i.SnapshotKeepDays,
+		&i.SnapshotRequired,
 	)
 	return i, err
 }
@@ -512,7 +522,7 @@ func (q *Queries) HostHasActivePatchRun(ctx context.Context, hostID string) (boo
 }
 
 const listActivePatchRuns = `-- name: ListActivePatchRuns :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -551,6 +561,8 @@ type ListActivePatchRunsRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -597,6 +609,8 @@ func (q *Queries) ListActivePatchRuns(ctx context.Context) ([]ListActivePatchRun
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -762,7 +776,7 @@ func (q *Queries) ListPatchPolicyExclusions(ctx context.Context, patchPolicyID s
 }
 
 const listPatchRuns = `-- name: ListPatchRuns :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -816,6 +830,8 @@ type ListPatchRunsRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -870,6 +886,8 @@ func (q *Queries) ListPatchRuns(ctx context.Context, arg ListPatchRunsParams) ([
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -973,7 +991,7 @@ func (q *Queries) ListPatchRunsByStatus(ctx context.Context, hostIds []string) (
 }
 
 const listPatchRunsOrderByCompletedAt = `-- name: ListPatchRunsOrderByCompletedAt :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1027,6 +1045,8 @@ type ListPatchRunsOrderByCompletedAtRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1079,6 +1099,8 @@ func (q *Queries) ListPatchRunsOrderByCompletedAt(ctx context.Context, arg ListP
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1095,7 +1117,7 @@ func (q *Queries) ListPatchRunsOrderByCompletedAt(ctx context.Context, arg ListP
 }
 
 const listPatchRunsOrderByCompletedAtAsc = `-- name: ListPatchRunsOrderByCompletedAtAsc :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1149,6 +1171,8 @@ type ListPatchRunsOrderByCompletedAtAscRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1201,6 +1225,8 @@ func (q *Queries) ListPatchRunsOrderByCompletedAtAsc(ctx context.Context, arg Li
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1217,7 +1243,7 @@ func (q *Queries) ListPatchRunsOrderByCompletedAtAsc(ctx context.Context, arg Li
 }
 
 const listPatchRunsOrderByCreatedAtAsc = `-- name: ListPatchRunsOrderByCreatedAtAsc :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1271,6 +1297,8 @@ type ListPatchRunsOrderByCreatedAtAscRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1323,6 +1351,8 @@ func (q *Queries) ListPatchRunsOrderByCreatedAtAsc(ctx context.Context, arg List
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1339,7 +1369,7 @@ func (q *Queries) ListPatchRunsOrderByCreatedAtAsc(ctx context.Context, arg List
 }
 
 const listPatchRunsOrderByStartedAt = `-- name: ListPatchRunsOrderByStartedAt :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1393,6 +1423,8 @@ type ListPatchRunsOrderByStartedAtRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1445,6 +1477,8 @@ func (q *Queries) ListPatchRunsOrderByStartedAt(ctx context.Context, arg ListPat
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1461,7 +1495,7 @@ func (q *Queries) ListPatchRunsOrderByStartedAt(ctx context.Context, arg ListPat
 }
 
 const listPatchRunsOrderByStartedAtAsc = `-- name: ListPatchRunsOrderByStartedAtAsc :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1515,6 +1549,8 @@ type ListPatchRunsOrderByStartedAtAscRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1567,6 +1603,8 @@ func (q *Queries) ListPatchRunsOrderByStartedAtAsc(ctx context.Context, arg List
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1583,7 +1621,7 @@ func (q *Queries) ListPatchRunsOrderByStartedAtAsc(ctx context.Context, arg List
 }
 
 const listPatchRunsOrderByStatus = `-- name: ListPatchRunsOrderByStatus :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1637,6 +1675,8 @@ type ListPatchRunsOrderByStatusRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1689,6 +1729,8 @@ func (q *Queries) ListPatchRunsOrderByStatus(ctx context.Context, arg ListPatchR
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1705,7 +1747,7 @@ func (q *Queries) ListPatchRunsOrderByStatus(ctx context.Context, arg ListPatchR
 }
 
 const listPatchRunsOrderByStatusDesc = `-- name: ListPatchRunsOrderByStatusDesc :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1759,6 +1801,8 @@ type ListPatchRunsOrderByStatusDescRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1811,6 +1855,8 @@ func (q *Queries) ListPatchRunsOrderByStatusDesc(ctx context.Context, arg ListPa
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,
@@ -1827,7 +1873,7 @@ func (q *Queries) ListPatchRunsOrderByStatusDesc(ctx context.Context, arg ListPa
 }
 
 const listRecentPatchRuns = `-- name: ListRecentPatchRuns :many
-SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
+SELECT pr.id, pr.host_id, pr.job_id, pr.patch_type, pr.package_name, pr.package_names, pr.status, pr.shell_output, pr.error_message, pr.started_at, pr.completed_at, pr.scheduled_at, pr.triggered_by_user_id, pr.approved_by_user_id, pr.dry_run, pr.packages_affected, pr.policy_id, pr.policy_name, pr.policy_snapshot, pr.validation_run_id, pr.created_at, pr.updated_at, pr.reboot_required, pr.windows_include_updates, pr.windows_include_apps, pr.schedule_name, pr.start_before, pr.reboot_if_needed, pr.excluded_packages, pr.include_excluded, pr.snapshot_keep_days, pr.snapshot_required, h.friendly_name AS host_friendly_name, h.hostname AS host_hostname, h.os_type AS host_os_type, u.username AS triggered_by_username
 FROM patch_runs pr
 LEFT JOIN hosts h ON pr.host_id = h.id
 LEFT JOIN users u ON pr.triggered_by_user_id = u.id
@@ -1876,6 +1922,8 @@ type ListRecentPatchRunsRow struct {
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
 	ExcludedPackages      []string         `json:"excluded_packages"`
 	IncludeExcluded       bool             `json:"include_excluded"`
+	SnapshotKeepDays      *int32           `json:"snapshot_keep_days"`
+	SnapshotRequired      bool             `json:"snapshot_required"`
 	HostFriendlyName      *string          `json:"host_friendly_name"`
 	HostHostname          *string          `json:"host_hostname"`
 	HostOsType            *string          `json:"host_os_type"`
@@ -1922,6 +1970,8 @@ func (q *Queries) ListRecentPatchRuns(ctx context.Context, arg ListRecentPatchRu
 			&i.RebootIfNeeded,
 			&i.ExcludedPackages,
 			&i.IncludeExcluded,
+			&i.SnapshotKeepDays,
+			&i.SnapshotRequired,
 			&i.HostFriendlyName,
 			&i.HostHostname,
 			&i.HostOsType,

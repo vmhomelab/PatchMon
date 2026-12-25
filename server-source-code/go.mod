@@ -18,6 +18,7 @@ require (
 	github.com/robfig/cron/v3 v3.0.1
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/swaggo/http-swagger v1.3.4
+	github.com/vmware/govmomi v0.56.2
 	github.com/wwt/guac v1.3.2
 	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/crypto v0.60.0
@@ -57,6 +58,7 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
 godebug multipathtcp=0

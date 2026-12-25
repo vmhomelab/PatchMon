@@ -333,6 +333,7 @@ const Layout = ({ children }) => {
 							: null,
 					},
 					{ name: "Scripts", href: "/patching?tab=scripts" },
+					{ name: "Snapshots", href: "/patching?tab=snapshots" },
 				];
 				opsItems.push({
 					name: "Patching",

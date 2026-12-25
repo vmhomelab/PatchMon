@@ -13,6 +13,7 @@ import ScheduleTimeFields, {
 	isTimeComplete,
 } from "./ScheduleTimeFields";
 import ScriptSetSelect from "./ScriptSetSelect";
+import SnapshotFields, { snapshotBody } from "./SnapshotFields";
 import TargetFields from "./TargetFields";
 
 const WINDOW_OPTIONS = [
@@ -34,6 +35,10 @@ const initialForm = (schedule) => ({
 	reboot: schedule?.reboot_if_needed ?? false,
 	startWindow: schedule?.start_window_minutes ?? 120,
 	scriptSetId: schedule?.script_set_id ?? "",
+	snapshot: {
+		keepDays: schedule?.snapshot_keep_days ?? null,
+		optional: schedule?.snapshot_optional ?? false,
+	},
 });
 
 const ScheduleModal = ({ schedule, hosts, hostGroups, onClose }) => {
@@ -67,6 +72,7 @@ const ScheduleModal = ({ schedule, hosts, hostGroups, onClose }) => {
 				reboot_if_needed: form.reboot,
 				start_window_minutes: form.startWindow,
 				script_set_id: form.scriptSetId || null,
+				...snapshotBody(form.snapshot),
 			};
 			return schedule
 				? patchingAPI.updateSchedule(schedule.id, data)
@@ -158,6 +164,10 @@ const ScheduleModal = ({ schedule, hosts, hostGroups, onClose }) => {
 						<ScriptSetSelect
 							value={form.scriptSetId}
 							onChange={(scriptSetId) => set({ scriptSetId })}
+						/>
+						<SnapshotFields
+							value={form.snapshot}
+							onChange={(snapshot) => set({ snapshot })}
 						/>
 						<Check
 							label="Restart hosts that need it afterwards"

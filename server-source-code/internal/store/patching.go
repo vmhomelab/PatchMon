@@ -507,6 +507,10 @@ type CreateRunOpts struct {
 	Scripts *PatchRunScripts
 	// IncludeExcluded updates the selected packages even if a rule excludes them from updates.
 	IncludeExcluded bool
+	// SnapshotKeepDays takes a snapshot of the VM before patching and keeps it that long.
+	SnapshotKeepDays *int32
+	// SnapshotOptional patches the host even if no snapshot could be taken.
+	SnapshotOptional bool
 }
 
 // ErrHostHasActivePatchRun is returned when a host already has a queued,
@@ -663,8 +667,10 @@ func newCreatePatchRunParams(id, hostID, jobID, patchType string, packageName *s
 		ApprovedByUserID:      approvedByUserID,
 		WindowsIncludeUpdates: includeUpdates,
 		WindowsIncludeApps:    includeApps,
+		SnapshotRequired:      true,
 	}
 	if opts != nil {
+		params.SnapshotKeepDays, params.SnapshotRequired = opts.SnapshotKeepDays, !opts.SnapshotOptional
 		params.ScheduleName = opts.ScheduleName
 		params.StartBefore = pgtime.FromPtr(opts.StartBefore)
 		params.RebootIfNeeded = opts.RebootIfNeeded
@@ -1610,4 +1616,13 @@ func nonEmpty(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// Snapshot returns the VM snapshot taken for a run, or nil.
+func (s *PatchRunsStore) Snapshot(ctx context.Context, runID string) (*db.VmSnapshot, error) {
+	snap, err := s.db.DB(ctx).Queries.GetVMSnapshotByRun(ctx, runID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &snap, err
 }

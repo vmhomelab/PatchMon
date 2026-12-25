@@ -818,7 +818,9 @@ CREATE TABLE IF NOT EXISTS patch_runs (
     start_before TIMESTAMP(3),
     reboot_if_needed BOOLEAN NOT NULL DEFAULT false,
     excluded_packages TEXT[] NOT NULL DEFAULT '{}',
-    include_excluded BOOLEAN NOT NULL DEFAULT false
+    include_excluded BOOLEAN NOT NULL DEFAULT false,
+    snapshot_keep_days INTEGER,
+    snapshot_required BOOLEAN NOT NULL DEFAULT true
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS patch_runs_one_active_per_host
@@ -1046,7 +1048,9 @@ CREATE TABLE IF NOT EXISTS patch_schedules (
     last_result JSONB,
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    script_set_id TEXT REFERENCES patch_script_sets(id) ON DELETE RESTRICT
+    script_set_id TEXT REFERENCES patch_script_sets(id) ON DELETE RESTRICT,
+    snapshot_keep_days INTEGER,
+    snapshot_required BOOLEAN NOT NULL DEFAULT true
 );
 
 -- patch_run_scripts: the scripts of one run as they were when it was created, and their results
@@ -1065,3 +1069,51 @@ CREATE TABLE IF NOT EXISTS patch_run_scripts (
     completed_at TIMESTAMP(3),
     PRIMARY KEY (patch_run_id, phase)
 );
+
+-- hypervisors: servers PatchMon creates VM snapshots on
+CREATE TABLE IF NOT EXISTS hypervisors (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('proxmox', 'vsphere')),
+    url TEXT NOT NULL,
+    username TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    cert_fingerprint TEXT NOT NULL DEFAULT '',
+    last_checked_at TIMESTAMP(3),
+    last_error TEXT,
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- host_vms: the VM or container each host runs in
+CREATE TABLE IF NOT EXISTS host_vms (
+    host_id TEXT PRIMARY KEY REFERENCES hosts(id) ON DELETE CASCADE,
+    hypervisor_id TEXT NOT NULL REFERENCES hypervisors(id) ON DELETE CASCADE,
+    vm_ref TEXT NOT NULL,
+    vm_name TEXT NOT NULL,
+    manual BOOLEAN NOT NULL DEFAULT false,
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- vm_snapshots: snapshots taken before patching.
+-- Outlives the run and the host, so that a snapshot is still deleted when they are gone.
+CREATE TABLE IF NOT EXISTS vm_snapshots (
+    id TEXT PRIMARY KEY,
+    patch_run_id TEXT UNIQUE REFERENCES patch_runs(id) ON DELETE SET NULL,
+    host_id TEXT REFERENCES hosts(id) ON DELETE SET NULL,
+    host_name TEXT NOT NULL,
+    hypervisor_id TEXT REFERENCES hypervisors(id) ON DELETE CASCADE,
+    vm_ref TEXT NOT NULL DEFAULT '',
+    vm_name TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN ('creating', 'ready', 'failed', 'deleting', 'deleted')),
+    task_ref TEXT NOT NULL DEFAULT '',
+    error_message TEXT,
+    delete_after TIMESTAMP(3),
+    next_attempt_at TIMESTAMP(3),
+    completed_at TIMESTAMP(3),
+    deleted_at TIMESTAMP(3),
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_vm_snapshots_delete_after ON vm_snapshots (delete_after) WHERE delete_after IS NOT NULL;

@@ -672,6 +672,13 @@ func (h *PatchingHandler) GetRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp["scripts"] = patchRunScriptsToResponse(scripts, len(scripts) > 0 && mayRunScripts(r, h.permissions))
+	snapshot, err := h.patchRuns.Snapshot(r.Context(), run.ID)
+	if err != nil {
+		h.log.Error("patching: failed to load run snapshot", "patch_run_id", run.ID, "error", err)
+		JSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to load patch run"})
+		return
+	}
+	resp["snapshot"] = patchRunSnapshotResponse(run, snapshot)
 	h.attachPackageIDs(r.Context(), []map[string]interface{}{resp})
 	if host, err := h.hosts.GetByID(r.Context(), run.HostID); err == nil && host != nil {
 		if hosts, ok := resp["hosts"].(map[string]interface{}); ok {
@@ -767,6 +774,9 @@ func (h *PatchingHandler) ApproveRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	approveOpts.IncludeExcluded = valRun.IncludeExcluded
+	if valRun.SnapshotKeepDays != nil {
+		approveOpts.SnapshotKeepDays, approveOpts.SnapshotOptional = valRun.SnapshotKeepDays, !valRun.SnapshotRequired
+	}
 
 	// Compute policy and delay.
 	orgTZ := h.resolveOrgTimezone(r.Context())
@@ -1105,6 +1115,9 @@ func (h *PatchingHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		ScriptSetID string `json:"script_set_id"`
 		// IncludeExcluded updates the selected packages even if a rule excludes them.
 		IncludeExcluded bool `json:"include_excluded"`
+		// SnapshotKeepDays asks for a snapshot of the VM before patching.
+		SnapshotKeepDays *int32 `json:"snapshot_keep_days"`
+		SnapshotOptional bool   `json:"snapshot_optional"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		JSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
@@ -1200,6 +1213,17 @@ func (h *PatchingHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 			createOpts = &store.CreateRunOpts{}
 		}
 		createOpts.IncludeExcluded = true
+	}
+
+	if !validSnapshotDays(body.SnapshotKeepDays) {
+		JSON(w, http.StatusBadRequest, map[string]string{"error": invalidSnapshotDays})
+		return
+	}
+	if body.SnapshotKeepDays != nil {
+		if createOpts == nil {
+			createOpts = &store.CreateRunOpts{}
+		}
+		createOpts.SnapshotKeepDays, createOpts.SnapshotOptional = body.SnapshotKeepDays, body.SnapshotOptional
 	}
 
 	orgTZ := h.resolveOrgTimezone(r.Context())

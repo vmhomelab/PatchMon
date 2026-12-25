@@ -38,6 +38,8 @@ const SCHEDULE = {
 	include_apps: true,
 	reboot_if_needed: true,
 	start_window_minutes: 240,
+	snapshot_keep_days: 4,
+	snapshot_optional: true,
 	next_run_at: "2027-01-17T02:00:00Z",
 	last_run_at: "2027-01-10T02:00:00Z",
 	last_result: {
@@ -64,6 +66,9 @@ describe("SchedulesTab", () => {
 		vi.spyOn(patchingAPI, "getSchedules").mockResolvedValue([SCHEDULE]);
 		vi.spyOn(patchingAPI, "getScriptSets").mockResolvedValue([
 			{ id: "set1", name: "Backup", has_unix: true, has_windows: false },
+		]);
+		vi.spyOn(patchingAPI, "getHypervisors").mockResolvedValue([
+			{ id: "p1", name: "Home", kind: "proxmox" },
 		]);
 		vi.spyOn(hostGroupsAPI, "list").mockResolvedValue({
 			data: [{ id: "g1", name: "Docker hosts" }],
@@ -97,6 +102,10 @@ describe("SchedulesTab", () => {
 		expect(
 			screen.getByText(/Windows hosts are patched without a script/),
 		).toBeInTheDocument();
+		fireEvent.click(await screen.findByLabelText(/Take a snapshot of the VM/));
+		fireEvent.change(screen.getByLabelText("Delete the snapshot after"), {
+			target: { value: "7" },
+		});
 		fireEvent.click(submit);
 		await waitFor(() =>
 			expect(create).toHaveBeenCalledWith({
@@ -110,6 +119,8 @@ describe("SchedulesTab", () => {
 				reboot_if_needed: false,
 				start_window_minutes: 120,
 				script_set_id: "set1",
+				snapshot_keep_days: 7,
+				snapshot_optional: false,
 			}),
 		);
 	});
@@ -132,6 +143,8 @@ describe("SchedulesTab", () => {
 					include_apps: true,
 					reboot_if_needed: true,
 					start_window_minutes: 240,
+					snapshot_keep_days: 4,
+					snapshot_optional: true,
 				}),
 			),
 		);

@@ -15,6 +15,7 @@ import (
 	"github.com/PatchMon/PatchMon/server-source-code/internal/pgtime"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/store"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/util"
+	"github.com/PatchMon/PatchMon/server-source-code/internal/vmsnapshot"
 	"github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 )
@@ -87,6 +88,7 @@ func NewServer(opts asynq.RedisClientOpt, registry *agentregistry.Registry, db *
 			QueueScheduledReports:            1,
 			QueuePatchSchedules:              2,
 			QueueContainerAutoUpdates:        2,
+			QueueVMSnapshots:                 1,
 			QueueMetricsSend:                 1,
 		},
 	})
@@ -157,7 +159,9 @@ func Mux(opts MuxOpts) *asynq.ServeMux {
 	mux.Handle(TypeRunScan, wrap(TypeRunScan, NewRunScanHandler(registry, db, opts.PoolCache, complianceStore, integrationStatusStore, log)))
 	mux.Handle(TypeInstallComplianceTools, wrap(TypeInstallComplianceTools, NewInstallComplianceToolsHandler(registry, db, opts.PoolCache, opts.RDB, opts.RedisCache, log)))
 	patchRunsStore := store.NewPatchRunsStore(&hostctx.DBResolver{Default: db})
-	mux.Handle(TypeRunPatch, wrap(TypeRunPatch, NewRunPatchHandler(registry, patchRunsStore, opts.PoolCache, opts.QueueClient, log)))
+	snapshots := vmsnapshot.New(opts.Enc, log)
+	mux.Handle(TypeRunPatch, wrap(TypeRunPatch, NewRunPatchHandler(registry, patchRunsStore, opts.PoolCache, opts.QueueClient, log, &hostctx.DBResolver{Default: db}, snapshots, opts.Emit)))
+	mux.Handle(TypeVMSnapshots, wrap(TypeVMSnapshots, NewVMSnapshotsHandler(db, opts.PoolCache, snapshots, log)))
 	mux.Handle(TypePatchSchedules, wrap(TypePatchSchedules, NewPatchSchedulesHandler(registry, db, opts.PoolCache, opts.QueueClient, opts.ResolveTimezone, log)))
 	mux.Handle(TypeContainerAutoUpdates, wrap(TypeContainerAutoUpdates, NewContainerAutoUpdatesHandler(registry, db, opts.PoolCache, opts.ResolveTimezone, log)))
 	mux.Handle(TypeMetricsSend, wrap(TypeMetricsSend, NewMetricsSendHandler(db, opts.PoolCache, opts.ServerVersion, log)))
@@ -327,6 +331,15 @@ func NewScheduler(opts asynq.RedisClientOpt, db *database.DB, log *slog.Logger) 
 	if _, err := scheduler.Register("* * * * *", containerAutoUpdatesTask,
 		asynq.Queue(QueueContainerAutoUpdates),
 		asynq.Unique(patchSchedulesUniqueWindow),
+		asynq.MaxRetry(0)); err != nil {
+		return nil, err
+	}
+
+	vmSnapshotsTask := asynq.NewTask(TypeVMSnapshots, nil)
+	if _, err := scheduler.Register("* * * * *", vmSnapshotsTask,
+		asynq.Queue(QueueVMSnapshots),
+		asynq.Unique(vmSnapshotsUniqueWindow),
+		asynq.Timeout(vmSnapshotsTimeout),
 		asynq.MaxRetry(0)); err != nil {
 		return nil, err
 	}
