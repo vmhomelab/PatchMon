@@ -72,11 +72,48 @@ that host ID to config.yml, replacing any different value already there.`,
 	},
 }
 
+var configRemoteConfigCmd = &cobra.Command{
+	Use:   "remote-config <on|off>",
+	Short: "Allow or forbid the server to change this host's access switches",
+	Long: `Allow Patchhaven users to switch SSH proxy, RDP proxy, PowerShell and patch
+scripts on and off for this host in the web interface. With "off" these switches
+keep their current values and can only be changed in config.yml.
+
+The agent service is restarted.`,
+	Args:      cobra.ExactArgs(1),
+	ValidArgs: []string{"on", "off"},
+	RunE: func(_ *cobra.Command, args []string) error {
+		if err := checkRoot(); err != nil {
+			return err
+		}
+		return setRemoteConfig(args[0])
+	},
+}
+
+func setRemoteConfig(value string) error {
+	if value != "on" && value != "off" {
+		return fmt.Errorf("invalid value %q, use on or off", value)
+	}
+	if err := cfgManager.SetRemoteConfigAllowed(value == "on"); err != nil {
+		return fmt.Errorf("failed to save config: %w", err)
+	}
+	if value == "on" {
+		fmt.Println("The Patchhaven server may now change this host's access switches.")
+	} else {
+		fmt.Println("The Patchhaven server can no longer change this host's access switches.")
+	}
+	fmt.Println("The agent service restarts in a few seconds.")
+	return restartAfterRemoteConfig("", "")
+}
+
+var restartAfterRemoteConfig = restartService
+
 func init() {
 	// Add subcommands to config
 	configCmd.AddCommand(configShowCmd)
 	configCmd.AddCommand(configSetAPICmd)
 	configCmd.AddCommand(configSyncHostIDCmd)
+	configCmd.AddCommand(configRemoteConfigCmd)
 	configSetAPICmd.Flags().StringVar(&setAPIHostID, "host-id", "", "host ID to write to config.yml")
 }
 
@@ -125,6 +162,7 @@ func showConfig() error {
 	fmt.Printf("  Credentials File: %s\n", cfg.CredentialsFile)
 	fmt.Printf("  Log File: %s\n", cfg.LogFile)
 	fmt.Printf("  Log Level: %s\n", cfg.LogLevel)
+	fmt.Printf("  Server may change access switches: %t\n", cfg.AllowRemoteConfig)
 
 	updateCheckEnabled, updateCheckInterval := cfgManager.GetDockerUpdateCheck()
 	fmt.Printf("\nDocker Update Check:\n")

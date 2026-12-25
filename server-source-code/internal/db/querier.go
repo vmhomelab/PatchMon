@@ -347,6 +347,7 @@ type Querier interface {
 	// Exact, not approximate: the two forms differ only on NULL handling, and
 	// host_id and package_id are both NOT NULL.
 	GetHomepageStats(ctx context.Context, since pgtype.Timestamp) (GetHomepageStatsRow, error)
+	GetHostAgentOptions(ctx context.Context, hostID string) (HostAgentOption, error)
 	GetHostByApiID(ctx context.Context, apiID string) (Host, error)
 	GetHostByID(ctx context.Context, id string) (Host, error)
 	GetHostByMachineIDAndName(ctx context.Context, arg GetHostByMachineIDAndNameParams) (Host, error)
@@ -827,6 +828,7 @@ type Querier interface {
 	UpsertDockerImageCheck(ctx context.Context, arg UpsertDockerImageCheckParams) error
 	UpsertDockerNetwork(ctx context.Context, arg UpsertDockerNetworkParams) error
 	UpsertDockerVolume(ctx context.Context, arg UpsertDockerVolumeParams) error
+	UpsertHostAgentOptions(ctx context.Context, arg UpsertHostAgentOptionsParams) error
 	// A service that went down again counts as new: it is reported even if the last time was dismissed.
 	UpsertHostServiceIssue(ctx context.Context, arg UpsertHostServiceIssueParams) error
 	UpsertPatchRunItemsFromAgent(ctx context.Context, arg UpsertPatchRunItemsFromAgentParams) error

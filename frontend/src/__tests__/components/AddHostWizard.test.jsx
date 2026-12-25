@@ -130,6 +130,15 @@ describe("AddHostWizard self-signed certificate", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("asks for the permission to change access switches only when ticked", async () => {
+		await renderWizardAtCommandStep();
+		expect(linuxCommand()).not.toContain("remote_config");
+		fireEvent.click(
+			screen.getByRole("checkbox", { name: /Allow switching remote access/ }),
+		);
+		expect(linuxCommand()).toContain("/hosts/install?remote_config=true");
+	});
+
 	it("is ticked when the server-wide setting is on", async () => {
 		settingsAPI.get.mockResolvedValueOnce({
 			data: { ignore_ssl_self_signed: true },

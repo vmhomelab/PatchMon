@@ -66,10 +66,10 @@ func DefaultLogFilePath() string {
 var AvailableIntegrations = []string{
 	"docker",
 	"compliance",
-	"ssh-proxy-enabled",
-	"rdp-proxy-enabled",
-	"powershell-enabled",
-	"patch-scripts-enabled",
+	SSHProxyIntegration,
+	RDPProxyIntegration,
+	PowerShellIntegration,
+	PatchScriptsIntegration,
 	// Future: "proxmox", "kubernetes", etc.
 }
 
@@ -193,6 +193,7 @@ func (m *Manager) LoadConfig() error {
 	loaded.Integrations = nil
 	loaded.HostID = ""
 	loaded.ConfigVersion = ""
+	loaded.AllowRemoteConfig = false
 	if err := v.Unmarshal(&loaded); err != nil {
 		m.loadErr = err
 		return fmt.Errorf("error unmarshaling config: %w", err)
@@ -493,6 +494,7 @@ func (m *Manager) saveConfigLocked() error {
 		}
 	}
 
+	configViper.Set("allow_remote_config", m.config.AllowRemoteConfig)
 	configViper.Set("integrations", m.config.Integrations)
 
 	updateCheckEnabled, updateCheckHours := m.dockerUpdateCheckLocked()

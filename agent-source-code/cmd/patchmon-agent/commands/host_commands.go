@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"patchmon-agent/internal/client"
+	"patchmon-agent/internal/config"
 	"patchmon-agent/internal/integrations/docker"
 	"patchmon-agent/internal/logutil"
 	"patchmon-agent/internal/packages"
@@ -18,7 +19,7 @@ import (
 )
 
 const (
-	powerShellIntegration = "powershell-enabled"
+	powerShellIntegration = config.PowerShellIntegration
 	dockerIntegration     = "docker"
 
 	// maxCommandOutput stays below what the server stores for one command.
@@ -226,12 +227,7 @@ func executeHostCommand(ctx context.Context, cmd models.HostCommand, do hostComm
 }
 
 func powerShellDisabledMessage() string {
-	return "PowerShell is not enabled on this host.\n\n" +
-		"To enable it, edit the file " + cfgManager.GetConfigFile() + " and add:\n\n" +
-		"integrations:\n" +
-		"    " + powerShellIntegration + ": true\n\n" +
-		"Then restart the agent: Restart-Service -Name PatchMonAgent\n\n" +
-		"Note: This cannot be pushed from the server and requires manual configuration for security."
+	return switchDisabledMessage("PowerShell is not enabled on this host.", powerShellIntegration)
 }
 
 // sendHostCommandResult keeps trying for a few minutes: a script may have restarted the network.

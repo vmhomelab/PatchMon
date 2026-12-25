@@ -85,6 +85,8 @@ $InstallPath   = "C:\Program Files\PatchMon"
 $ConfigPath    = "C:\ProgramData\PatchMon"
 # The second variable is set by an install command copied with "Self-signed certificate" ticked.
 $SkipSslVerify = ($env:PATCHMON_IGNORE_SSL -eq "true" -or $env:PATCHMON_IGNORE_SSL -eq "1" -or $env:PATCHMON_SKIP_SSL_VERIFY -eq "true")
+# Set by an install command copied with "Allow the server to change access switches" ticked.
+$AllowRemoteConfig = ($env:PATCHMON_ALLOW_REMOTE_CONFIG -eq "true")
 $HostId        = if ($env:PATCHMON_HOST_ID -match '^[A-Za-z0-9-]{1,64}$') { $env:PATCHMON_HOST_ID } else { "" }
 
 # Check if running as Administrator
@@ -251,6 +253,7 @@ credentials_file: '$($ConfigPath -replace "'", "''")\credentials.yml'
 log_file: '$($ConfigPath -replace "'", "''")\patchmon-agent.log'
 log_level: 'info'
 skip_ssl_verify: $($SkipSslVerify.ToString().ToLower())
+allow_remote_config: $($AllowRemoteConfig.ToString().ToLower())
 host_id: '$HostId'
 "@
     Set-Content -Path $configFile -Value $configContent -Encoding UTF8
@@ -270,6 +273,11 @@ host_id: '$HostId'
             $content = $content -replace "skip_ssl_verify\s*:\s*(true|false)", "skip_ssl_verify: $($SkipSslVerify.ToString().ToLower())"
         } else {
             $content = $content.TrimEnd() + "`nskip_ssl_verify: $($SkipSslVerify.ToString().ToLower())`n"
+        }
+        # An existing permission is kept when the box was not ticked this time.
+        if ($AllowRemoteConfig) {
+            $content = [regex]::Replace($content, '(?m)^allow_remote_config[ \t]*:[^\r\n]*\r?\n?', '')
+            $content = $content.TrimEnd() + "`nallow_remote_config: true`n"
         }
         Set-Content -Path $configFile -Value $content -Encoding UTF8
     }

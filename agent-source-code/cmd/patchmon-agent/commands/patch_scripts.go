@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"patchmon-agent/internal/client"
+	"patchmon-agent/internal/config"
 	"patchmon-agent/internal/logutil"
 	"patchmon-agent/internal/packages"
 	"patchmon-agent/pkg/models"
 )
 
 const (
-	patchScriptsIntegration = "patch-scripts-enabled"
+	patchScriptsIntegration = config.PatchScriptsIntegration
 	defaultScriptTimeout    = 10 * time.Minute
 )
 
@@ -144,14 +145,5 @@ func joinScriptError(patchErr, scriptErr error) error {
 }
 
 func patchScriptsDisabledMessage() string {
-	restart := "systemctl restart patchmon-agent (or the command of your init system)"
-	if runtime.GOOS == "windows" {
-		restart = "Restart-Service -Name PatchMonAgent"
-	}
-	return "Scripts before and after patching are not enabled on this host. Nothing was installed.\n\n" +
-		"To enable them, edit the file " + cfgManager.GetConfigFile() + " and add:\n\n" +
-		"integrations:\n" +
-		"    " + patchScriptsIntegration + ": true\n\n" +
-		"Then restart the agent: " + restart + "\n\n" +
-		"Note: This cannot be pushed from the server and requires manual configuration for security."
+	return switchDisabledMessage("Scripts before and after patching are not enabled on this host. Nothing was installed.", patchScriptsIntegration)
 }

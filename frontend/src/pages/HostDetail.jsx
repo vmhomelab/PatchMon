@@ -48,6 +48,7 @@ import React, {
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import UpdateStatusBadge from "../components/docker/UpdateStatusBadge";
 import HostStatusPills from "../components/HostStatusPills";
+import AgentOptionsCard from "../components/host/AgentOptionsCard";
 import { DiskUsageList } from "../components/host/DiskUsage";
 import {
 	AgentVersionIndicators,
@@ -1804,6 +1805,12 @@ const HostDetail = () => {
 							)}
 						</div>
 					</div>
+					<AgentOptionsCard
+						hostId={hostId}
+						isWindows={isWindowsHost}
+						isConnected={Boolean(wsStatus?.connected)}
+						canManage={canManageHosts()}
+					/>
 				</div>
 			)}
 		</div>

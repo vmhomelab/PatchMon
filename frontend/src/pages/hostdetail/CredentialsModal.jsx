@@ -19,6 +19,7 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 	const [activeTab, setActiveTab] = useState("quick-install");
 	const [forceInstall, setForceInstall] = useState(false);
 	const [ignoreSsl, setIgnoreSsl] = useState(false);
+	const [allowRemoteConfig, setAllowRemoteConfig] = useState(false);
 	const [windowsUseCurl, setWindowsUseCurl] = useState(false);
 	const [regeneratedCredentials, setRegeneratedCredentials] = useState(null);
 	const [isRegenerating, setIsRegenerating] = useState(false);
@@ -87,6 +88,7 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 		if (forceInstall && host?.expected_platform !== "windows")
 			params.set("force", "true");
 		if (ignoreSsl && !isWindowsHost) params.set("insecure", "true");
+		if (allowRemoteConfig) params.set("remote_config", "true");
 		const qs = params.toString();
 		return qs ? `${base}?${qs}` : base;
 	};
@@ -300,6 +302,20 @@ const CredentialsModal = ({ host, isOpen, onClose, plaintextApiKey }) => {
 									/>
 									<span className="text-xs md:text-sm text-primary-800 dark:text-primary-200">
 										Self-signed certificate (SSL bypass)
+									</span>
+								</label>
+								<label
+									className="flex items-center gap-2 cursor-pointer"
+									title="Lets this server switch SSH proxy, RDP proxy, PowerShell and patch scripts on for this host"
+								>
+									<input
+										type="checkbox"
+										checked={allowRemoteConfig}
+										onChange={(e) => setAllowRemoteConfig(e.target.checked)}
+										className="rounded border-secondary-400 text-primary-600 focus:ring-primary-500"
+									/>
+									<span className="text-xs md:text-sm text-primary-800 dark:text-primary-200">
+										Allow switching remote access and scripts on from here
 									</span>
 								</label>
 								{isWindowsHost && (

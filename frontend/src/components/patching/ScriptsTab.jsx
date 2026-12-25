@@ -49,10 +49,9 @@ const ScriptsTab = () => {
 						host or in a schedule.
 					</p>
 					<p>
-						A host only runs them if its administrator has set{" "}
-						<code>patch-scripts-enabled: true</code> under{" "}
-						<code>integrations</code> in the agent's config.yml. This cannot be
-						switched on from here.
+						A host only runs them if patch scripts are switched on under Agent
+						settings in its Integrations tab. The host's administrator has to
+						allow that once.
 					</p>
 				</div>
 				{canRunScripts() && (

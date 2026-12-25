@@ -32,6 +32,7 @@ func TestWindowsInstallScriptGeneratesParseableConfig(t *testing.T) {
 		`$($ServerURL -replace "'", "''")`, serverURL,
 		`$($ConfigPath -replace "'", "''")`, configPath,
 		`$($SkipSslVerify.ToString().ToLower())`, "false",
+		`$($AllowRemoteConfig.ToString().ToLower())`, "false",
 		`$HostId`, hostID,
 	)
 	rendered := subs.Replace(block)
@@ -51,6 +52,7 @@ func TestWindowsInstallScriptGeneratesParseableConfig(t *testing.T) {
 		LogLevel        string `yaml:"log_level"`
 		SkipSSLVerify   bool   `yaml:"skip_ssl_verify"`
 		HostID          string `yaml:"host_id"`
+		RemoteConfig    *bool  `yaml:"allow_remote_config"`
 	}
 	if err := yaml.Unmarshal([]byte(rendered), &got); err != nil {
 		t.Fatalf("generated config.yml does not parse: %v\n%s", err, rendered)
@@ -73,6 +75,9 @@ func TestWindowsInstallScriptGeneratesParseableConfig(t *testing.T) {
 	}
 	if got.SkipSSLVerify {
 		t.Error("skip_ssl_verify = true, want false")
+	}
+	if got.RemoteConfig == nil || *got.RemoteConfig {
+		t.Errorf("allow_remote_config = %v, want false", got.RemoteConfig)
 	}
 }
 

@@ -29,3 +29,11 @@ func TestInstallSSLOptions(t *testing.T) {
 		})
 	}
 }
+
+func TestInstallAllowRemoteConfig(t *testing.T) {
+	for query, want := range map[string]string{"": "false", "?remote_config=true": "true", "?remote_config=true%22%3Bid": "false"} {
+		if got := installAllowRemoteConfig(httptest.NewRequest("GET", "/api/v1/hosts/install"+query, nil)); got != want {
+			t.Errorf("%q = %q, want %q", query, got, want)
+		}
+	}
+}

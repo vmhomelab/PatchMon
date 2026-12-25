@@ -133,15 +133,11 @@ Get-Content "C:\\ProgramData\\PatchMon\\patchmon-agent.log" -Tail 200`,
 	agent_rdp_disabled: {
 		title: "RDP proxy is disabled in the agent config",
 		body: [
-			"The agent rejected the request because the RDP proxy integration is not enabled. This must be enabled manually on the host — it cannot be pushed from the server.",
-			"Edit the agent config and restart the service:",
+			"The agent rejected the request because the RDP proxy integration is not enabled. Switch on RDP proxy under Agent settings in the Integrations tab of this host.",
+			"If the switch is locked there, allow it once on the host:",
 		],
-		code: `# C:\\ProgramData\\PatchMon\\config.yml
-integrations:
-    rdp-proxy-enabled: true
-
-# Then restart the agent
-Restart-Service -Name PatchMonAgent`,
+		code: `# PowerShell (as Administrator)
+& "C:\\Program Files\\PatchMon\\patchmon-agent.exe" config remote-config on`,
 	},
 	rdp_port_unreachable: {
 		title: "The Windows host's RDP service is not reachable on port 3389",
@@ -417,10 +413,9 @@ const RequirementsChecklist = ({ open, onToggle }) => (
 						connected, and at a recent version.
 					</Requirement>
 					<Requirement>
-						<strong className="text-white">Agent config:</strong>{" "}
-						<code>integrations: rdp-proxy-enabled: true</code> in{" "}
-						<code>config.yml</code>, then restart the agent service. This is
-						opt-in per host — the server cannot enable it remotely.
+						<strong className="text-white">Agent config:</strong> RDP proxy
+						switched on under Agent settings in the Integrations tab. The host's
+						administrator has to allow that once.
 					</Requirement>
 					<Requirement>
 						<strong className="text-white">Patchhaven server:</strong>{" "}

@@ -412,6 +412,8 @@ type Config struct {
 	Apt                       AptConfig               `yaml:"apt" mapstructure:"apt"`
 	HostID                    string                  `yaml:"host_id" mapstructure:"host_id"`
 	ConfigVersion             string                  `yaml:"config_version" mapstructure:"config_version"`
+	// AllowRemoteConfig lets the server change the switches that give access to the host.
+	AllowRemoteConfig bool `yaml:"allow_remote_config" mapstructure:"allow_remote_config"`
 }
 
 // APKSecDBConfig controls the Alpine secdb lookup that flags security updates.

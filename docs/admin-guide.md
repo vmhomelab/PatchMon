@@ -821,6 +821,31 @@ See [Enabling Docker Integration](#enabling-docker-integration) for prerequisite
 
 Changes require the agent to be connected via WebSocket.
 
+<a id="agent-settings-tab"></a>
+
+#### Agent Settings
+
+Shows settings from the `config.yml` of the host's agent and changes them. Changing them needs `can_manage_hosts` and a connected agent. A change takes effect without restarting the agent; the page shows it once the agent has confirmed it. Every change is recorded in the audit log.
+
+| Setting | Hosts | Needs the host's permission |
+|---|---|:---:|
+| **SSH proxy** | All | Yes |
+| **RDP proxy** | Windows | Yes |
+| **PowerShell** | Windows | Yes |
+| **Patch scripts** | All | Yes |
+| **Log level** | All | No |
+| **Docker update check** and its interval | All | No |
+| **Alpine security database** | Alpine | No |
+
+The first four give access to the host, so its administrator has to allow once that they are changed from Patchhaven. Until then they are shown but locked. Either:
+
+- run `sudo patchmon-agent config remote-config on` on the host, on Windows `& "C:\Program Files\PatchMon\patchmon-agent.exe" config remote-config on` in PowerShell as Administrator, or
+- tick **Allow switching remote access and scripts on from here** when you copy the install command of a new host.
+
+`config remote-config off` withdraws the permission. The switches then keep their current values. Switching SSH or RDP proxy off ends the open sessions of that kind.
+
+The tab says that the agent has not reported its settings while the agent is older than this feature. Update the agent first.
+
 #### Refresh Status
 
 The **Refresh Status** button at the top right of the tab asks the agent to report its current integration readiness immediately. Useful after installing OpenSCAP manually on the host.
@@ -873,7 +898,7 @@ Browser-based SSH session to the host, proxied through the agent. No inbound por
 3. The agent connects to localhost SSH (or the configured target) and relays the session.
 4. AI-assisted analysis is available within the terminal UI.
 
-Gated by the `ssh_terminal` module. The agent-side `ssh-proxy-enabled` switch in `config.yml` must also be on. This is **not** a UI toggle, due to its security implications. See the SSH section of Agent Configuration Reference.
+Gated by the `ssh_terminal` module. **SSH proxy** must also be on for the host, see [Agent settings](#agent-settings-tab).
 
 On Windows hosts the tab connects to the Windows OpenSSH Server, which is not enabled by default. See [Windows hosts](#web-ssh-terminal-windows).
 
@@ -881,7 +906,7 @@ On Windows hosts the tab connects to the Windows OpenSSH Server, which is not en
 
 Browser-based RDP session using a Guacamole (`guacd`) gateway on the Patchhaven server. Like the Terminal tab, it uses the agent to reach the host without requiring inbound firewall rules.
 
-Visible only on Windows hosts, gated by the `rdp` module, and requires the agent-side `rdp-proxy-enabled` switch to be on in `config.yml`.
+Visible only on Windows hosts, gated by the `rdp` module, and requires **RDP proxy** to be on for the host, see [Agent settings](#agent-settings-tab).
 
 <a id="remote-actions"></a>
 
@@ -891,10 +916,10 @@ Everything on this tab is carried out by the Patchhaven agent on the host, so th
 
 On Linux and FreeBSD hosts the tab offers **Reboot** and the history. The other actions are for Windows.
 
-| Action | Permission | Needs a switch in the host's `config.yml`? |
+| Action | Permission | Needs a switch on the host? |
 |--------|------------|:---:|
 | Reboot | `can_manage_hosts` | No |
-| PowerShell | `can_run_scripts` | Yes, `powershell-enabled: true` |
+| PowerShell | `can_run_scripts` | Yes, **PowerShell** |
 | Uninstall an update, block it, allow it again | `can_manage_patching` (and the `patching` module) | No |
 
 #### Reboot
@@ -905,7 +930,7 @@ Choose when the host should restart, from immediately to in one hour. All progra
 
 Type a command, paste a whole script, or load a `.ps1` file (up to 256 KB), pick a time limit, and click **Run** (or press Ctrl+Enter). The output appears while the script runs. **Stop** ends it.
 
-- **It is off by default.** Someone with administrator rights on the host has to set `powershell-enabled: true` there. The Patchhaven server cannot switch it on. See the PowerShell section of the Agent Configuration Reference in the operator guide.
+- **It is off by default.** Switch on **PowerShell** under [Agent settings](#agent-settings-tab). The host's administrator has to allow that once.
 - **It runs as SYSTEM**, with full rights on the host, in Windows PowerShell. It has no desktop and cannot answer prompts; a script that waits for input ends at its time limit.
 - **Do not put passwords in a script.** The script and its output are stored on the server and are visible to everyone with `can_run_scripts`. Other roles that can see the host see only that a script ran.
 - Very long output is shortened.
@@ -2259,7 +2284,7 @@ Patchhaven can run a script on a host right before it installs updates and anoth
 
 One entry holds up to four scripts: before and after, each for Linux and FreeBSD (shell) and for Windows (PowerShell). Each host uses the ones for its operating system. **A host without a script for its operating system is patched without one.**
 
-**Every host has to allow scripts first.** Someone with administrator rights on the host sets `patch-scripts-enabled: true` in its `config.yml` and restarts the agent. The Patchhaven server cannot switch it on. See the section on scripts in the Agent Configuration Reference in the operator guide.
+**Every host has to allow scripts first.** Switch on **Patch scripts** under [Agent settings](#agent-settings-tab). The host's administrator has to allow that once.
 
 | What happens | Result |
 |---|---|
@@ -4804,7 +4829,7 @@ Flow:
 4. The agent dials `<proxy_host>:<proxy_port>` (defaults `localhost:22`) **on its own host** and pipes the stream back to the server over the WebSocket as `ssh_proxy_data` frames. For security, `proxy_host` is restricted to the host's own registered address (its IP, hostname or interface address) or `localhost`; it cannot be used to reach other machines through the agent.
 5. The server forwards those frames to the browser as terminal `data` events.
 
-**Agent config requirement.** Proxy mode requires `integrations.ssh-proxy-enabled: true` in the agent's `/etc/patchmon/config.yml`. This setting is not pushed from the server. It has to be set manually and the agent service restarted. If the agent rejects the request, the terminal shows *"Agent not connected"* or an agent-supplied error.
+**Agent config requirement.** Proxy mode requires `integrations.ssh-proxy-enabled: true` in the agent's `/etc/patchmon/config.yml`. Switch it on under [Agent settings](#agent-settings-tab), or edit the file and restart the agent service. If the agent rejects the request, the terminal shows *"Agent not connected"* or an agent-supplied error.
 
 **Use Proxy mode when:**
 - The host has no inbound SSH exposure (behind NAT, in a restricted VPC, behind a corporate firewall).
@@ -4912,7 +4937,7 @@ Server logs also record each upgrade and ticket consumption under `ssh-terminal 
 | *"Authentication required. Please log in again."* when clicking **Connect** | Your Patchhaven session cookie is missing or expired. Refresh the page and sign in. |
 | *"Invalid or expired ticket"* on upgrade | More than 30 seconds elapsed between ticket mint and WebSocket open, or the ticket was already consumed. Retry; Patchhaven mints a new ticket on the retry. |
 | *"Agent not connected."* in Proxy mode | Host's agent WebSocket is down. Verify from **Host Detail → Status**; restart the agent service on the host. |
-| Agent rejects with *"ssh-proxy-enabled must be true"* | Set `integrations.ssh-proxy-enabled: true` in the agent's `config.yml` and restart the agent service. |
+| Agent rejects with *"ssh-proxy-enabled must be true"* | Switch on **SSH proxy** under [Agent settings](#agent-settings-tab). |
 | *"Failed to parse private key"* | Key is encrypted: add the passphrase. Or the key format is unsupported; use OpenSSH or PEM PKCS#8. |
 | Windows host: *"connection refused"* or a timeout | OpenSSH Server is not installed or `sshd` is stopped, or (Direct mode) port 22 is blocked by the Windows firewall. See [Windows hosts](#web-ssh-terminal-windows). |
 | Windows host: key is rejected but the password works | The account is a local administrator, so sshd reads `C:\ProgramData\ssh\administrators_authorized_keys`, not the user's own file. Check that file and its permissions. |
@@ -4982,7 +5007,7 @@ Before you can open an RDP session to a host, all of these must be true:
 
 1. The host is identified as **Windows** in Patchhaven (`os_type` or `expected_platform` contains "windows"). Non-Windows hosts are rejected with `400 RDP is only available for Windows hosts`.
 2. The host's **Patchhaven agent is online** and connected via its WebSocket.
-3. The agent's `config.yml` has `integrations.rdp-proxy-enabled: true`. This setting is **not** pushable from the server. You edit it on the host and restart the `PatchMonAgent` service.
+3. The agent's `config.yml` has `integrations.rdp-proxy-enabled: true`. Switch on **RDP proxy** under [Agent settings](#agent-settings-tab), or edit the file on the host and restart the `PatchMonAgent` service.
 4. RDP is enabled on the Windows host, and the agent's user context can reach `localhost:3389`. (The default NLA mode is fine; Patchhaven negotiates security automatically.)
 5. The Patchhaven server is able to reach `guacd` at its configured address, `127.0.0.1:4822` by default and in the standard Docker Compose stack. If not, RDP ticket creation fails early with `503 guacd is not reachable on the Patchhaven server`.
 
@@ -5076,7 +5101,7 @@ Server logs include `rdp-ticket` and `rdp session opened` lines with the session
 | `guacd is not reachable on the Patchhaven server.` | `503`, `code: guacd_unavailable` | The sidecar is not running, or `GUACD_ADDRESS` is not `127.0.0.1:4822`. Check `docker compose ps guacd`, or install `guacd` on the server itself. |
 | `The Patchhaven agent on this host is not connected.` | `503`, `code: agent_disconnected` | Agent is offline. Start / restart the `PatchMonAgent` service on the host. |
 | `The Patchhaven agent did not respond to the RDP proxy request in time.` | `504`, `code: agent_timeout` | The agent is connected but its handler is stuck, or blocked by firewall. Check agent logs for `rdp_proxy` entries. |
-| *rdp proxy is not enabled* (via `rdp-proxy-enabled`) | `502`, `code: agent_rdp_disabled` | Set `integrations.rdp-proxy-enabled: true` in the agent `config.yml` and restart the agent. |
+| *rdp proxy is not enabled* (via `rdp-proxy-enabled`) | `502`, `code: agent_rdp_disabled` | Switch on **RDP proxy** under [Agent settings](#agent-settings-tab). |
 | *invalid host* | `502`, `code: agent_invalid_host` | Proxy host format rejected (reserved for future per-target proxies). |
 | *connection refused* / *no route to host* on port 3389 | `502`, `code: rdp_port_unreachable` | RDP is not running on the Windows host, or a local firewall blocks `localhost:3389`. Enable RDP on the host. |
 | *guacd could not reach the RDP session* after **Connect** | Guacamole status `519` on the tunnel | The ticket was issued, but the session was refused or dropped before the desktop started. Usual causes: Remote Desktop is disabled on the host; `guacd` cannot connect back to the Patchhaven server's session listener (deploy it as in the shipped Docker Compose file, or on the same host as the server); or `guacd` or the server restarted mid-session. |

@@ -114,8 +114,8 @@ const PowerShellRunner = ({ host, isConnected, onStarted }) => {
 				</label>
 				<p className="text-xs text-secondary-500 dark:text-secondary-300">
 					Runs as SYSTEM and cannot ask for input. The script and its output are
-					stored on the server, so do not put passwords in it. The host must
-					allow it with <code>powershell-enabled: true</code>.
+					stored on the server, so do not put passwords in it. PowerShell must
+					be switched on under Agent settings in the Integrations tab.
 				</p>
 			</div>
 		</Section>

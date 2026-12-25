@@ -55,6 +55,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 	const [connectionStage, setConnectionStage] = useState("waiting");
 	const [hasNavigated, setHasNavigated] = useState(false);
 	const [ignoreSsl, setIgnoreSsl] = useState(false);
+	const [allowRemoteConfig, setAllowRemoteConfig] = useState(false);
 	const [windowsUseCurl, setWindowsUseCurl] = useState(false);
 	const transitionTimeoutRef = useRef(null);
 	const navigate = useNavigate();
@@ -99,6 +100,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		if (platform === "windows") params.set("os", "windows");
 		if (force && platform !== "windows") params.set("force", "true");
 		if (ignoreSsl && platform !== "windows") params.set("insecure", "true");
+		if (allowRemoteConfig) params.set("remote_config", "true");
 		const qs = params.toString();
 		return qs ? `${base}?${qs}` : base;
 	};
@@ -299,6 +301,7 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 		setHasNavigated(false);
 		setIgnoreSsl(settings?.ignore_ssl_self_signed === true);
 		setWindowsUseCurl(false);
+		setAllowRemoteConfig(false);
 		setError("");
 	};
 
@@ -582,6 +585,20 @@ const AddHostWizard = ({ isOpen, onClose, onSuccess }) => {
 								/>
 								<span className="text-sm text-secondary-600 dark:text-white">
 									Self-signed certificate (SSL bypass)
+								</span>
+							</label>
+							<label
+								className="flex items-center gap-2 cursor-pointer"
+								title="Lets this server switch SSH proxy, RDP proxy, PowerShell and patch scripts on for this host"
+							>
+								<input
+									type="checkbox"
+									checked={allowRemoteConfig}
+									onChange={(e) => setAllowRemoteConfig(e.target.checked)}
+									className="rounded border-secondary-400 text-primary-600 focus:ring-primary-500"
+								/>
+								<span className="text-sm text-secondary-600 dark:text-white">
+									Allow switching remote access and scripts on from here
 								</span>
 							</label>
 							{platform === "windows" && (

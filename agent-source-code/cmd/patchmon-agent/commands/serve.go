@@ -139,9 +139,9 @@ func syncIntegrationStatus(integrationResp *models.IntegrationStatusResponse) {
 		if integrationName == "compliance" && integrationResp.ComplianceMode != "" {
 			continue
 		}
-		// Only the host's administrator may allow scripts, never the server.
-		if integrationName == powerShellIntegration || integrationName == patchScriptsIntegration {
-			logger.Warn("Ignoring the server's value for " + integrationName + ", it can only be set in config.yml")
+		// These only change through applyAgentOptions, which checks the host's permission.
+		if config.IsProtectedIntegration(integrationName) {
+			logger.Warn("Ignoring the server's value for " + integrationName)
 			continue
 		}
 		configEnabled := cfgManager.IsIntegrationEnabled(integrationName)
@@ -505,6 +505,9 @@ func runServiceLoop(stopCh <-chan struct{}) error {
 			case "refresh_integration_status":
 				logger.Info("Refreshing integration status on server request...")
 				go reportIntegrationStatus(ctx)
+				go reportAgentOptions("")
+			case "agent_options":
+				applyAgentOptions(m.agentOptions)
 			case "docker_inventory_refresh":
 				logger.Info("Refreshing Docker inventory on server request...")
 				go refreshDockerInventory(ctx)
@@ -1406,6 +1409,7 @@ func startIntegrationMonitoring(ctx context.Context, eventChan chan<- interface{
 
 type wsMsg struct {
 	kind                      string
+	agentOptions              models.AgentOptionsChange
 	interval                  int
 	complianceScanInterval    int
 	packageCacheRefreshMode   string
@@ -1869,6 +1873,8 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 		closeRDPProxySessionsForConn(conn)
 	}()
 
+	go reportAgentOptions("")
+
 	// Create a goroutine to send compliance scan progress updates through WebSocket
 	go func() {
 		// OPTIMIZATION: Add a ticker to prevent goroutine buildup
@@ -1918,25 +1924,26 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 			return connected, err
 		}
 		var payload struct {
-			Type                      string                 `json:"type"`
-			UpdateInterval            int                    `json:"update_interval"`
-			ComplianceScanInterval    int                    `json:"compliance_scan_interval"`
-			PackageCacheRefreshMode   string                 `json:"package_cache_refresh_mode"`
-			PackageCacheRefreshMaxAge int                    `json:"package_cache_refresh_max_age"`
-			AptDisableRetries         *bool                  `json:"apt_disable_retries"`
-			Version                   string                 `json:"version"`
-			ProfileType               string                 `json:"profile_type"`           // For compliance_scan
-			ProfileID                 string                 `json:"profile_id"`             // For compliance_scan: specific XCCDF profile ID
-			EnableRemediation         bool                   `json:"enable_remediation"`     // For compliance_scan
-			FetchRemoteResources      bool                   `json:"fetch_remote_resources"` // For compliance_scan
-			OpenSCAPEnabled           *bool                  `json:"openscap_enabled"`       // For compliance_scan: per-host toggle
-			DockerBenchEnabled        *bool                  `json:"docker_bench_enabled"`   // For compliance_scan: per-host toggle
-			RuleID                    string                 `json:"rule_id"`                // For remediate_rule: specific rule to remediate
-			JobID                     string                 `json:"job_id"`
-			ImageName                 string                 `json:"image_name"`      // For docker_image_scan: Docker image to scan
-			ContainerName             string                 `json:"container_name"`  // For docker_image_scan: container to scan
-			ScanAllImages             bool                   `json:"scan_all_images"` // For docker_image_scan: scan all images
-			Config                    map[string]interface{} `json:"config"`          // For apply_config: full config to apply
+			Type                      string                    `json:"type"`
+			UpdateInterval            int                       `json:"update_interval"`
+			ComplianceScanInterval    int                       `json:"compliance_scan_interval"`
+			PackageCacheRefreshMode   string                    `json:"package_cache_refresh_mode"`
+			PackageCacheRefreshMaxAge int                       `json:"package_cache_refresh_max_age"`
+			AptDisableRetries         *bool                     `json:"apt_disable_retries"`
+			Version                   string                    `json:"version"`
+			ProfileType               string                    `json:"profile_type"`           // For compliance_scan
+			ProfileID                 string                    `json:"profile_id"`             // For compliance_scan: specific XCCDF profile ID
+			EnableRemediation         bool                      `json:"enable_remediation"`     // For compliance_scan
+			FetchRemoteResources      bool                      `json:"fetch_remote_resources"` // For compliance_scan
+			OpenSCAPEnabled           *bool                     `json:"openscap_enabled"`       // For compliance_scan: per-host toggle
+			DockerBenchEnabled        *bool                     `json:"docker_bench_enabled"`   // For compliance_scan: per-host toggle
+			RuleID                    string                    `json:"rule_id"`                // For remediate_rule: specific rule to remediate
+			JobID                     string                    `json:"job_id"`
+			ImageName                 string                    `json:"image_name"`      // For docker_image_scan: Docker image to scan
+			ContainerName             string                    `json:"container_name"`  // For docker_image_scan: container to scan
+			ScanAllImages             bool                      `json:"scan_all_images"` // For docker_image_scan: scan all images
+			Config                    map[string]interface{}    `json:"config"`          // For apply_config: full config to apply
+			Options                   models.AgentOptionsChange `json:"options"`         // For agent_options
 			// SSH proxy fields
 			SessionID  string `json:"session_id"`  // SSH proxy session ID
 			Host       string `json:"host"`        // SSH proxy target host
@@ -2153,22 +2160,19 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 		case "apply_config":
 			logger.Info("apply_config received")
 			dispatchWSMessage(out, wsMsg{kind: "apply_config", applyConfig: payload.Config})
+		case "agent_options":
+			logger.Info("agent_options received")
+			dispatchWSMessage(out, wsMsg{kind: "agent_options", agentOptions: payload.Options})
 		case "ssh_proxy":
 			// Validate SSH proxy is enabled in config
-			if !cfgManager.IsIntegrationEnabled("ssh-proxy-enabled") {
+			if !cfgManager.IsIntegrationEnabled(config.SSHProxyIntegration) {
 				logger.Warn("SSH proxy requested but not enabled in config.yml")
 				// Send error back to backend
 				globalWsConnMu.RLock()
 				wsConn := globalWsConn
 				globalWsConnMu.RUnlock()
 				if wsConn != nil {
-					// Resolve the config path per-OS so Windows hosts see
-					// C:\ProgramData\PatchMon\config.yml, not the Linux path.
-					errorMsg := "SSH proxy is not enabled.\n\n" +
-						"To enable SSH proxy, edit the file " + cfgManager.GetConfigFile() + " and add the following:\n\n" +
-						"integrations:\n" +
-						"    ssh-proxy-enabled: true\n\n" +
-						"Note: This cannot be pushed from the server to the agent and should require you to manually do this for security reasons."
+					errorMsg := switchDisabledMessage("SSH proxy is not enabled.", config.SSHProxyIntegration)
 					sendSSHProxyError(wsConn, payload.SessionID, errorMsg)
 				}
 				continue
@@ -2250,19 +2254,13 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 				sshProxySessionID: payload.SessionID,
 			})
 		case "rdp_proxy":
-			if !cfgManager.IsIntegrationEnabled("rdp-proxy-enabled") {
+			if !cfgManager.IsIntegrationEnabled(config.RDPProxyIntegration) {
 				logger.Warn("RDP proxy requested but not enabled in config.yml")
 				globalWsConnMu.RLock()
 				wsConn := globalWsConn
 				globalWsConnMu.RUnlock()
 				if wsConn != nil {
-					// Resolve the config path per-OS so Windows hosts see
-					// C:\ProgramData\PatchMon\config.yml, not the Linux path.
-					errorMsg := "RDP proxy is not enabled.\n\n" +
-						"To enable RDP proxy, edit the file " + cfgManager.GetConfigFile() + " and add:\n\n" +
-						"integrations:\n" +
-						"    rdp-proxy-enabled: true\n\n" +
-						"Note: This cannot be pushed from the server and requires manual configuration for security."
+					errorMsg := switchDisabledMessage("RDP proxy is not enabled.", config.RDPProxyIntegration)
 					sendRDPProxyError(wsConn, payload.SessionID, errorMsg)
 				}
 				continue

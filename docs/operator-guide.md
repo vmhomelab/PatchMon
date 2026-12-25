@@ -5040,6 +5040,12 @@ sudo patchmon-agent config set-api <API_ID> <API_KEY> <SERVER_URL>
 sudo patchmon-agent config sync-host-id
 ```
 
+**Allow Patchhaven users to change this host's access switches in the UI:**
+
+```bash
+sudo patchmon-agent config remote-config on    # or: off
+```
+
 **Edit config file directly:**
 
 ```bash
@@ -5057,9 +5063,10 @@ sudo systemctl restart patchmon-agent  # restart to apply changes
 | `update_interval` | No (synced from server via WebSocket) |
 | `integrations.docker` | No (synced from server) |
 | `integrations.compliance` | No (synced from server) |
-| `integrations.ssh-proxy-enabled` | Yes (manual config only) |
-| `integrations.powershell-enabled` | Yes (manual config only) |
-| `integrations.patch-scripts-enabled` | Yes (manual config only) |
+| `integrations.ssh-proxy-enabled` | Yes when edited in the file, no when changed in the UI |
+| `integrations.powershell-enabled` | Yes when edited in the file, no when changed in the UI |
+| `integrations.patch-scripts-enabled` | Yes when edited in the file, no when changed in the UI |
+| `allow_remote_config` | Yes (`config remote-config` restarts the agent itself) |
 | Credentials (`api_id` / `api_key`) | Yes |
 
 ### Agent Updates
@@ -5871,6 +5878,14 @@ update_interval: 60
 # Default: 0 (auto-calculated on first run)
 report_offset: 0
 
+# ─── Permission for the server ───────────────────────────────────────
+# Lets Patchhaven users switch ssh-proxy-enabled, rdp-proxy-enabled,
+# powershell-enabled and patch-scripts-enabled in the UI. The server
+# cannot change this setting itself.
+# Set it with: patchmon-agent config remote-config on
+# Default: false
+allow_remote_config: false
+
 # ─── Integrations ────────────────────────────────────────────────────
 # Integration toggles control optional agent features.
 # Most integrations can be toggled from the Patchhaven UI and the server
@@ -5878,7 +5893,8 @@ report_offset: 0
 # updates config.yml and restarts the relevant service.
 #
 # EXCEPTION: ssh-proxy-enabled, rdp-proxy-enabled, powershell-enabled and
-# patch-scripts-enabled CANNOT be pushed from the server. They must be set manually in this file (see below).
+# patch-scripts-enabled give access to the host. The server can only change them
+# when allow_remote_config is true.
 integrations:
   # Docker integration: monitors containers, images, volumes, networks.
   # Can be toggled from the Patchhaven UI (Settings → Integrations).
@@ -5899,36 +5915,32 @@ integrations:
     docker_bench_enabled: false
 
   # SSH Proxy: allows browser-based SSH sessions through the agent.
-  #     SECURITY: This setting can ONLY be enabled by manually editing
-  #     this file. It cannot be pushed from the server to the agent.
-  #     This is intentional. Enabling remote shell access should require
-  #     deliberate action by someone with root access on the host.
+  #     SECURITY: The server can only change it with allow_remote_config.
   # Default: false
   ssh-proxy-enabled: false
 
   # RDP Proxy: allows browser-based RDP sessions through the agent.
-  #     SECURITY: Same as SSH proxy. Requires manual configuration.
-  #     Cannot be pushed from the server. Requires guacd sidecar on
-  #     the server and RDP enabled on the Windows host.
+  #     SECURITY: The server can only change it with allow_remote_config.
+  #     Requires guacd sidecar on the server and RDP enabled on the Windows host.
   # Default: false
   rdp-proxy-enabled: false
 
   # PowerShell: allows Patchhaven users to run PowerShell on this Windows host.
-  #     SECURITY: Scripts run as SYSTEM. Requires manual configuration.
-  #     Cannot be pushed from the server. No effect on Linux and FreeBSD.
+  #     SECURITY: Scripts run as SYSTEM. The server can only change it with
+  #     allow_remote_config. No effect on Linux and FreeBSD.
   # Default: false
   powershell-enabled: false
 
   # Patch scripts: allows Patchhaven users to run scripts on this host before and
   # after it is patched.
-  #     SECURITY: Scripts run as root or SYSTEM. Requires manual configuration.
-  #     Cannot be pushed from the server.
+  #     SECURITY: Scripts run as root or SYSTEM. The server can only change it
+  #     with allow_remote_config.
   # Default: false
   patch-scripts-enabled: false
 
 # ─── Docker Image Update Check ───────────────────────────────────────
 # Checks each image's registry for a newer image behind the same tag.
-# Only runs when integrations.docker is true. Not pushed from the server.
+# Only runs when integrations.docker is true. Can be changed in the Patchhaven UI.
 docker_update_check:
   # Default: true
   enabled: true
@@ -6088,6 +6100,36 @@ The agent reports `config_version` to the server, and the host page shows it nex
 
 A map of integration names to their enabled/disabled state. See the [Integrations](#integrations-1) section below for details on each.
 
+<a id="allow-remote-config"></a>
+
+### Permission for the Server (`allow_remote_config`)
+
+| | |
+|---|---|
+| **Type** | Boolean |
+| **Default** | `false` |
+| **Server-pushable** | No |
+
+`ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled` and `patch-scripts-enabled` give access to the host. While `allow_remote_config` is `false`, the agent refuses every attempt of the server to change them. Once it is `true`, users with `can_manage_hosts` can switch them on and off on the host's **Integrations** tab under **Agent settings**.
+
+Set it on the host, which also restarts the agent:
+
+```bash
+# Linux, FreeBSD
+sudo patchmon-agent config remote-config on
+```
+
+```powershell
+# Windows, PowerShell as Administrator
+& "C:\Program Files\PatchMon\patchmon-agent.exe" config remote-config on
+```
+
+For a new host you can tick **Allow switching remote access and scripts on from here** when you copy the install command instead. An install command with that box ticked contains `remote_config=true`.
+
+`config remote-config off` withdraws the permission; the switches keep their current values.
+
+**What this protects against:** a hijacked Patchhaven account cannot open these ways into a host that has not allowed it. It does not protect against someone who controls the Patchhaven server itself, because agents install the updates that server offers.
+
 ### Integrations
 
 #### Docker (`docker`)
@@ -6129,21 +6171,23 @@ When first enabled, the agent automatically installs the required compliance too
 |---|---|
 | **Type** | Boolean |
 | **Default** | `false` |
-| **Server-pushable** | No (manual edit required) |
+| **Server-pushable** | Only with [`allow_remote_config`](#allow-remote-config) |
 
 Enables browser-based SSH terminal sessions proxied through the Patchhaven agent. When a user opens the SSH terminal in the Patchhaven UI, the server sends the SSH connection request to the agent via WebSocket, and the agent establishes a local SSH connection on behalf of the user.
 
-##### Why SSH Proxy Requires Manual Configuration
+##### Why SSH Proxy Needs a Permission
 
 **This is a deliberate security design decision.** Enabling SSH proxy allows remote shell access to the host through the Patchhaven agent. Unlike Docker or compliance integrations, this has direct security implications:
 
 - It opens an SSH connection path through the agent.
-- It could be exploited if a Patchhaven server or user account were compromised.
+- It could be exploited if a Patchhaven user account were compromised.
 - The host administrator should make an informed, deliberate choice to enable it.
 
-For these reasons, `ssh-proxy-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. If the server attempts to initiate an SSH proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
+For these reasons, `ssh-proxy-enabled` can only be switched in the Patchhaven UI once the host has set [`allow_remote_config`](#allow-remote-config). If the server attempts to initiate an SSH proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
 
 ##### How to Enable SSH Proxy
+
+With [`allow_remote_config`](#allow-remote-config), use **Agent settings** on the host's **Integrations** tab. Otherwise:
 
 1. SSH into the host where the Patchhaven agent is installed.
 2. Open the config file:
@@ -6186,19 +6230,19 @@ Set `ssh-proxy-enabled` back to `false` in `config.yml` and restart the agent se
 |---|---|
 | **Type** | Boolean |
 | **Default** | `false` |
-| **Server-pushable** | No (manual edit required) |
+| **Server-pushable** | Only with [`allow_remote_config`](#allow-remote-config) |
 
 Enables browser-based RDP (Remote Desktop Protocol) sessions proxied through the Patchhaven agent. When a user opens the RDP tab for a Windows host in the Patchhaven UI, the server sends the RDP connection request to the agent via WebSocket, and the agent establishes a local RDP connection (default: `localhost:3389`) on behalf of the user via `guacd` (Apache Guacamole) running on the Patchhaven server.
 
-##### Why RDP Proxy Requires Manual Configuration
+##### Why RDP Proxy Needs a Permission
 
 **Same security rationale as SSH proxy.** Enabling RDP proxy allows remote desktop access to the host through the Patchhaven agent. This requires a deliberate decision by the host administrator:
 
 - It opens an RDP connection path through the agent to port 3389.
-- It could be exploited if a Patchhaven server or user account were compromised.
+- It could be exploited if a Patchhaven user account were compromised.
 - The Windows host must have RDP enabled and `guacd` must be available on the Patchhaven server.
 
-For these reasons, `rdp-proxy-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. If the server attempts to initiate an RDP proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
+For these reasons, `rdp-proxy-enabled` can only be switched in the Patchhaven UI once the host has set [`allow_remote_config`](#allow-remote-config). If the server attempts to initiate an RDP proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
 
 ##### Prerequisites
 
@@ -6209,6 +6253,8 @@ For these reasons, `rdp-proxy-enabled` **cannot be toggled from the Patchhaven U
 - If the browser reaches the host but the session still fails, retry with explicit Windows credentials first. The Patchhaven UI distinguishes port-unreachable, auth, security-negotiation, and generic post-connect setup failures when guacd provides an explicit upstream message.
 
 ##### How to Enable RDP Proxy
+
+With [`allow_remote_config`](#allow-remote-config), use **Agent settings** on the host's **Integrations** tab. Otherwise:
 
 1. Connect to the host where the Patchhaven agent is installed.
 2. Open the config file on the host:
@@ -6253,16 +6299,18 @@ Set `rdp-proxy-enabled` back to `false` in `config.yml` and restart the agent se
 |---|---|
 | **Type** | Boolean |
 | **Default** | `false` |
-| **Server-pushable** | No (manual edit required) |
+| **Server-pushable** | Only with [`allow_remote_config`](#allow-remote-config) |
 | **Platform** | Windows only |
 
 Allows Patchhaven users whose role has `can_run_scripts` to run PowerShell commands and scripts on this host from its **Remote Actions** tab. Scripts run as SYSTEM.
 
-Whoever can use this controls the host completely, so a compromised Patchhaven server or user account must not be able to turn it on. For that reason `powershell-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. While it is off, the agent refuses every script and says how to enable it.
+Whoever can use this controls the host completely, so a compromised user account must not be able to turn it on everywhere. For that reason `powershell-enabled` can only be switched in the Patchhaven UI once the host has set [`allow_remote_config`](#allow-remote-config). While it is off, the agent refuses every script and says how to enable it.
 
 Rebooting the host and uninstalling Windows updates do not depend on this switch.
 
 ##### How to Enable PowerShell
+
+With [`allow_remote_config`](#allow-remote-config), use **Agent settings** on the host's **Integrations** tab. Otherwise:
 
 1. On the Windows host, open the config file as Administrator:
 
@@ -6291,14 +6339,16 @@ To disable it again, set the value back to `false` and restart the agent.
 |---|---|
 | **Type** | Boolean |
 | **Default** | `false` |
-| **Server-pushable** | No (manual edit required) |
+| **Server-pushable** | Only with [`allow_remote_config`](#allow-remote-config) |
 | **Platform** | Linux, FreeBSD, Windows |
 
 Allows Patchhaven users whose role has `can_run_scripts` to have scripts run on this host before and after it is patched, for example a backup and a check of its services. Scripts run as root, on Windows as SYSTEM.
 
-Whoever can use this controls the host completely, so `patch-scripts-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. While it is off, a patch run with scripts fails and installs nothing. Patch runs without scripts do not depend on this switch. It is separate from `powershell-enabled`: neither switch turns on the other.
+Whoever can use this controls the host completely, so `patch-scripts-enabled` can only be switched in the Patchhaven UI once the host has set [`allow_remote_config`](#allow-remote-config). While it is off, a patch run with scripts fails and installs nothing. Patch runs without scripts do not depend on this switch. It is separate from `powershell-enabled`: neither switch turns on the other.
 
 ##### How to Enable Patch Scripts
+
+With [`allow_remote_config`](#allow-remote-config), use **Agent settings** on the host's **Integrations** tab. Otherwise:
 
 1. Open the config file as root or Administrator: `/etc/patchmon/config.yml`, on Windows `C:\ProgramData\PatchMon\config.yml`.
 
@@ -6448,6 +6498,7 @@ The agent updates `config.yml` automatically in several scenarios. These are in-
 | **WebSocket: `settings_update`** | `update_interval`, `report_offset` | Server pushes a new interval. Agent saves it and recalculates the report offset. |
 | **WebSocket: `settings_update`** | `apt.disable_retries` | Server pushes the apt retries setting when it changes. Agent saves it; the next patch run uses it. |
 | **WebSocket: `apply_config`** | `integrations.docker`, `integrations.compliance.enabled`, `integrations.compliance.openscap_enabled`, `integrations.compliance.docker_bench_enabled` | Toggling an integration in the UI is staged, not sent. The server holds it as a pending change until you press **Apply** on the host detail page, then pushes the whole integration block in one message. The agent saves it to config.yml and restarts itself. |
+| **WebSocket: `agent_options`** | `log_level`, `docker_update_check`, `apk_secdb`; with `allow_remote_config` also `ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled`, `patch-scripts-enabled` | A user saves **Agent settings** on the host's page. The agent checks the permission, saves the change without a restart, and reports its settings back. |
 
 #### Agent-Calculated Updates
 
@@ -6464,17 +6515,18 @@ The agent updates `config.yml` automatically in several scenarios. These are in-
 
 | Parameter | Why |
 |-----------|-----|
-| `ssh-proxy-enabled` | Security: requires manual host-level action |
-| `rdp-proxy-enabled` | Security: requires manual host-level action |
-| `powershell-enabled` | Security: requires manual host-level action |
-| `patch-scripts-enabled` | Security: requires manual host-level action |
-| `log_level` | Only changed by manual edit or `--log-level` CLI flag |
+| `ssh-proxy-enabled` | Only changed by manual edit, or in the UI once the host has set `allow_remote_config` |
+| `rdp-proxy-enabled` | Only changed by manual edit, or in the UI once the host has set `allow_remote_config` |
+| `powershell-enabled` | Only changed by manual edit, or in the UI once the host has set `allow_remote_config` |
+| `patch-scripts-enabled` | Only changed by manual edit, or in the UI once the host has set `allow_remote_config` |
+| `allow_remote_config` | Only changed by manual edit, `config remote-config`, or the installer |
+| `log_level` | Only changed by manual edit, the `--log-level` CLI flag, or in the UI |
 | `log_file` | Only changed by manual edit |
 | `credentials_file` | Only changed by manual edit or `config set-api` |
 | `skip_ssl_verify` | Only changed by manual edit |
 | `host_id` (when set) | A different value from the server is reported, not adopted. Only `config set-api`, `config sync-host-id`, or a reinstall replaces it |
-| `docker_update_check` | Only changed by manual edit (the agent writes the defaults into the file if the block is missing) |
-| `apk_secdb` | Only changed by manual edit (the agent writes the default into the file if the block is missing) |
+| `docker_update_check` | Only changed by manual edit or in the UI (the agent writes the defaults into the file if the block is missing) |
+| `apk_secdb` | Only changed by manual edit or in the UI (the agent writes the default into the file if the block is missing) |
 
 #### Important: How SaveConfig Works
 
@@ -6577,7 +6629,7 @@ sudo chown root:root /etc/patchmon/config.yml
 If the SSH terminal in the Patchhaven UI shows an error like:
 
 > SSH proxy is not enabled.
-> To enable SSH proxy, edit the file /etc/patchmon/config.yml...
+> To enable it, edit the file /etc/patchmon/config.yml...
 
 This means `ssh-proxy-enabled` is set to `false` (the default). Follow the [How to Enable SSH Proxy](#how-to-enable-ssh-proxy) instructions above.
 
@@ -6590,7 +6642,7 @@ If you notice settings being changed unexpectedly, check:
 3. **Reinstallation**: A reinstall only overwrites config if the existing ping test fails.
 4. **Comments and unknown keys**: the agent rewrites the file from the settings it knows about every time it loads it, so comments and unrecognised keys are removed. This is expected.
 
-Your `ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled`, `patch-scripts-enabled`, `log_level`, `skip_ssl_verify`, and file path settings are **never overwritten** by server sync.
+Your `ssh-proxy-enabled`, `rdp-proxy-enabled`, `powershell-enabled`, `patch-scripts-enabled`, `log_level`, `skip_ssl_verify`, and file path settings are **never overwritten** by server sync. Except for the last two, they do change when a user saves **Agent settings** on the host's page.
 
 #### Viewing Debug Logs
 

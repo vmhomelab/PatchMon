@@ -113,6 +113,7 @@ log_level: "info"
 update_interval: 60
 report_offset: 0
 skip_ssl_verify: false
+allow_remote_config: false
 integrations:
   docker: false
   compliance:
@@ -238,7 +239,7 @@ When enabled, the agent installs OpenSCAP and SCAP Security Guide content. Avail
 
 ### SSH Proxy
 
-Enables browser-based SSH sessions through the agent. Must be enabled manually in `config.yml` for security reasons — it cannot be pushed from the server.
+Enables browser-based SSH sessions through the agent. Off by default; the server can only switch it on after `patchmon-agent config remote-config on`.
 
 ```yaml
 integrations:
@@ -247,7 +248,7 @@ integrations:
 
 ### RDP Proxy
 
-Enables browser-based RDP sessions through the agent (relaying traffic via the `guacd` sidecar on the server). Must be enabled manually in `config.yml`.
+Enables browser-based RDP sessions through the agent (relaying traffic via the `guacd` sidecar on the server). Off by default; the server can only switch it on after `patchmon-agent config remote-config on`.
 
 ```yaml
 integrations:
@@ -256,7 +257,7 @@ integrations:
 
 ### PowerShell (Windows)
 
-Lets Patchhaven users with the `can_run_scripts` permission run PowerShell on the host as SYSTEM. Must be enabled manually in `config.yml`; it cannot be pushed from the server. Rebooting the host and uninstalling Windows updates work without it.
+Lets Patchhaven users with the `can_run_scripts` permission run PowerShell on the host as SYSTEM. Off by default; the server can only switch it on after `patchmon-agent config remote-config on`. Rebooting the host and uninstalling Windows updates work without it.
 
 ```yaml
 integrations:
@@ -265,7 +266,7 @@ integrations:
 
 ### Scripts before and after patching
 
-Lets Patchhaven users with the `can_run_scripts` permission have scripts run on the host as root or SYSTEM before and after it is patched. Must be enabled manually in `config.yml`; it cannot be pushed from the server. While it is off, a patch run with scripts fails and installs nothing.
+Lets Patchhaven users with the `can_run_scripts` permission have scripts run on the host as root or SYSTEM before and after it is patched. Off by default; the server can only switch it on after `patchmon-agent config remote-config on`. While it is off, a patch run with scripts fails and installs nothing.
 
 ```yaml
 integrations:

@@ -183,6 +183,9 @@ export const adminHostsAPI = {
 	servicesDown: (hostId) => api.get(`/hosts/${hostId}/services-down`),
 	dismissServiceDown: (hostId, name) =>
 		api.post(`/hosts/${hostId}/services-down/dismiss`, { name }),
+	agentOptions: (hostId) => api.get(`/hosts/${hostId}/agent-options`),
+	updateAgentOptions: (hostId, changes) =>
+		api.put(`/hosts/${hostId}/agent-options`, changes),
 	updateGroup: (hostId, hostGroupId) =>
 		api.put(`/hosts/${hostId}/group`, { hostGroupId }),
 	updateGroups: (hostId, groupIds) =>

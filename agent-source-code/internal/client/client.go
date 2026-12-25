@@ -539,6 +539,25 @@ func (c *Client) SendServiceReport(ctx context.Context, report models.ServiceRep
 	return nil
 }
 
+// SendAgentOptions tells the server the settings in config.yml.
+// A server that does not know the report yet is not an error.
+func (c *Client) SendAgentOptions(ctx context.Context, options models.AgentOptions) error {
+	resp, err := c.client.R().
+		SetContext(ctx).
+		SetHeader("Content-Type", "application/json").
+		SetHeader("X-API-ID", c.credentials.APIID).
+		SetHeader("X-API-KEY", c.credentials.APIKey).
+		SetBody(options).
+		Post(fmt.Sprintf("%s/api/%s/hosts/agent-options", c.config.PatchmonServer, c.config.APIVersion))
+	if err != nil {
+		return fmt.Errorf("agent options request failed: %w", err)
+	}
+	if code := resp.StatusCode(); code != http.StatusOK && code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		return fmt.Errorf("agent options request failed with status %d: %s", code, truncateResponse(resp.String(), 200))
+	}
+	return nil
+}
+
 func (c *Client) postPatchJSON(ctx context.Context, url string, body interface{}, what string) error {
 	resp, err := c.client.R().
 		SetContext(ctx).

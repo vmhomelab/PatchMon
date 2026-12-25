@@ -129,6 +129,15 @@ func installSSLOptions(settings *models.Settings, r *http.Request) (curlFlags, s
 	return "-sS", "false"
 }
 
+// installAllowRemoteConfig returns the allow_remote_config value for an install script. Only the
+// install command itself can ask for it, because whoever runs it decides for the host.
+func installAllowRemoteConfig(r *http.Request) string {
+	if r.URL.Query().Get("remote_config") == "true" {
+		return "true"
+	}
+	return "false"
+}
+
 // ServeInstall handles GET /api/v1/hosts/install.
 // Requires X-API-ID and X-API-KEY headers. Serves the install script with env vars and bootstrap token injected.
 func (h *InstallHandler) ServeInstall(w http.ResponseWriter, r *http.Request) {
@@ -201,7 +210,7 @@ func (h *InstallHandler) ServeInstall(w http.ResponseWriter, r *http.Request) {
 			JSON(w, http.StatusNotFound, map[string]string{"error": "Windows installation script not found"})
 			return
 		}
-		envBlock := fmt.Sprintf("$env:PATCHMON_SERVER_URL = \"%s\"\n$env:PATCHMON_BOOTSTRAP_TOKEN = \"%s\"\n$env:PATCHMON_IGNORE_SSL = \"%s\"\n$env:PATCHMON_HOST_ID = \"%s\"\n\n", serverURL, token, skipSSLVerify, hostIDValue)
+		envBlock := fmt.Sprintf("$env:PATCHMON_SERVER_URL = \"%s\"\n$env:PATCHMON_BOOTSTRAP_TOKEN = \"%s\"\n$env:PATCHMON_IGNORE_SSL = \"%s\"\n$env:PATCHMON_HOST_ID = \"%s\"\n$env:PATCHMON_ALLOW_REMOTE_CONFIG = \"%s\"\n\n", serverURL, token, skipSSLVerify, hostIDValue, installAllowRemoteConfig(r))
 		// Remove shebang if present (PowerShell scripts may have # optional)
 		if bytes.HasPrefix(script, []byte("#!")) {
 			script = append([]byte("#"), script[1:]...)
@@ -240,6 +249,7 @@ export CURL_FLAGS="%s"
 export SKIP_SSL_VERIFY="%s"
 export FORCE_INSTALL="%s"
 export PATCHMON_HOST_ID="%s"
+export ALLOW_REMOTE_CONFIG="%s"
 %s
 # Fetch actual credentials using bootstrap token (one-time use, expires in 5 minutes)
 fetch_credentials() {
@@ -269,7 +279,7 @@ fetch_credentials() {
     fi
 }
 fetch_credentials
-`, serverURL, osParam, token, curlFlags, skipSSLVerify, forceStr, hostIDValue, archExport)
+`, serverURL, osParam, token, curlFlags, skipSSLVerify, forceStr, hostIDValue, installAllowRemoteConfig(r), archExport)
 
 	// Remove shebang from original script and prepend env block
 	script := h.scriptBase

@@ -362,6 +362,12 @@ type Host struct {
 	EnrolmentMachineID           *string            `json:"enrolment_machine_id"`
 }
 
+type HostAgentOption struct {
+	HostID     string           `json:"host_id"`
+	Options    []byte           `json:"options"`
+	ReportedAt pgtype.Timestamp `json:"reported_at"`
+}
+
 type HostBlockedUpdate struct {
 	HostID    string           `json:"host_id"`
 	Kb        string           `json:"kb"`
