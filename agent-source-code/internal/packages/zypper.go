@@ -83,9 +83,13 @@ func ZypperExitCode(err error) int {
 }
 
 func zypperXML(timeout time.Duration, okCodes []int, args ...string) (zypperStream, error) {
+	return zypperXMLEnv(nil, timeout, okCodes, args...)
+}
+
+func zypperXMLEnv(env []string, timeout time.Duration, okCodes []int, args ...string) (zypperStream, error) {
 	cmd, cancel := boundedCommand(timeout, "zypper", append([]string{"--non-interactive", "--xmlout"}, args...)...)
 	defer cancel()
-	cmd.Env = ZypperEnv(os.Environ())
+	cmd.Env = append(ZypperEnv(os.Environ()), env...)
 	out, runErr := cmd.Output()
 	stream, parseErr := parseZypperStream(out)
 	name := "zypper " + strings.Join(args, " ")
@@ -295,9 +299,9 @@ func zypperFixesSecurity(fixes []string, current, available string) bool {
 	return false
 }
 
-// ZypperLocks returns the zypper package locks, sorted by name.
-func ZypperLocks() ([]ZypperLock, error) {
-	s, err := zypperXML(collectorTimeout, nil, "--no-refresh", "locks")
+// ZypperLocks returns the zypper package locks, sorted by name. env is added to zypper's environment.
+func ZypperLocks(env ...string) ([]ZypperLock, error) {
+	s, err := zypperXMLEnv(env, collectorTimeout, nil, "--no-refresh", "locks")
 	if err != nil {
 		return nil, err
 	}

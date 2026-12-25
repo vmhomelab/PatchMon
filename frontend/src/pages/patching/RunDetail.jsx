@@ -5,6 +5,7 @@ import {
 	CheckCircle2,
 	Copy,
 	Info,
+	PackageX,
 	PlayCircle,
 	RefreshCw,
 	RotateCcw,
@@ -786,6 +787,17 @@ const RunDetail = () => {
 							<RotateCcw className="h-5 w-5 text-warning-600 dark:text-warning-400 mt-0.5 flex-shrink-0" />
 							<p className="text-sm font-medium text-warning-800 dark:text-warning-200">
 								{RESTART_REQUIRED_BANNER}
+							</p>
+						</div>
+					)}
+
+					{run.excluded_packages?.length > 0 && (
+						<div className="rounded-lg bg-secondary-50 dark:bg-secondary-700/40 border border-secondary-200 dark:border-secondary-600 p-4 flex items-start gap-3">
+							<PackageX className="h-5 w-5 text-secondary-500 dark:text-secondary-300 mt-0.5 flex-shrink-0" />
+							<p className="text-sm text-secondary-800 dark:text-secondary-100 min-w-0 break-words">
+								Excluded from updates: {run.excluded_packages.join(", ")}
+								{run.include_excluded &&
+									". Packages selected for this run are updated anyway."}
 							</p>
 						</div>
 					)}

@@ -149,6 +149,7 @@ export const patchingAPI = {
 				...(opts.schedule_override
 					? { schedule_override: opts.schedule_override }
 					: {}),
+				...(opts.include_excluded ? { include_excluded: true } : {}),
 				...(opts.script_set_id ? { script_set_id: opts.script_set_id } : {}),
 				...(opts.windows_scope
 					? {
@@ -205,6 +206,18 @@ export const patchingAPI = {
 			.then((res) => res.data),
 	deleteScriptSet: (id) =>
 		api.delete(`/patching/scripts/${encodeURIComponent(id)}`),
+
+	// Packages that patch runs leave alone
+	getExclusions: () =>
+		api.get("/patching/exclusions").then((res) => res.data.exclusions),
+	createExclusion: (data) =>
+		api.post("/patching/exclusions", data).then((res) => res.data),
+	updateExclusion: (id, data) =>
+		api
+			.put(`/patching/exclusions/${encodeURIComponent(id)}`, data)
+			.then((res) => res.data),
+	deleteExclusion: (id) =>
+		api.delete(`/patching/exclusions/${encodeURIComponent(id)}`),
 
 	// Policies
 	getPolicies: () => api.get("/patching/policies").then((res) => res.data),

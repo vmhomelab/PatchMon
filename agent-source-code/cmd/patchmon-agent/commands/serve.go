@@ -521,7 +521,7 @@ func runServiceLoop(stopCh <-chan struct{}) error {
 					if runtime.GOOS == "windows" {
 						err = runPatchWindows(msg.patchRunID, msg.windowsPatch, msg.patchParseError, msg.withScripts)
 					} else {
-						err = runPatch(msg.patchRunID, msg.patchType, msg.packageNames, msg.dryRun, msg.withScripts)
+						err = runPatch(msg.patchRunID, msg.patchType, msg.packageNames, msg.excludePackages, msg.dryRun, msg.withScripts)
 					}
 					switch {
 					case errors.Is(err, errPatchRunStopped):
@@ -1438,7 +1438,8 @@ type wsMsg struct {
 	patchType       string
 	packageNames    []string
 	dryRun          bool
-	withScripts     bool // Fetch the run's scripts and run them before and after patching
+	excludePackages []string // Patterns of packages the run must not update
+	withScripts     bool     // Fetch the run's scripts and run them before and after patching
 	windowsPatch    packages.WindowsPatchRequest
 	patchParseError string
 	sshProxyData    string // SSH input data
@@ -1956,6 +1957,9 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 			Targets        []packages.WindowsPatchTarget `json:"targets"`
 			IncludeUpdates *bool                         `json:"include_updates"`
 			IncludeApps    *bool                         `json:"include_apps"`
+			// run_patch_excluding fields
+			ExcludePackages []string `json:"exclude_packages"`
+			WithScripts     bool     `json:"with_scripts"`
 		}
 		if err := json.Unmarshal(data, &payload); err != nil {
 			logger.WithError(err).WithField("message_bytes", len(data)).Warn("Failed to parse WebSocket message")
@@ -1988,8 +1992,8 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 			}
 			logger.WithField("command_id", payload.CommandID).Info(payload.Type + " received")
 			dispatchWSMessage(out, wsMsg{kind: payload.Type, commandID: payload.CommandID})
-		case "run_patch", "run_patch_with_scripts":
-			withScripts := payload.Type == "run_patch_with_scripts"
+		case "run_patch", "run_patch_with_scripts", "run_patch_excluding":
+			withScripts := payload.Type == "run_patch_with_scripts" || payload.WithScripts
 			if payload.PatchRunID == "" {
 				logger.Warn("run_patch missing patch_run_id")
 				continue
@@ -2058,15 +2062,17 @@ func connectOnce(out chan<- wsMsg, backoff *time.Duration) (connected bool, err 
 				"patch_run_id":  payload.PatchRunID,
 				"patch_type":    patchType,
 				"package_names": packageNames,
+				"excluded":      payload.ExcludePackages,
 				"dry_run":       payload.DryRun,
 			})).Info("run_patch received")
 			dispatchWSMessage(out, wsMsg{
-				kind:         "run_patch",
-				patchRunID:   payload.PatchRunID,
-				patchType:    patchType,
-				packageNames: packageNames,
-				dryRun:       payload.DryRun,
-				withScripts:  withScripts,
+				kind:            "run_patch",
+				patchRunID:      payload.PatchRunID,
+				patchType:       patchType,
+				packageNames:    packageNames,
+				dryRun:          payload.DryRun,
+				withScripts:     withScripts,
+				excludePackages: payload.ExcludePackages,
 			})
 		case "compliance_scan":
 			// Validate profile ID to prevent command injection
@@ -2671,8 +2677,9 @@ const patchTimeout = 30 * time.Minute
 // runPatch runs package manager update and upgrade (patch_all) or install (patch_package).
 // Supports apt-get (Debian/Ubuntu), dnf, yum (RHEL-based), pkg (FreeBSD), pacman (Arch),
 // apk (Alpine) and zypper (openSUSE, SLES). When dryRun is true, simulates and sends dry_run_completed instead of completed.
+// Installed packages that match excludePatterns are left alone, unless packageNames selects them.
 // withScripts runs the scripts that the server holds for this run before and after patching.
-func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withScripts bool) error {
+func runPatch(patchRunID, patchType string, packageNames, excludePatterns []string, dryRun, withScripts bool) error {
 	stopCtx, stop := context.WithCancel(context.Background())
 	defer stop()
 	ctx, cancel := context.WithTimeout(stopCtx, patchTimeout)
@@ -2779,9 +2786,15 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withS
 	fullOutput.Grow(8192)
 	sink := newStreamSink(httpClient, patchRunID, &fullOutput)
 
-	var stepErr error
+	exclude, removeExcludeConfig, stepErr := newPatchExclusions(ctx, pkgManager, excludePatterns, packageNames, ucsUpgrade)
+	defer removeExcludeConfig()
+	env = append(env, exclude.env...)
+	if stepErr == nil && exclude.active() {
+		sink.WriteString(exclude.note())
+	}
+
 	var scripts *patchScripts
-	if withScripts && !dryRun {
+	if stepErr == nil && withScripts && !dryRun {
 		scripts, stepErr = startPatchScripts(stopCtx, httpClient, patchRunID, sink.WriteString)
 		// The scripts have their own time limit.
 		ctx, cancel = context.WithTimeout(stopCtx, patchTimeout)
@@ -2829,9 +2842,9 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withS
 	if stepErr == nil {
 		switch pkgManager {
 		case "apk":
-			stepErr = runPatchAPK(ctx, sink, env, patchType, packageNames, dryRun)
+			stepErr = runPatchAPK(ctx, sink, env, patchType, packageNames, dryRun, exclude)
 		case "zypper":
-			stepErr = runPatchZypper(ctx, sink, env, patchType, packageNames, dryRun)
+			stepErr = runPatchZypper(ctx, sink, env, patchType, packageNames, dryRun, exclude)
 		}
 	}
 
@@ -2857,6 +2870,12 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withS
 				stepErr = err
 			}
 		}
+	}
+
+	if stepErr == nil && pkgManager == "apt" {
+		packageNames, stepErr = exclude.planApt(func(args ...string) (string, error) {
+			return captureStep(ctx, env, "apt-get", args...)
+		}, func(msg string) { sink.WriteString("[patchmon] " + msg + "\n") }, patchType, packageNames)
 	}
 
 	if stepErr == nil && !ownRunner {
@@ -2901,16 +2920,16 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withS
 					}
 				}
 			case "pacman":
-				if err, abort := runStep(false, "pacman -Syu", "pacman -Syu failed: %w", "pacman", "-Syu", "--noconfirm"); abort {
+				if err, abort := runStep(false, "pacman -Syu", "pacman -Syu failed: %w", "pacman", append([]string{"-Syu", "--noconfirm"}, exclude.pacmanArgs()...)...); abort {
 					stepErr = err
 				}
 			default: // dnf, yum
 				if dryRun {
-					if err, abort := runStep(true, upgradeBin+" upgrade --assumeno", upgradeBin+" upgrade --assumeno failed: %w", upgradeBin, "upgrade", "--assumeno"); abort {
+					if err, abort := runStep(true, upgradeBin+" upgrade --assumeno", upgradeBin+" upgrade --assumeno failed: %w", upgradeBin, append([]string{"upgrade", "--assumeno"}, exclude.dnfArgs()...)...); abort {
 						stepErr = err
 					}
 				} else {
-					if err, abort := runStep(false, upgradeBin+" upgrade", upgradeBin+" upgrade failed: %w", upgradeBin, "upgrade", "-y"); abort {
+					if err, abort := runStep(false, upgradeBin+" upgrade", upgradeBin+" upgrade failed: %w", upgradeBin, append([]string{"upgrade", "-y"}, exclude.dnfArgs()...)...); abort {
 						stepErr = err
 					}
 				}
@@ -2952,12 +2971,12 @@ func runPatch(patchRunID, patchType string, packageNames []string, dryRun, withS
 				// "install" on an already-installed package is a no-op on
 				// dnf/yum, unlike apt-get install which upgrades it.
 				if dryRun {
-					args := append([]string{"upgrade", "--assumeno"}, packageNames...)
+					args := slices.Concat([]string{"upgrade", "--assumeno"}, exclude.dnfArgs(), packageNames)
 					if err, abort := runStep(true, upgradeBin+" upgrade --assumeno", upgradeBin+" upgrade --assumeno failed: %w", upgradeBin, args...); abort {
 						stepErr = err
 					}
 				} else {
-					args := append([]string{"upgrade", "-y"}, packageNames...)
+					args := slices.Concat([]string{"upgrade", "-y"}, exclude.dnfArgs(), packageNames)
 					if err, abort := runStep(false, upgradeBin+" upgrade", upgradeBin+" upgrade failed: %w", upgradeBin, args...); abort {
 						stepErr = err
 					}

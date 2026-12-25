@@ -575,6 +575,8 @@ var undispatchedPatchRunExpiredMsg = "Marked as timed_out: the run was not dispa
 
 const scriptsNotPickedUpMsg = "The agent did not start the run, so nothing was installed. It is too old for scripts before and after patching and needs an update."
 
+const exclusionsIgnoredMsg = "The agent did not start the run, so nothing was installed. It is too old to leave out excluded packages and needs an update."
+
 // PatchRunCleanupHandler handles patch-run-cleanup jobs.
 type PatchRunCleanupHandler struct {
 	defaultDB *database.DB
@@ -632,6 +634,13 @@ func (h *PatchRunCleanupHandler) resolveStallTimeoutMin() int {
 }
 
 func (h *PatchRunCleanupHandler) cleanupDB(ctx context.Context, d *database.DB, stallMin int, contextHost string) error {
+	ignored, err := d.Queries.FailPatchRunsIgnoredForExclusions(ctx, exclusionsIgnoredMsg)
+	if err != nil {
+		return err
+	}
+	for _, r := range ignored {
+		h.logTimedOut(contextHost, "exclusions_ignored", r.ID, r.HostID, r.HostName, stallMin)
+	}
 	unclaimed, err := d.Queries.FailUnclaimedPatchRuns(ctx, scriptsNotPickedUpMsg)
 	if err != nil {
 		return err

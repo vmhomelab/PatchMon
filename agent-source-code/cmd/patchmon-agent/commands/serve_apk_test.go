@@ -26,20 +26,16 @@ type fakeAPK struct {
 }
 
 func (f *fakeAPK) io() apkPatchIO {
+	respond := func(args ...string) (string, error) {
+		return f.respond(strings.Join(args, " "))
+	}
 	return apkPatchIO{
 		run: func(args ...string) (string, error) {
-			key := strings.Join(args, " ")
-			f.calls = append(f.calls, key)
-			if queue := f.responses[key]; len(queue) > 0 {
-				r := queue[0]
-				if len(queue) > 1 {
-					f.responses[key] = queue[1:]
-				}
-				return r.out, r.err
-			}
-			return "OK: 8 MiB in 16 packages\n", nil
+			f.calls = append(f.calls, strings.Join(args, " "))
+			return respond(args...)
 		},
-		note: func(msg string) { f.notes = append(f.notes, msg) },
+		probe: respond,
+		note:  func(msg string) { f.notes = append(f.notes, msg) },
 		inventory: func() (packages.APKInventory, error) {
 			if f.invAfterPre != nil && slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasSuffix(c, "-only") }) {
 				return *f.invAfterPre, nil
@@ -47,6 +43,17 @@ func (f *fakeAPK) io() apkPatchIO {
 			return f.inv, nil
 		},
 	}
+}
+
+func (f *fakeAPK) respond(key string) (string, error) {
+	if queue := f.responses[key]; len(queue) > 0 {
+		r := queue[0]
+		if len(queue) > 1 {
+			f.responses[key] = queue[1:]
+		}
+		return r.out, r.err
+	}
+	return "OK: 8 MiB in 16 packages\n", nil
 }
 
 func (f *fakeAPK) ran(prefix string) int {
@@ -411,7 +418,7 @@ func TestAPKStepError(t *testing.T) {
 }
 
 func TestRunPatchAPKRequiresPackageNames(t *testing.T) {
-	err := runPatchAPK(context.Background(), nil, nil, "patch_package", nil, false)
+	err := runPatchAPK(context.Background(), nil, nil, "patch_package", nil, false, patchExclusions{})
 	if err == nil || !strings.Contains(err.Error(), "package_names required") {
 		t.Fatalf("err = %v", err)
 	}

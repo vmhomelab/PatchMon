@@ -505,6 +505,8 @@ type CreateRunOpts struct {
 	RebootIfNeeded bool
 	// Scripts run on the host before and after patching.
 	Scripts *PatchRunScripts
+	// IncludeExcluded updates the selected packages even if a rule excludes them from updates.
+	IncludeExcluded bool
 }
 
 // ErrHostHasActivePatchRun is returned when a host already has a queued,
@@ -666,6 +668,7 @@ func newCreatePatchRunParams(id, hostID, jobID, patchType string, packageName *s
 		params.ScheduleName = opts.ScheduleName
 		params.StartBefore = pgtime.FromPtr(opts.StartBefore)
 		params.RebootIfNeeded = opts.RebootIfNeeded
+		params.IncludeExcluded = opts.IncludeExcluded
 	}
 	return params, nil
 }

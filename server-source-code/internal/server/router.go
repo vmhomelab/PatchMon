@@ -287,6 +287,7 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	containerAutoUpdatesHandler := handler.NewContainerAutoUpdatesHandler(dbProvider, dockerStore, settingsStore, auditLogsStore, cfg, log)
 	patchSchedulesHandler := handler.NewPatchSchedulesHandler(dbProvider, settingsStore, permissionsStore, auditLogsStore, cfg, log)
 	patchScriptsHandler := handler.NewPatchScriptsHandler(dbProvider, permissionsStore, auditLogsStore, log)
+	packageExclusionsHandler := handler.NewPackageExclusionsHandler(dbProvider, auditLogsStore, log)
 	inventoryHandler := handler.NewInventoryHandler(store.NewInventoryStore(dbProvider))
 	windowsUpdatesHandler := handler.NewWindowsUpdatesHandler(hostsStore, dbProvider)
 
@@ -685,6 +686,11 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore), hostctx.RequireModule("patching")).Post("/patching/scripts", patchScriptsHandler.Create)
 			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore), hostctx.RequireModule("patching")).Put("/patching/scripts/{id}", patchScriptsHandler.Update)
 			r.With(middleware.RequirePermission("can_run_scripts", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/scripts/{id}", patchScriptsHandler.Delete)
+			// Packages that patch runs leave alone
+			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/exclusions", packageExclusionsHandler.List)
+			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Post("/patching/exclusions", packageExclusionsHandler.Create)
+			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Put("/patching/exclusions/{id}", packageExclusionsHandler.Update)
+			r.With(middleware.RequirePermission("can_manage_patching", permissionsStore), hostctx.RequireModule("patching")).Delete("/patching/exclusions/{id}", packageExclusionsHandler.Delete)
 			// Windows Update metadata for a host (UI-facing). Part of the patching feature set.
 			r.With(middleware.RequirePermission("can_view_hosts", permissionsStore), hostctx.RequireModule("patching")).Get("/patching/windows-updates/{hostId}", windowsUpdatesHandler.ListForHost)
 

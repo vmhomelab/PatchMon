@@ -190,7 +190,16 @@ func (h *PatchSchedulesHandler) startRun(ctx context.Context, d *database.DB, te
 		if err != nil {
 			return fail(err)
 		}
+		var excluded []string
+		if !windows {
+			if excluded, err = runs.ExcludedPackages(ctx, host.ID); err != nil {
+				return fail(err)
+			}
+		}
 		for _, u := range updates {
+			if store.PackageExcluded(excluded, u.Name) {
+				continue
+			}
 			if windows {
 				item, ok := windowsUpdateItem(u)
 				if !ok {

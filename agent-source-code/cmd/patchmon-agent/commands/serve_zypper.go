@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"patchmon-agent/internal/logutil"
@@ -22,11 +23,12 @@ type zypperPatchIO struct {
 	locks         func() ([]packages.ZypperLock, error)
 	rolling       bool
 	transactional bool
+	exclude       patchExclusions
 }
 
 // runPatchZypper holds the in-process zypper slot for the whole run, so a report collected
 // meanwhile waits instead of failing on the zypp lock.
-func runPatchZypper(ctx context.Context, sink *streamSink, env []string, patchType string, packageNames []string, dryRun bool) error {
+func runPatchZypper(ctx context.Context, sink *streamSink, env []string, patchType string, packageNames []string, dryRun bool, exclude patchExclusions) error {
 	release, err := packages.AcquireZypper(ctx, func() {
 		sink.WriteString("[patchmon] Waiting for another zypper operation by this agent to finish.\n")
 		sink.Flush()
@@ -58,9 +60,10 @@ func runPatchZypper(ctx context.Context, sink *streamSink, env []string, patchTy
 		note: func(msg string) {
 			sink.WriteString("[patchmon] " + msg + "\n")
 		},
-		locks:         packages.ZypperLocks,
+		locks:         func() ([]packages.ZypperLock, error) { return packages.ZypperLocks(exclude.env...) },
 		rolling:       packages.ZypperRolling(),
 		transactional: packages.ZypperTransactional(),
+		exclude:       exclude,
 	}, patchType, packageNames, dryRun)
 	if err != nil {
 		logger.WithField("error", logutil.Sanitize(err.Error())).Warn("zypper patch run failed")
@@ -89,6 +92,12 @@ func runZypperPatch(io zypperPatchIO, patchType string, packageNames []string, d
 	if err != nil {
 		io.note("Could not read zypper locks: " + err.Error())
 	}
+	if io.exclude.active() {
+		if _, missing := packages.ZypperLockedTargets(locks, io.exclude.names); len(missing) > 0 {
+			return fmt.Errorf("zypper did not accept the exclusion of %s, so nothing was installed", strings.Join(missing, ", "))
+		}
+		locks = slices.DeleteFunc(locks, func(l packages.ZypperLock) bool { return slices.Contains(io.exclude.names, l.Name) })
+	}
 	var targets []string
 	if patchType == "patch_all" {
 		if len(locks) > 0 {
@@ -112,6 +121,20 @@ func runZypperPatch(io zypperPatchIO, patchType string, packageNames []string, d
 		}
 	}
 
+	if targets != nil && io.exclude.active() {
+		targets, err = io.exclude.possibleTargets(targets, io.note, func(names []string) bool {
+			_, err := io.plan(packages.ZypperTransactionArgs(io.rolling, names, true)...)
+			switch packages.ZypperExitCode(err) {
+			case 0, packages.ZypperExitRebootNeeded, packages.ZypperExitRestartNeeded, packages.ZypperExitReposSkipped:
+				return true
+			}
+			return false
+		})
+		if err != nil {
+			return err
+		}
+	}
+
 	for pass := 1; pass <= zypperMaxPasses; pass++ {
 		out, planErr := io.plan(packages.ZypperTransactionArgs(io.rolling, targets, true)...)
 		plan, parseErr := packages.ParseZypperPlan(out)
@@ -122,7 +145,11 @@ func runZypperPatch(io zypperPatchIO, patchType string, packageNames []string, d
 			if pass > 1 {
 				io.note("zypper's own update was installed. The remaining updates were not.")
 			}
-			return zypperPlanError(plan, planErr)
+			err := zypperPlanError(plan, planErr)
+			if io.exclude.active() && len(plan.Problems) > 0 {
+				return fmt.Errorf("%w\nExcluded from updates: %s. If other packages need newer versions of them, exclude those as well", err, strings.Join(io.exclude.names, ", "))
+			}
+			return err
 		}
 		if parseErr != nil {
 			return fmt.Errorf("zypper --dry-run printed no plan PatchMon could read, so nothing was changed: %w", parseErr)

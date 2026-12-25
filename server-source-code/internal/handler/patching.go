@@ -737,7 +737,7 @@ func (h *PatchingHandler) ApproveRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var approveOpts *store.CreateRunOpts
+	approveOpts := &store.CreateRunOpts{}
 	if store.IsWindowsOSType(host.OSType) {
 		if verr := windowsAgentVersionError(host.AgentVersion); verr != nil {
 			writeRunRequestError(w, verr)
@@ -765,6 +765,8 @@ func (h *PatchingHandler) ApproveRun(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+
+	approveOpts.IncludeExcluded = valRun.IncludeExcluded
 
 	// Compute policy and delay.
 	orgTZ := h.resolveOrgTimezone(r.Context())
@@ -1101,6 +1103,8 @@ func (h *PatchingHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 		WindowsScope     *windowsScope `json:"windows_scope"`
 		// ScriptSetID names the scripts to run on the host before and after patching.
 		ScriptSetID string `json:"script_set_id"`
+		// IncludeExcluded updates the selected packages even if a rule excludes them.
+		IncludeExcluded bool `json:"include_excluded"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		JSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
@@ -1190,6 +1194,12 @@ func (h *PatchingHandler) Trigger(w http.ResponseWriter, r *http.Request) {
 			createOpts = &store.CreateRunOpts{}
 		}
 		createOpts.Scripts = scripts
+	}
+	if body.IncludeExcluded && body.PatchType == "patch_package" {
+		if createOpts == nil {
+			createOpts = &store.CreateRunOpts{}
+		}
+		createOpts.IncludeExcluded = true
 	}
 
 	orgTZ := h.resolveOrgTimezone(r.Context())
@@ -1733,6 +1743,8 @@ func patchRunToResponse(r *db.GetPatchRunByIDRow) map[string]interface{} {
 		"policy_name":           r.PolicyName,
 		"reboot_required":       r.RebootRequired,
 		"windows_scope":         windowsScopeResponse(r.WindowsIncludeUpdates, r.WindowsIncludeApps),
+		"excluded_packages":     r.ExcludedPackages,
+		"include_excluded":      r.IncludeExcluded,
 	}
 	if len(r.PolicySnapshot) > 0 {
 		var snap map[string]interface{}

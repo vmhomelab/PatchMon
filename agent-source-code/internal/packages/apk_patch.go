@@ -142,6 +142,17 @@ func APKUpgradeArgs(simulate bool, packageNames []string) []string {
 	return append(args, packageNames...)
 }
 
+// APKUpgradeArgsIgnoring upgrades everything but the named packages and what needs newer
+// versions of them.
+func APKUpgradeArgsIgnoring(simulate bool, ignored []string) []string {
+	args := APKUpgradeArgs(simulate, nil)
+	// apk updates itself first, whatever it is told to ignore.
+	if slices.Contains(ignored, "apk-tools") {
+		args = append(args, "--no-self-upgrade")
+	}
+	return append(append(args, "--ignore"), ignored...)
+}
+
 // APKUpdateArgs refreshes the indexes, waiting for a concurrent apk like a real upgrade does.
 func APKUpdateArgs() []string {
 	return []string{"update", "--wait", APKLockWaitSeconds}

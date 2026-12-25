@@ -775,6 +775,18 @@ CREATE TABLE IF NOT EXISTS patch_policy_exclusions (
     updated_at TIMESTAMP(3) NOT NULL
 );
 
+-- package_exclusions
+CREATE TABLE IF NOT EXISTS package_exclusions (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    patterns TEXT[] NOT NULL,
+    all_hosts BOOLEAN NOT NULL DEFAULT false,
+    host_ids TEXT[] NOT NULL DEFAULT '{}',
+    host_group_ids TEXT[] NOT NULL DEFAULT '{}',
+    created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- patch_runs
 CREATE TABLE IF NOT EXISTS patch_runs (
     id TEXT PRIMARY KEY,
@@ -804,7 +816,9 @@ CREATE TABLE IF NOT EXISTS patch_runs (
     windows_include_apps BOOLEAN,
     schedule_name TEXT,
     start_before TIMESTAMP(3),
-    reboot_if_needed BOOLEAN NOT NULL DEFAULT false
+    reboot_if_needed BOOLEAN NOT NULL DEFAULT false,
+    excluded_packages TEXT[] NOT NULL DEFAULT '{}',
+    include_excluded BOOLEAN NOT NULL DEFAULT false
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS patch_runs_one_active_per_host

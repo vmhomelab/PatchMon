@@ -12,6 +12,7 @@ import {
 	History,
 	LayoutDashboard,
 	ListChecks,
+	PackageX,
 	PlayCircle,
 	Plus,
 	RefreshCw,
@@ -36,6 +37,7 @@ import {
 import { CompactPackageSummary } from "../components/PackageListDisplay";
 import { PatchRunStatusBadge } from "../components/PatchRunStatusBadge";
 import PatchWizard from "../components/PatchWizard";
+import ExclusionsTab from "../components/patching/ExclusionsTab";
 import SchedulesTab from "../components/patching/SchedulesTab";
 import ScriptsTab from "../components/patching/ScriptsTab";
 import {
@@ -64,6 +66,7 @@ const PATCHING_TABS = [
 	{ id: "runs", label: "Runs & History", icon: History },
 	{ id: "schedules", label: "Schedules", icon: CalendarClock },
 	{ id: "policies", label: "Policies", icon: Shield },
+	{ id: "exclusions", label: "Exclusions", icon: PackageX },
 	{ id: "scripts", label: "Scripts", icon: SquareTerminal },
 ];
 
@@ -81,9 +84,7 @@ const Patching = () => {
 	const { hasModule } = useAuth();
 	const policiesLocked = !hasModule("patching_policies");
 	const urlTab = searchParams.get("tab");
-	const initialTab = ["runs", "schedules", "policies", "scripts"].includes(
-		urlTab,
-	)
+	const initialTab = PATCHING_TABS.some((tab) => tab.id === urlTab)
 		? urlTab
 		: "overview";
 	const initialStatus = searchParams.get("status") || "";
@@ -93,10 +94,7 @@ const Patching = () => {
 	useTabParam(activeTab);
 
 	useEffect(() => {
-		if (
-			urlTab &&
-			["overview", "runs", "schedules", "policies", "scripts"].includes(urlTab)
-		) {
+		if (PATCHING_TABS.some((tab) => tab.id === urlTab)) {
 			setActiveTab(urlTab);
 		}
 	}, [urlTab]);
@@ -555,6 +553,7 @@ const Patching = () => {
 				) : (
 					<PoliciesTab />
 				))}
+			{activeTab === "exclusions" && <ExclusionsTab />}
 			{activeTab === "scripts" && <ScriptsTab />}
 
 			{/* Flow 7: Approve wizard - single-row Approve/Skip & Patch and

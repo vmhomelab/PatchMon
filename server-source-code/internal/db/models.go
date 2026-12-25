@@ -530,6 +530,17 @@ type Package struct {
 	UpdatedAt     pgtype.Timestamp `json:"updated_at"`
 }
 
+type PackageExclusion struct {
+	ID           string           `json:"id"`
+	Name         string           `json:"name"`
+	Patterns     []string         `json:"patterns"`
+	AllHosts     bool             `json:"all_hosts"`
+	HostIds      []string         `json:"host_ids"`
+	HostGroupIds []string         `json:"host_group_ids"`
+	CreatedAt    pgtype.Timestamp `json:"created_at"`
+	UpdatedAt    pgtype.Timestamp `json:"updated_at"`
+}
+
 type PatchPolicy struct {
 	ID             string           `json:"id"`
 	Name           string           `json:"name"`
@@ -588,6 +599,8 @@ type PatchRun struct {
 	ScheduleName          *string          `json:"schedule_name"`
 	StartBefore           pgtype.Timestamp `json:"start_before"`
 	RebootIfNeeded        bool             `json:"reboot_if_needed"`
+	ExcludedPackages      []string         `json:"excluded_packages"`
+	IncludeExcluded       bool             `json:"include_excluded"`
 }
 
 type PatchRunItem struct {

@@ -48,6 +48,7 @@ vi.mock("../../utils/patchingApi", () => ({
 		getScriptSets: vi.fn(async () => [
 			{ id: "set1", name: "Backup", has_unix: true, has_windows: true },
 		]),
+		getExclusions: vi.fn(async () => []),
 	},
 	pollDryRunUntilDone: vi.fn(),
 	STILL_RUNNING_MESSAGE: "Validation is still running on the host.",
@@ -1339,5 +1340,56 @@ describe("PatchWizard scripts", () => {
 		expect(
 			screen.queryByLabelText("Scripts before and after patching"),
 		).toBeNull();
+	});
+});
+
+describe("PatchWizard excluded packages", () => {
+	const LABEL = "Update these packages anyway";
+	const openWizard = (packageNames) => {
+		patchingAPI.trigger.mockResolvedValue({ patch_run_id: "r1" });
+		renderWizard(HOSTS.slice(0, 1), {
+			initialStep: 0,
+			patchType: "patch_package",
+			packageNames,
+		});
+	};
+	const submit = async () => {
+		for (
+			let next;
+			(next = screen.queryByRole("button", {
+				name: /^(Next|Skip validation)$/,
+			}));
+		) {
+			await clickAndSettle(next);
+		}
+		await clickAndSettle(confirmButton());
+		await waitFor(() => expect(patchingAPI.trigger).toHaveBeenCalled());
+		return patchingAPI.trigger.mock.calls.at(-1)[4];
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		patchingAPI.getPreviewRun.mockResolvedValue({});
+		patchingAPI.getExclusions.mockResolvedValue([
+			{ id: "rule1", patterns: ["postgresql*"] },
+		]);
+	});
+
+	it("leaves excluded packages out unless the user decides otherwise", async () => {
+		openWizard(["postgresql-16", "vim"]);
+		expect(await screen.findByLabelText(new RegExp(LABEL))).not.toBeChecked();
+		expect(await submit()).not.toHaveProperty("include_excluded");
+	});
+
+	it("updates them when the user chooses to", async () => {
+		openWizard(["postgresql-16", "vim"]);
+		fireEvent.click(await screen.findByLabelText(new RegExp(LABEL)));
+		expect(await submit()).toHaveProperty("include_excluded", true);
+	});
+
+	it("does not ask when no selected package is excluded", async () => {
+		openWizard(["vim"]);
+		await act(async () => {});
+		expect(screen.queryByLabelText(new RegExp(LABEL))).toBeNull();
 	});
 });

@@ -879,15 +879,31 @@ func (h *RunPatchHandler) ProcessTask(ctx context.Context, t *asynq.Task) error 
 			return nil
 		}
 	}
-	message := buildRunPatchMessage(p, run, windows, pending)
-	if !p.DryRun {
-		hasScripts, err := h.patchRuns.HasScripts(ctx, p.PatchRunID)
+	var excluded []string
+	if !windows {
+		excluded, err = h.leaveOutExcluded(ctx, &p, run.IncludeExcluded)
+		if errors.Is(err, store.ErrOnlyExcludedPackages) {
+			h.log.Info("run_patch: only excluded packages selected, marked failed", "api_id", p.ApiID, "patch_run_id", p.PatchRunID)
+			return h.patchRuns.FailRun(ctx, p.PatchRunID, "Every selected package is excluded from updates on this host, so nothing was installed. See Patching, Exclusions.")
+		}
 		if err != nil {
 			return err
 		}
-		if hasScripts {
-			message["type"] = runPatchWithScriptsMessage
+	}
+	message := buildRunPatchMessage(p, run, windows, pending)
+	hasScripts := false
+	if !p.DryRun {
+		if hasScripts, err = h.patchRuns.HasScripts(ctx, p.PatchRunID); err != nil {
+			return err
 		}
+	}
+	switch {
+	case len(excluded) > 0:
+		message["type"] = runPatchExcludingMessage
+		message["exclude_packages"] = excluded
+		message["with_scripts"] = hasScripts
+	case hasScripts:
+		message["type"] = runPatchWithScriptsMessage
 	}
 	msg, err := json.Marshal(message)
 	if err != nil {
@@ -936,6 +952,35 @@ func splitDispatchableItems(items []db.PatchRunItem) (valid []db.PatchRunItem, i
 // runPatchWithScriptsMessage starts a run whose scripts the agent has to fetch. Agents that do
 // not know scripts must not mistake it for a normal run and patch without the script before it.
 const runPatchWithScriptsMessage = "run_patch_with_scripts"
+
+// runPatchExcludingMessage starts a run that must leave packages out. Older agents must not
+// mistake it for a normal run and update those packages.
+const runPatchExcludingMessage = "run_patch_excluding"
+
+// leaveOutExcluded looks up what the host must not update, records it on the run and drops it
+// from the selected packages, unless the user chose to update those anyway.
+func (h *RunPatchHandler) leaveOutExcluded(ctx context.Context, p *RunPatchPayload, includeSelected bool) ([]string, error) {
+	excluded, err := h.patchRuns.ExcludedPackages(ctx, p.HostID)
+	if err != nil || len(excluded) == 0 {
+		return nil, err
+	}
+	if err := h.patchRuns.SetExcludedPackages(ctx, p.PatchRunID, excluded); err != nil {
+		return nil, err
+	}
+	if includeSelected || p.PatchType != "patch_package" {
+		return excluded, nil
+	}
+	names := p.PackageNames
+	if len(names) == 0 && p.PackageName != nil {
+		names = []string{*p.PackageName}
+	}
+	kept, err := store.WithoutExcluded(excluded, names)
+	if err != nil {
+		return nil, err
+	}
+	p.PackageName, p.PackageNames = nil, kept
+	return excluded, nil
+}
 
 type runPatchTarget struct {
 	Kind string `json:"kind"`

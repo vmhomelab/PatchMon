@@ -2203,6 +2203,25 @@ Viewing schedules needs `can_view_hosts`, changing and starting them needs `can_
 
 ---
 
+### Excluding Packages from Updates {#package-exclusions}
+
+An exclusion keeps Linux packages at their installed version, for example `postgresql*` or `docker-ce` on the hosts of one group. Open **Patching → Exclusions** and click **Create exclusion**. Enter one package per line; `*` stands for any characters. An exclusion applies to host groups, single hosts, or all Linux hosts. If several apply to a host, all of them count.
+
+Exclusions apply to every patch run, whether a user or a schedule starts it. They are looked up when the run is sent to the host, so a change also applies to runs that are still waiting.
+
+- **To update an excluded package anyway**, select it on the Packages page and tick **Update these packages anyway** in the first step of the wizard. Without that, it is left out. Over the API, send `include_excluded: true`.
+- **Packages that need a newer version of an excluded one** are skipped as well. On openSUSE Tumbleweed, **Patch all** fails in that case and installs nothing; exclude those packages too.
+- **Excluded packages are still listed as outdated**, also when they have security updates.
+- Nothing is changed permanently on the host. Updates that someone or something else starts there, such as `unattended-upgrades`, are not affected.
+- **An agent that is too old** does not start the run, and the run fails after a few minutes. Update the agent first.
+- **FreeBSD, and Patch all on Univention Corporate Server**, cannot leave packages out. If an excluded package is installed there, the run fails and nothing is installed.
+- Arch Linux does not support partial upgrades, so excluding packages there is at your own risk.
+- For Windows updates, use **Do not install this update again** on the host instead.
+
+Viewing exclusions needs `can_view_hosts`, changing them needs `can_manage_patching`.
+
+---
+
 ### Scripts Before and After Patching {#patch-scripts}
 
 PatchMon can run a script on a host right before it installs updates and another one right after, for example a backup first and a check of the services afterwards. Create the scripts under **Patching → Scripts**, then choose them in the first step of the patch wizard or in a [recurring schedule](#recurring-patch-schedules).

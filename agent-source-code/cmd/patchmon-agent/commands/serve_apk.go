@@ -15,14 +15,17 @@ import (
 
 // apkPatchIO is what an apk patch run needs from runPatch, kept narrow so tests can fake apk.
 type apkPatchIO struct {
-	run       func(args ...string) (string, error)
+	run func(args ...string) (string, error)
+	// probe runs apk without showing its output, which the server would take for the plan.
+	probe     func(args ...string) (string, error)
 	note      func(msg string)
 	inventory func() (packages.APKInventory, error)
+	exclude   patchExclusions
 }
 
 // runPatchAPK holds the in-process apk slot for the whole run, so a report collected
 // meanwhile does not start its own apk update against the database lock.
-func runPatchAPK(ctx context.Context, sink *streamSink, env []string, patchType string, packageNames []string, dryRun bool) error {
+func runPatchAPK(ctx context.Context, sink *streamSink, env []string, patchType string, packageNames []string, dryRun bool, exclude patchExclusions) error {
 	if patchType != "patch_all" && len(packageNames) == 0 {
 		return errors.New("package_names required for patch_package")
 	}
@@ -41,12 +44,16 @@ func runPatchAPK(ctx context.Context, sink *streamSink, env []string, patchType 
 			sink.Flush()
 			return runStreamingPatchStep(ctx, sink, env, "apk", args...)
 		},
+		probe: func(args ...string) (string, error) {
+			return captureStep(ctx, env, "apk", args...)
+		},
 		note: func(msg string) {
 			sink.WriteString("[patchmon] " + msg + "\n")
 		},
 		inventory: func() (packages.APKInventory, error) {
 			return packages.LoadAPKInventory(ctx)
 		},
+		exclude: exclude,
 	}, patchType, packageNames, dryRun)
 	if err != nil {
 		logger.WithField("error", logutil.Sanitize(err.Error())).Warn("apk patch run failed")
@@ -76,18 +83,30 @@ func runAPKPatch(io apkPatchIO, patchType string, packageNames []string, dryRun 
 	if len(conflicts) > 0 {
 		return errors.New(packages.APKConflictMessage(conflicts[0]))
 	}
+	expand := func(names []string) []string {
+		return slices.DeleteFunc(inv.ExpandTargets(names, holds), func(n string) bool {
+			return !validAptPackagePattern.MatchString(n) || slices.Contains(io.exclude.names, n)
+		})
+	}
+	if targets != nil && io.exclude.active() {
+		targets, err = io.exclude.possibleTargets(targets, io.note, func(names []string) bool {
+			out, err := io.probe(packages.APKUpgradeArgs(true, expand(names))...)
+			return err == nil && len(io.exclude.touchedBy(packages.ParseAPKPlan(out))) == 0
+		})
+		if err != nil {
+			return err
+		}
+	}
 	upgradeTargets := targets
 	if targets != nil {
-		upgradeTargets = slices.DeleteFunc(inv.ExpandTargets(targets, holds), func(n string) bool {
-			return !validAptPackagePattern.MatchString(n)
-		})
+		upgradeTargets = expand(targets)
 	}
 
 	plan, err := apkSimulate(io, upgradeTargets, false)
 	if err != nil {
 		return err
 	}
-	if plan.Unreliable {
+	if plan.Unreliable && !slices.Contains(io.exclude.names, "apk-tools") {
 		preArgs := packages.APKPreupgradeArgs(inv.Major)
 		switch {
 		case dryRun:
@@ -112,6 +131,9 @@ func runAPKPatch(io apkPatchIO, patchType string, packageNames []string, dryRun 
 		}
 	}
 
+	if touched := io.exclude.touchedBy(plan); len(touched) > 0 {
+		return fmt.Errorf("apk would change %s although it is excluded from updates, so the plan was not applied", strings.Join(touched, ", "))
+	}
 	if refused := plan.Refused(inv.WorldNames); len(refused) > 0 {
 		return apkRefusalError(refused)
 	}
@@ -135,10 +157,22 @@ func runAPKPatch(io apkPatchIO, patchType string, packageNames []string, dryRun 
 	if dryRun {
 		return nil
 	}
-	if out, err := io.run(packages.APKUpgradeArgs(false, upgradeTargets)...); err != nil {
+	if out, err := io.run(io.upgradeArgs(false, upgradeTargets)...); err != nil {
 		return apkStepError("apk upgrade", out, err)
 	}
 	return nil
+}
+
+func (io apkPatchIO) upgradeArgs(simulate bool, targets []string) []string {
+	if targets == nil && io.exclude.active() {
+		return packages.APKUpgradeArgsIgnoring(simulate, io.exclude.names)
+	}
+	return packages.APKUpgradeArgs(simulate, targets)
+}
+
+func (x patchExclusions) touchedBy(plan packages.APKPlan) []string {
+	planned := plan.Names()
+	return slices.DeleteFunc(slices.Clone(x.names), func(n string) bool { return !planned[n] })
 }
 
 func apkRefusalError(refused []packages.APKPlanStep) error {
@@ -168,7 +202,7 @@ func apkRefusalError(refused []packages.APKPlanStep) error {
 }
 
 func apkSimulate(io apkPatchIO, targets []string, preupgraded bool) (packages.APKPlan, error) {
-	out, err := io.run(packages.APKUpgradeArgs(true, targets)...)
+	out, err := io.run(io.upgradeArgs(true, targets)...)
 	if err == nil && dryRunOutputIndicatesError(out) {
 		err = errors.New("apk reported an error")
 	}

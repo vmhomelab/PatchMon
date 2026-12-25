@@ -189,6 +189,7 @@ type Querier interface {
 	CreateNotificationDestination(ctx context.Context, arg CreateNotificationDestinationParams) (NotificationDestination, error)
 	CreateNotificationRoute(ctx context.Context, arg CreateNotificationRouteParams) (NotificationRoute, error)
 	CreateOidcUser(ctx context.Context, arg CreateOidcUserParams) error
+	CreatePackageExclusion(ctx context.Context, arg CreatePackageExclusionParams) (PackageExclusion, error)
 	CreatePatchPolicy(ctx context.Context, arg CreatePatchPolicyParams) error
 	CreatePatchPolicyAssignment(ctx context.Context, arg CreatePatchPolicyAssignmentParams) error
 	CreatePatchPolicyExclusion(ctx context.Context, arg CreatePatchPolicyExclusionParams) error
@@ -233,6 +234,7 @@ type Querier interface {
 	// decide whether to keep looping.
 	DeleteOldUpdateHistoryBatch(ctx context.Context, arg DeleteOldUpdateHistoryBatchParams) (int64, error)
 	DeleteOldestTfaRememberSession(ctx context.Context, userID string) error
+	DeletePackageExclusion(ctx context.Context, id string) (int64, error)
 	DeletePackagesByIDs(ctx context.Context, dollar_1 []string) error
 	DeletePatchPolicy(ctx context.Context, id string) error
 	DeletePatchPolicyAssignment(ctx context.Context, id string) error
@@ -261,6 +263,9 @@ type Querier interface {
 	EnableContainerAutoUpdate(ctx context.Context, arg EnableContainerAutoUpdateParams) error
 	ExistsByUsernameOrEmail(ctx context.Context, arg ExistsByUsernameOrEmailParams) (bool, error)
 	ExistsPatchPolicyExclusion(ctx context.Context, arg ExistsPatchPolicyExclusionParams) (bool, error)
+	// An agent reports the start of a run at once. One that never does is too old to know
+	// exclusions, and it has ignored the whole run.
+	FailPatchRunsIgnoredForExclusions(ctx context.Context, errorMessage string) ([]FailPatchRunsIgnoredForExclusionsRow, error)
 	FailPendingHostCommand(ctx context.Context, arg FailPendingHostCommandParams) (int64, error)
 	// An agent picks a command up within seconds and always reports within its time limit, so a
 	// command past either deadline was lost, for example because the host restarted.
@@ -426,6 +431,7 @@ type Querier interface {
 	GetOSDistributionByTypeAndVersion(ctx context.Context) ([]GetOSDistributionByTypeAndVersionRow, error)
 	GetPackageByID(ctx context.Context, id string) (Package, error)
 	GetPackageByName(ctx context.Context, name string) (Package, error)
+	GetPackageExclusion(ctx context.Context, id string) (PackageExclusion, error)
 	// Off-fast-path resolver for names BulkUpsertPackages could not return (see
 	// the concurrency note there). Issued as its own statement so it reads at a
 	// fresh snapshot and observes rows committed by concurrent reports. Takes no
@@ -547,6 +553,7 @@ type Querier interface {
 	ListDockerHostAPIIDs(ctx context.Context) ([]ListDockerHostAPIIDsRow, error)
 	ListDockerHostsPaginated(ctx context.Context, arg ListDockerHostsPaginatedParams) ([]ListDockerHostsPaginatedRow, error)
 	ListDockerImageChecksByHost(ctx context.Context, hostID string) ([]ListDockerImageChecksByHostRow, error)
+	ListExcludedPackagesForHost(ctx context.Context, hostID string) ([]string, error)
 	ListExistingHostApiIDs(ctx context.Context, dollar_1 []string) ([]string, error)
 	ListHostBlockedUpdates(ctx context.Context, hostID string) ([]ListHostBlockedUpdatesRow, error)
 	ListHostCommands(ctx context.Context, arg ListHostCommandsParams) ([]ListHostCommandsRow, error)
@@ -570,6 +577,7 @@ type Querier interface {
 	ListOrphanedImages(ctx context.Context) ([]ListOrphanedImagesRow, error)
 	ListOrphanedPackages(ctx context.Context) ([]ListOrphanedPackagesRow, error)
 	ListOrphanedRepositories(ctx context.Context) ([]ListOrphanedRepositoriesRow, error)
+	ListPackageExclusions(ctx context.Context) ([]PackageExclusion, error)
 	ListPackageIDsByNames(ctx context.Context, names []string) ([]ListPackageIDsByNamesRow, error)
 	// patch_policies
 	ListPatchPolicies(ctx context.Context) ([]PatchPolicy, error)
@@ -658,6 +666,7 @@ type Querier interface {
 	SetHostAwaitingPostPatchReport(ctx context.Context, arg SetHostAwaitingPostPatchReportParams) error
 	SetHostPatchRebootPending(ctx context.Context, arg SetHostPatchRebootPendingParams) error
 	SetNewsletterSubscribed(ctx context.Context, id string) error
+	SetPatchRunExcludedPackages(ctx context.Context, arg SetPatchRunExcludedPackagesParams) error
 	SetPatchRunPolicySnapshot(ctx context.Context, arg SetPatchRunPolicySnapshotParams) error
 	SetPatchRunRebootRequired(ctx context.Context, arg SetPatchRunRebootRequiredParams) error
 	SetPatchScheduleResult(ctx context.Context, arg SetPatchScheduleResultParams) error
@@ -707,6 +716,7 @@ type Querier interface {
 	UpdateLastLogin(ctx context.Context, arg UpdateLastLoginParams) error
 	UpdateNotificationDestination(ctx context.Context, arg UpdateNotificationDestinationParams) (NotificationDestination, error)
 	UpdateNotificationRoute(ctx context.Context, arg UpdateNotificationRouteParams) (NotificationRoute, error)
+	UpdatePackageExclusion(ctx context.Context, arg UpdatePackageExclusionParams) (PackageExclusion, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
 	UpdatePatchPolicy(ctx context.Context, arg UpdatePatchPolicyParams) error
 	// Terminal cancelled state set by the agent's late "cancelled" stage report.
