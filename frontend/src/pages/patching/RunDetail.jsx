@@ -18,6 +18,7 @@ import {
 
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import ServicesDownBanner from "../../components/host/ServicesDownBanner";
 import {
 	PackageListDisplay,
 	PackageNameList,
@@ -804,6 +805,8 @@ const RunDetail = () => {
 					)}
 
 					<RunSnapshotCard run={run} />
+
+					<ServicesDownBanner hostId={run.host_id} patchRunId={run.id} />
 
 					<RunItemsCard items={run.items} />
 

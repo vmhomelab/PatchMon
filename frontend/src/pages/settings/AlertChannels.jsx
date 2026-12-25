@@ -80,6 +80,11 @@ const EVENT_TYPES = [
 	},
 	{ value: "host_disk_usage_exceeded", label: "Low disk space" },
 	{ value: "host_disk_usage_resolved", label: "Disk space recovered" },
+	{
+		value: "host_services_down",
+		label: "Services down after patching or restart",
+	},
+	{ value: "host_services_recovered", label: "Services recovered" },
 	{ value: "user_login", label: "User login" },
 	{ value: "user_login_failed", label: "Failed login attempt" },
 	{ value: "account_locked", label: "Account locked" },

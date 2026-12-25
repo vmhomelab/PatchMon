@@ -520,6 +520,25 @@ func (c *Client) SendPatchScriptOutput(ctx context.Context, patchRunID, phase st
 	return c.postPatchJSON(ctx, url, out, "patch script output")
 }
 
+// SendServiceReport tells the server which services stopped running after patching or a restart.
+// A server that does not know the report yet is not an error.
+func (c *Client) SendServiceReport(ctx context.Context, report models.ServiceReport) error {
+	resp, err := c.client.R().
+		SetContext(ctx).
+		SetHeader("Content-Type", "application/json").
+		SetHeader("X-API-ID", c.credentials.APIID).
+		SetHeader("X-API-KEY", c.credentials.APIKey).
+		SetBody(report).
+		Post(fmt.Sprintf("%s/api/%s/hosts/services", c.config.PatchmonServer, c.config.APIVersion))
+	if err != nil {
+		return fmt.Errorf("service report request failed: %w", err)
+	}
+	if code := resp.StatusCode(); code != http.StatusOK && code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		return fmt.Errorf("service report request failed with status %d: %s", code, truncateResponse(resp.String(), 200))
+	}
+	return nil
+}
+
 func (c *Client) postPatchJSON(ctx context.Context, url string, body interface{}, what string) error {
 	resp, err := c.client.R().
 		SetContext(ctx).

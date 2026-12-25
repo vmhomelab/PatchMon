@@ -2483,6 +2483,26 @@ Create a `Delayed 30min` policy with `patch_delay_type=delayed`, `delay_minutes=
 
 ---
 
+### Service Check After Patching and Restarts {#service-check}
+
+The agent compares the services that ran before with those that run afterwards, and PatchMon warns you when one is missing. There is nothing to set up. It covers systemd, OpenRC (Alpine), FreeBSD rc scripts and Windows services, and needs an up-to-date agent.
+
+**After a patch run**, whether started by hand or by a schedule, services get up to a minute to come back. The result is at the end of the run's output. A missing service does not turn the run into a failed one, because the updates are installed. Dry runs are not checked.
+
+**After a restart of the host**, also one that was not started from PatchMon, services get up to 5 minutes, on Windows 10. The comparison uses the services that ran when the agent last looked: right before a restart from PatchMon, otherwise at the last regular check-in.
+
+Missing services appear on the host's page, on the page of the patch run, and as one alert per host (`host_services_down`). The agent looks again every minute. Once a service runs again it leaves the list, and when none is left the alert is resolved. **Dismiss** hides a service that is meant to stay off until it goes down again.
+
+| State | Meaning |
+|-------|---------|
+| **Failed** | The service crashed or could not start |
+| **Keeps restarting** | It crashes after every start, or has not finished starting |
+| **Stopped** | It ended or was never started |
+| **Stopped, not set to start with the host** | It had been started by hand, or the update switched off its automatic start |
+| **No longer installed** | The update removed it |
+
+Not reported are services that were down before, jobs and helpers that end on their own, and services someone disabled, masked or removed before restarting the host. A service that systemd starts on demand through a socket, such as `docker.service` through `docker.socket`, is only reported when it has failed. On Windows, only services with the start type Automatic are checked.
+
 ## Chapter 11: Patch History and Live Logs {#patch-history-and-live-logs}
 
 The **Runs & History** tab on the Patching page is where every past and pending patch run lives. This page covers how to read the history table, filter and search it, select runs for bulk actions, and work with the live log stream on the Run Detail page.
@@ -3972,6 +3992,8 @@ The following alert types fire from the server code in 2.0. Each can be individu
 | `host_pending_updates_resolved` | security | Pending updates count drops below threshold again |
 | `host_disk_usage_exceeded` | host | A volume on a host is fuller than the configured threshold (default 90%). On by default and shown in **Reporting**. Displayed as **Low Disk Space** |
 | `host_disk_usage_resolved` | host | No volume on the host is above the threshold any more. Displayed as **Disk Space Recovered** |
+| `host_services_down` | host | A service that ran before patching or a restart does not run afterwards (see [Service Check](#service-check)). On by default and shown in **Reporting**. Displayed as **Services Down** |
+| `host_services_recovered` | host | All those services run again. Displayed as **Services Recovered** |
 | `server_update` | system | A newer PatchMon server version is detected via the DNS version check |
 | `agent_update` | system | A newer agent version is released |
 | `patch_run_started` | patching | A patch run begins |

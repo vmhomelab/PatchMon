@@ -218,6 +218,7 @@ type Querier interface {
 	DeleteHostPackagesByHostID(ctx context.Context, hostID string) error
 	DeleteHostPackagesExceptWindowsUpdates(ctx context.Context, hostID string) error
 	DeleteHostRepositoriesByHostID(ctx context.Context, hostID string) error
+	DeleteHostServiceIssuesExcept(ctx context.Context, arg DeleteHostServiceIssuesExceptParams) (int64, error)
 	DeleteHostVM(ctx context.Context, hostID string) (int64, error)
 	DeleteHostsByIDs(ctx context.Context, dollar_1 []string) error
 	DeleteHypervisor(ctx context.Context, id string) (int64, error)
@@ -265,6 +266,7 @@ type Querier interface {
 	DisableContainerAutoUpdate(ctx context.Context, arg DisableContainerAutoUpdateParams) error
 	DisableTfa(ctx context.Context, id string) error
 	DismissHostIdentityConflict(ctx context.Context, id string) (int64, error)
+	DismissHostServiceIssues(ctx context.Context, arg DismissHostServiceIssuesParams) ([]string, error)
 	EnableContainerAutoUpdate(ctx context.Context, arg EnableContainerAutoUpdateParams) error
 	ExistsByUsernameOrEmail(ctx context.Context, arg ExistsByUsernameOrEmailParams) (bool, error)
 	ExistsPatchPolicyExclusion(ctx context.Context, arg ExistsPatchPolicyExclusionParams) (bool, error)
@@ -573,6 +575,7 @@ type Querier interface {
 	ListHostGroups(ctx context.Context) ([]HostGroup, error)
 	ListHostGroupsWithHostCount(ctx context.Context) ([]ListHostGroupsWithHostCountRow, error)
 	ListHostOptions(ctx context.Context, arg ListHostOptionsParams) ([]ListHostOptionsRow, error)
+	ListHostServiceIssues(ctx context.Context, hostID string) ([]HostServiceIssue, error)
 	ListHosts(ctx context.Context) ([]Host, error)
 	ListHostsForComplianceDashboard(ctx context.Context) ([]ListHostsForComplianceDashboardRow, error)
 	ListHostsForPackage(ctx context.Context, arg ListHostsForPackageParams) ([]ListHostsForPackageRow, error)
@@ -640,7 +643,9 @@ type Querier interface {
 	ListVMSnapshotsToTend(ctx context.Context, now pgtype.Timestamp) ([]VmSnapshot, error)
 	ListVolumes(ctx context.Context, arg ListVolumesParams) ([]DockerVolume, error)
 	LockAdminSet(ctx context.Context) error
+	LockHostForServiceIssues(ctx context.Context, id string) (string, error)
 	LockPatchRunStatus(ctx context.Context, arg LockPatchRunStatusParams) (LockPatchRunStatusRow, error)
+	MarkHostServiceIssuesNotified(ctx context.Context, arg MarkHostServiceIssuesNotifiedParams) error
 	// User-initiated cancel from StopRun. Deliberately does NOT touch shell_output
 	// so progress chunks the agent appended between our read and write are preserved.
 	// Same status guard as UpdatePatchRunCancelled.
@@ -822,6 +827,8 @@ type Querier interface {
 	UpsertDockerImageCheck(ctx context.Context, arg UpsertDockerImageCheckParams) error
 	UpsertDockerNetwork(ctx context.Context, arg UpsertDockerNetworkParams) error
 	UpsertDockerVolume(ctx context.Context, arg UpsertDockerVolumeParams) error
+	// A service that went down again counts as new: it is reported even if the last time was dismissed.
+	UpsertHostServiceIssue(ctx context.Context, arg UpsertHostServiceIssueParams) error
 	UpsertPatchRunItemsFromAgent(ctx context.Context, arg UpsertPatchRunItemsFromAgentParams) error
 	UpsertPendingConfig(ctx context.Context, arg UpsertPendingConfigParams) error
 	// Replaces the previous GetRepositoryByURLDistComponents + InsertRepository

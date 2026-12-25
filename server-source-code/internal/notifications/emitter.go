@@ -54,6 +54,8 @@ type Event struct {
 	ReferenceID   string
 	Metadata      map[string]interface{}
 	ObservedAt    time.Time
+	// DedupKey tells apart two events of one type about one reference within a short time.
+	DedupKey string
 }
 
 // EmitForAlert dispatches alert notifications via matching routes.
@@ -423,6 +425,9 @@ func intFromInterface(v interface{}) int {
 func fingerprint(ev Event, destinationID, recoveryGen string) string {
 	bucket := time.Now().Unix() / 120
 	raw := fmt.Sprintf("%s|%s|%s|%d", ev.Type, ev.ReferenceID, destinationID, bucket)
+	if ev.DedupKey != "" {
+		raw += "|" + ev.DedupKey
+	}
 	if recoveryGen != "" {
 		raw += "|" + recoveryGen
 	}
@@ -479,6 +484,7 @@ var cancelPairs = map[string]string{
 	"host_security_updates_resolved": "host_security_updates_exceeded",
 	"host_pending_updates_resolved":  "host_pending_updates_exceeded",
 	"host_disk_usage_resolved":       "host_disk_usage_exceeded",
+	"host_services_recovered":        "host_services_down",
 }
 
 const pendingGrace = 24 * time.Hour

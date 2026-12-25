@@ -55,6 +55,7 @@ import {
 	HostIdentityBanners,
 } from "../components/host/HostIdentity";
 import RebootHostModal from "../components/host/RebootHostModal";
+import ServicesDownBanner from "../components/host/ServicesDownBanner";
 import InlineEdit from "../components/InlineEdit";
 import InlineMultiGroupEdit from "../components/InlineMultiGroupEdit";
 import { PackageListDisplay } from "../components/PackageListDisplay";
@@ -2067,6 +2068,8 @@ const HostDetail = () => {
 				canManage={canManageHosts()}
 				onRegenerateCredentials={() => setShowCredentialsModal(true)}
 			/>
+
+			<ServicesDownBanner hostId={host.id} canManage={canManageHosts()} />
 
 			{/* Package Statistics Cards */}
 			<div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

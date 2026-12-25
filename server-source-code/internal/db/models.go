@@ -454,6 +454,18 @@ type HostRepository struct {
 	LastChecked  pgtype.Timestamp `json:"last_checked"`
 }
 
+type HostServiceIssue struct {
+	HostID      string           `json:"host_id"`
+	Name        string           `json:"name"`
+	DisplayName string           `json:"display_name"`
+	State       string           `json:"state"`
+	Trigger     string           `json:"trigger"`
+	PatchRunID  *string          `json:"patch_run_id"`
+	DetectedAt  pgtype.Timestamp `json:"detected_at"`
+	NotifiedAt  pgtype.Timestamp `json:"notified_at"`
+	DismissedAt pgtype.Timestamp `json:"dismissed_at"`
+}
+
 type HostVm struct {
 	HostID       string           `json:"host_id"`
 	HypervisorID string           `json:"hypervisor_id"`

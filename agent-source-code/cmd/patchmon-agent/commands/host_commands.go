@@ -186,6 +186,7 @@ func executeHostCommand(ctx context.Context, cmd models.HostCommand, do hostComm
 			err = errPatchRunActive
 			break
 		}
+		rememberServices(ctx)
 		delay := max(time.Duration(cmd.DelaySeconds)*time.Second, minRestartDelay)
 		if err = do.restart(ctx, delay, log); err == nil {
 			log(fmt.Sprintf("The host restarts in %d seconds.\n", int(delay/time.Second)))

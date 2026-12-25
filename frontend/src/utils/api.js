@@ -180,6 +180,9 @@ export const adminHostsAPI = {
 		api.post(`/hosts/${hostId}/regenerate-credentials`),
 	dismissIdentityConflict: (hostId) =>
 		api.post(`/hosts/${hostId}/identity-conflict/dismiss`),
+	servicesDown: (hostId) => api.get(`/hosts/${hostId}/services-down`),
+	dismissServiceDown: (hostId, name) =>
+		api.post(`/hosts/${hostId}/services-down/dismiss`, { name }),
 	updateGroup: (hostId, hostGroupId) =>
 		api.put(`/hosts/${hostId}/group`, { hostGroupId }),
 	updateGroups: (hostId, groupIds) =>

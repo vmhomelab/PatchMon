@@ -358,6 +358,7 @@ func runServiceLoop(stopCh <-chan struct{}) error {
 	// Start integration monitoring (Docker real-time events, etc.)
 	startIntegrationMonitoring(ctx, dockerEvents)
 	startDockerImageChecks(ctx)
+	startServiceWatcher(ctx)
 
 	// Report current integration status on startup (wait a moment for WebSocket)
 	go func() {
@@ -434,6 +435,7 @@ func runServiceLoop(stopCh <-chan struct{}) error {
 				if err := runCheckIn(ctx, shouldForceFullReport(tickCount)); err != nil {
 					logger.WithError(err).Warn("periodic check-in failed")
 				}
+				go rememberServices(ctx)
 			}
 		case m := <-messages:
 			switch m.kind {
@@ -2793,6 +2795,9 @@ func runPatch(patchRunID, patchType string, packageNames, excludePatterns []stri
 		sink.WriteString(exclude.note())
 	}
 
+	serviceCheck := beginServiceCheck(ctx, patchRunID, dryRun)
+	defer serviceCheck.Abort()
+
 	var scripts *patchScripts
 	if stepErr == nil && withScripts && !dryRun {
 		scripts, stepErr = startPatchScripts(stopCtx, httpClient, patchRunID, sink.WriteString)
@@ -2995,6 +3000,7 @@ func runPatch(patchRunID, patchType string, packageNames, excludePatterns []stri
 	sink.Flush()
 
 	_, wasStopped := patchRunStopped.LoadAndDelete(patchRunID)
+	serviceCheck.Finish(context.Background(), sink.WriteString)
 
 	// Append a short human-readable trailer so users watching the live
 	// terminal can tell at a glance that the run has finished instead of
@@ -3118,6 +3124,8 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 	apps := func() []models.Package {
 		return packages.NewWindowsManager(logger).UpdatableWingetApps()
 	}
+	serviceCheck := beginServiceCheck(userCtx, patchRunID, req.DryRun)
+	defer serviceCheck.Abort()
 	var scripts *patchScripts
 	var scriptErr error
 	if withScripts && !req.DryRun {
@@ -3137,6 +3145,7 @@ func runPatchWindows(patchRunID string, req packages.WindowsPatchRequest, parseE
 	}
 	addScriptError(&res, scriptErr, hooks.Stopped())
 	_, wasStopped := patchRunStopped.LoadAndDelete(patchRunID)
+	serviceCheck.Finish(context.Background(), sink.WriteString)
 
 	var stageErr error
 	if res.Stage == "failed" {

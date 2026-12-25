@@ -1268,7 +1268,7 @@ func (h *NotificationDeliverHandler) hasActiveMatchingAlert(ctx context.Context,
 				return true
 			}
 		}
-	case "host_security_updates_exceeded", "host_pending_updates_exceeded", "host_disk_usage_exceeded":
+	case "host_security_updates_exceeded", "host_pending_updates_exceeded", "host_disk_usage_exceeded", "host_services_down":
 		hostID := nocMetaStr(p.Metadata, "host_id")
 		if hostID == "" {
 			return false

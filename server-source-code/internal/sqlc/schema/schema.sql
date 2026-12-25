@@ -1117,3 +1117,17 @@ CREATE TABLE IF NOT EXISTS vm_snapshots (
 );
 
 CREATE INDEX IF NOT EXISTS idx_vm_snapshots_delete_after ON vm_snapshots (delete_after) WHERE delete_after IS NOT NULL;
+
+-- host_service_issues: services that ran before a patch run or restart and do not run now
+CREATE TABLE IF NOT EXISTS host_service_issues (
+    host_id TEXT NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL,
+    trigger TEXT NOT NULL,
+    patch_run_id TEXT REFERENCES patch_runs(id) ON DELETE SET NULL,
+    detected_at TIMESTAMP(3) NOT NULL,
+    notified_at TIMESTAMP(3),
+    dismissed_at TIMESTAMP(3),
+    PRIMARY KEY (host_id, name)
+);
