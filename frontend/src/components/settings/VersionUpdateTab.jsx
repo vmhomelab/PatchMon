@@ -56,6 +56,7 @@ const VersionUpdateTab = () => {
 				isUpdateAvailable: data.isUpdateAvailable,
 				last_update_check: data.lastUpdateCheck || data.last_update_check,
 				latestRelease: data.latestRelease,
+				noRelease: data.noRelease || false,
 				checking: false,
 				error: null,
 			});
@@ -180,6 +181,20 @@ const VersionUpdateTab = () => {
 							{versionInfo.currentVersion}
 						</span>
 					</div>
+
+					{versionInfo.noRelease && (
+						<div className="bg-white dark:bg-secondary-800 rounded-lg p-4 border border-secondary-200 dark:border-secondary-600">
+							<div className="flex items-center gap-2 mb-2">
+								<Download className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+								<span className="text-sm font-medium text-secondary-700 dark:text-white">
+									Latest Release
+								</span>
+							</div>
+							<span className="text-sm text-secondary-600 dark:text-white">
+								No release has been published yet.
+							</span>
+						</div>
+					)}
 
 					{/* Latest Release */}
 					{versionInfo.latestRelease && (

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -73,12 +74,19 @@ func (h *AgentVersionHandler) GetVersionInfo(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Published release - refresh if stale or never checked.
+	noRelease := false
 	now := time.Now()
 	if h.upstreamVersion == "" || h.lastChecked == nil || now.Sub(*h.lastChecked) > 5*time.Minute {
-		if v, err := util.LatestReleaseVersion(ctx); err == nil {
+		v, err := util.LatestReleaseVersion(ctx)
+		switch {
+		case err == nil:
 			h.upstreamVersion = v
 			h.lastChecked = &now
-		} else {
+		case errors.Is(err, util.ErrNoRelease):
+			noRelease = true
+			h.upstreamVersion = ""
+			h.lastChecked = &now
+		default:
 			h.log.Warn("agent version: release lookup failed, falling back to bundled binary version", "error", err)
 		}
 	}
@@ -105,6 +113,8 @@ func (h *AgentVersionHandler) GetVersionInfo(w http.ResponseWriter, r *http.Requ
 	case h.upstreamVersion != "" && h.currentVersion == "":
 		hasUpdate = true
 		updateStatus = "no-agent"
+	case h.currentVersion != "" && noRelease:
+		updateStatus = "no-release"
 	case h.currentVersion != "" && h.upstreamVersion == "":
 		// "github-unavailable" is kept for wire compat with the shipped frontend
 		// bundle (AgentManagementTab.jsx keys on this exact string). It no longer
@@ -208,7 +218,12 @@ func (h *AgentVersionHandler) CheckForUpdates(w http.ResponseWriter, r *http.Req
 	v, err := util.LatestReleaseVersion(ctx)
 	now := time.Now()
 	if err != nil {
-		h.log.Warn("agent version: release lookup failed", "error", err)
+		if errors.Is(err, util.ErrNoRelease) {
+			h.upstreamVersion = ""
+			h.lastChecked = &now
+		} else {
+			h.log.Warn("agent version: release lookup failed", "error", err)
+		}
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"latestVersion":   h.currentVersion,
 			"upstreamVersion": h.upstreamVersion,

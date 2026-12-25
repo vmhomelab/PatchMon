@@ -2,10 +2,14 @@ package util
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
+
+// errAny stands for a failed lookup, which must not look like ErrNoRelease.
+var errAny = errors.New("any failure")
 
 func TestLatestRelease(t *testing.T) {
 	tests := []struct {
@@ -13,12 +17,13 @@ func TestLatestRelease(t *testing.T) {
 		status  int
 		body    string
 		want    string
-		wantErr bool
+		wantErr error
 	}{
-		{"highest version, not the newest push", 200, `{"results":[{"name":"dev"},{"name":"latest"},{"name":"2.2.9"},{"name":"2.10.0"},{"name":"2.11.0-dev.3"}]}`, "2.10.0", false},
-		{"only dev tags", 200, `{"results":[{"name":"dev"}]}`, "", true},
-		{"no image yet", 404, `{"message":"object not found"}`, "", true},
-		{"not JSON", 200, `<html>`, "", true},
+		{"highest version, not the newest push", 200, `{"results":[{"name":"dev"},{"name":"latest"},{"name":"2.2.9"},{"name":"2.10.0"},{"name":"2.11.0-dev.3"}]}`, "2.10.0", nil},
+		{"only dev tags", 200, `{"results":[{"name":"dev"}]}`, "", ErrNoRelease},
+		{"no image yet", 404, `{"message":"object not found"}`, "", ErrNoRelease},
+		{"not JSON", 200, `<html>`, "", errAny},
+		{"registry down", 503, ``, "", errAny},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -32,7 +37,8 @@ func TestLatestRelease(t *testing.T) {
 			c := &releaseChecker{url: srv.URL, client: srv.Client()}
 			for range 2 {
 				got, err := c.latest(context.Background())
-				if got != tt.want || (err != nil) != tt.wantErr {
+				if got != tt.want || (err != nil) != (tt.wantErr != nil) ||
+					errors.Is(err, ErrNoRelease) != errors.Is(tt.wantErr, ErrNoRelease) {
 					t.Fatalf("latest() = %q, %v; want %q, error %v", got, err, tt.want, tt.wantErr)
 				}
 			}

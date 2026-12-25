@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -26,7 +27,7 @@ func ProcessAgentUpdate(ctx context.Context, d *database.DB, agentsDir string, t
 	currentVersion := util.GetCurrentAgentVersionFromBinary(ctx, agentsDir)
 
 	latest, lookupErr := util.LatestReleaseVersion(ctx)
-	if lookupErr != nil {
+	if lookupErr != nil && !errors.Is(lookupErr, util.ErrNoRelease) {
 		log.Warn("agent_update: release lookup failed", "error", lookupErr)
 	}
 

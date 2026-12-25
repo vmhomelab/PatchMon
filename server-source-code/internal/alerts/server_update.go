@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -23,7 +24,7 @@ func ProcessServerUpdate(ctx context.Context, db *database.DB, serverVersion str
 	}
 
 	latest, lookupErr := util.LatestReleaseVersion(ctx)
-	if lookupErr != nil {
+	if lookupErr != nil && !errors.Is(lookupErr, util.ErrNoRelease) {
 		log.Warn("server_update: release lookup failed", "error", lookupErr)
 	}
 
@@ -36,6 +37,9 @@ func ProcessServerUpdate(ctx context.Context, db *database.DB, serverVersion str
 		if latest != "" {
 			s.LatestVersion = &latest
 			s.UpdateAvailable = util.CompareVersions(latest, serverVersion) > 0
+		} else if errors.Is(lookupErr, util.ErrNoRelease) {
+			s.LatestVersion = nil
+			s.UpdateAvailable = false
 		}
 		_ = settingsStore.Update(ctx, s)
 	}

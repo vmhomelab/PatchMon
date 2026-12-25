@@ -119,10 +119,17 @@ const AgentManagementTab = () => {
 					Icon: AlertCircle,
 					color: "text-orange-600",
 				};
+			case "no-release":
+				return {
+					status: "no-release",
+					message: `Agent version: ${versionInfo.currentVersion}`,
+					Icon: CheckCircle,
+					color: "text-blue-600",
+				};
 			case "github-unavailable":
 				return {
 					status: "github-unavailable",
-					message: `Agent running: ${versionInfo.currentVersion} (upstream version check unavailable)`,
+					message: `Agent running: ${versionInfo.currentVersion} (version check failed)`,
 					Icon: CheckCircle,
 					color: "text-purple-600",
 				};
@@ -286,12 +293,18 @@ const AgentManagementTab = () => {
 								{versionStatus.status === "no-agent" &&
 									"Agent binaries are included in the server image."}
 								{versionStatus.status === "github-unavailable" &&
-									"Cannot check for updates at this time"}
+									"The server could not reach Docker Hub to look for a newer version."}
+								{versionStatus.status === "no-release" &&
+									"No release has been published yet, so there is nothing to compare with."}
+								{versionStatus.status === "newer-version" &&
+									`The latest release is ${versionInfo.upstreamVersion}.`}
 								{![
 									"up-to-date",
 									"update-available",
 									"no-agent",
 									"github-unavailable",
+									"no-release",
+									"newer-version",
 								].includes(versionStatus.status) &&
 									"Version information unavailable"}
 							</p>
@@ -337,7 +350,9 @@ const AgentManagementTab = () => {
 					<p className="text-xl md:text-2xl font-bold text-secondary-900 dark:text-white">
 						{versionInfo?.upstreamVersion || (
 							<span className="text-base md:text-lg text-secondary-400 dark:text-white">
-								Unable to check
+								{versionInfo?.updateStatus === "no-release"
+									? "No release yet"
+									: "Unable to check"}
 							</span>
 						)}
 					</p>

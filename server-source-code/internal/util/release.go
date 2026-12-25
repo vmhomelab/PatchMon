@@ -20,6 +20,10 @@ const (
 	releaseCacheTTL = 10 * time.Minute
 )
 
+// ErrNoRelease means the lookup worked, but no version has been released yet.
+// It is not a failure: only the dev tag exists, or the image itself does not.
+var ErrNoRelease = errors.New("no version has been released yet")
+
 var releaseTagRe = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
 // releaseChecker finds the newest released version. Every release is a server
@@ -69,6 +73,9 @@ func (c *releaseChecker) fetch(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusNotFound {
+		return "", ErrNoRelease
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("release list returned status %d", resp.StatusCode)
 	}
@@ -87,7 +94,7 @@ func (c *releaseChecker) fetch(ctx context.Context) (string, error) {
 		}
 	}
 	if latest == "" {
-		return "", errors.New("release list has no version")
+		return "", ErrNoRelease
 	}
 	return latest, nil
 }

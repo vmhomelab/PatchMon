@@ -189,13 +189,17 @@ func (h *SettingsHandler) VersionCheckUpdates(currentVersion string) http.Handle
 		}
 
 		latestVersion, err := util.LatestReleaseVersion(ctx)
-		if err != nil {
+		noRelease := errors.Is(err, util.ErrNoRelease)
+		switch {
+		case noRelease:
+			now := time.Now()
+			s.LatestVersion = nil
+			s.UpdateAvailable = false
+			s.LastUpdateCheck = &now
+			_ = h.settings.Update(ctx, s)
+		case err != nil && s.LatestVersion != nil:
 			// Fall back to cached data from settings
-			if s.LatestVersion != nil && *s.LatestVersion != "" {
-				latestVersion = *s.LatestVersion
-			} else {
-				latestVersion = currentVersion
-			}
+			latestVersion = *s.LatestVersion
 		}
 
 		// Determine if update is available
@@ -233,6 +237,7 @@ func (h *SettingsHandler) VersionCheckUpdates(currentVersion string) http.Handle
 			"currentVersion":    currentVersion,
 			"latestVersion":     latestVersion,
 			"isUpdateAvailable": isUpdateAvailable,
+			"noRelease":         noRelease,
 			"lastUpdateCheck":   lastCheck,
 			"latestRelease":     latestRelease,
 		})
