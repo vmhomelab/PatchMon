@@ -33,7 +33,7 @@ var reportJSON bool
 var reportCmd = &cobra.Command{
 	Use:   "report",
 	Short: "Report system and package information to server",
-	Long:  "Collect and report system, package, and repository information to the PatchMon server.",
+	Long:  "Collect and report system, package, and repository information to the Patchhaven server.",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		if err := checkRoot(); err != nil {
 			return err
@@ -321,7 +321,7 @@ func sendReport(outputJSON bool) error {
 // full collection pass (packages alone dominate the tick cost).
 func deliverReport(ctx context.Context, payload *models.ReportPayload) error {
 	// Send report
-	logger.Info("Sending report to PatchMon server...")
+	logger.Info("Sending report to Patchhaven server...")
 	httpClient := client.New(cfgManager, logger)
 	response, err := httpClient.SendUpdate(ctx, payload)
 	if err != nil {
@@ -338,13 +338,13 @@ func deliverReport(ctx context.Context, payload *models.ReportPayload) error {
 			"current": response.AutoUpdate.CurrentVersion,
 			"latest":  response.AutoUpdate.LatestVersion,
 			"message": response.AutoUpdate.Message,
-		}).Info("PatchMon agent update detected")
+		}).Info("Patchhaven agent update detected")
 
-		logger.Info("Automatically updating PatchMon agent to latest version...")
+		logger.Info("Automatically updating Patchhaven agent to latest version...")
 		if deferred, err := updateAgentUnlessPatching(); err != nil {
-			logger.WithError(err).Warn("PatchMon agent update failed, but data was sent successfully")
+			logger.WithError(err).Warn("Patchhaven agent update failed, but data was sent successfully")
 		} else if !deferred {
-			logger.Info("PatchMon agent update completed successfully")
+			logger.Info("Patchhaven agent update completed successfully")
 			// updateAgent() will exit the process after restart, so we won't reach here
 			// But if it does return, skip the update check to prevent loops
 			return nil
@@ -384,9 +384,9 @@ func deliverReport(ctx context.Context, payload *models.ReportPayload) error {
 				}).Info("Update available, automatically updating...")
 
 				if deferred, err := updateAgentUnlessPatching(); err != nil {
-					logger.WithError(err).Warn("PatchMon agent update failed, but data was sent successfully")
+					logger.WithError(err).Warn("Patchhaven agent update failed, but data was sent successfully")
 				} else if !deferred {
-					logger.Info("PatchMon agent update completed successfully")
+					logger.Info("Patchhaven agent update completed successfully")
 					// updateAgent() will exit after restart, so this won't be reached
 				}
 			} else if versionInfo.AutoUpdateDisabled && versionInfo.LatestVersion != versionInfo.CurrentVersion {

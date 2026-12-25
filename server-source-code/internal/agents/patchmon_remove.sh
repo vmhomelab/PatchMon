@@ -1,11 +1,11 @@
 #!/bin/sh
 
-# PatchMon Agent Removal Script
+# Patchhaven Agent Removal Script
 # POSIX-compliant shell script (works with dash, ash, bash, etc.)
 # Usage: curl -s {PATCHMON_URL}/api/v1/hosts/remove | sudo sh
 #        curl -s {PATCHMON_URL}/api/v1/hosts/remove | sudo REMOVE_BACKUPS=1 sh
 #        curl -s {PATCHMON_URL}/api/v1/hosts/remove | sudo SILENT=1 sh
-# This script completely removes PatchMon from the system
+# This script completely removes Patchhaven from the system
 
 set -e
 
@@ -68,11 +68,11 @@ if [ "$(id -u)" -ne 0 ]; then
    error "This script must be run as root (use sudo)"
 fi
 
-info "🗑️  Starting PatchMon Agent Removal..."
+info "🗑️  Starting Patchhaven Agent Removal..."
 [ "$SILENT_MODE" -eq 0 ] && echo ""
 
 # Step 1: Stop systemd/OpenRC service if it exists
-info "🛑 Stopping PatchMon service..."
+info "🛑 Stopping Patchhaven service..."
 SERVICE_STOPPED=0
 
 # Check for systemd service. /run/systemd/system exists only when systemd is the
@@ -205,13 +205,13 @@ if [ "$(uname -s 2>/dev/null)" = "FreeBSD" ]; then
 fi
 
 # Stop any remaining running processes (legacy or manual starts)
-info "🔍 Checking for running PatchMon processes..."
+info "🔍 Checking for running Patchhaven processes..."
 # Anchored on the executable so journalctl/tail/ssh commands that mention the agent are left alone;
 # busybox pgrep -x compares argv[0] rather than the process name, so -x alone is not portable
 AGENT_PROC_RE='^([^ ]*/)?patchmon-agent( |$)'
 if pgrep -f "$AGENT_PROC_RE" >/dev/null; then
     PROCESS_COUNT=$(pgrep -f "$AGENT_PROC_RE" | wc -l | tr -d ' ')
-    warning "Found $PROCESS_COUNT running PatchMon process(es)"
+    warning "Found $PROCESS_COUNT running Patchhaven process(es)"
     
     # Show process details
     if [ "$SILENT_MODE" -eq 0 ]; then
@@ -248,23 +248,23 @@ if pgrep -f "$AGENT_PROC_RE" >/dev/null; then
     
     SERVICE_STOPPED=1
 else
-    info "No running PatchMon processes found"
+    info "No running Patchhaven processes found"
 fi
 
 if [ "$SERVICE_STOPPED" -eq 1 ]; then
-    success "PatchMon service/processes stopped"
+    success "Patchhaven service/processes stopped"
 else
-    info "No running PatchMon service or processes found"
+    info "No running Patchhaven service or processes found"
 fi
 
 # Step 2: Remove crontab entries
-info "📅 Removing PatchMon crontab entries..."
+info "📅 Removing Patchhaven crontab entries..."
 if crontab -l 2>/dev/null | grep -q "patchmon-agent"; then
-    warning "Found PatchMon crontab entries, removing them..."
+    warning "Found Patchhaven crontab entries, removing them..."
     crontab -l 2>/dev/null | grep -v "patchmon-agent" | crontab -
     success "Crontab entries removed"
 else
-    info "No PatchMon crontab entries found"
+    info "No Patchhaven crontab entries found"
 fi
 
 # Step 3: Remove agent binaries and scripts
@@ -475,9 +475,9 @@ if crontab -l 2>/dev/null | grep -q "patchmon-agent"; then
 fi
 
 if [ "$REMAINING_FILES" -eq 0 ]; then
-    success "✅ PatchMon has been completely removed from the system!"
+    success "✅ Patchhaven has been completely removed from the system!"
 else
-    warning "⚠️  Some PatchMon files may still remain ($REMAINING_FILES items)"
+    warning "⚠️  Some Patchhaven files may still remain ($REMAINING_FILES items)"
     if [ "$SILENT_MODE" -eq 0 ]; then
         printf "%b\n" "${BLUE}💡 You may need to remove them manually${NC}"
     fi
@@ -504,4 +504,4 @@ if [ "$SILENT_MODE" -eq 0 ]; then
         echo ""
     fi
 fi
-success "🎉 PatchMon removal completed!"
+success "🎉 Patchhaven removal completed!"

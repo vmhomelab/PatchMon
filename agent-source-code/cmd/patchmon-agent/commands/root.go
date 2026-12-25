@@ -26,11 +26,11 @@ var (
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use:     "patchmon-agent",
-	Short:   "PatchMon Agent for package monitoring",
+	Short:   "Patchhaven Agent for package monitoring",
 	Version: pkgversion.Version,
-	Long: `PatchMon Agent v` + pkgversion.Version + `
+	Long: `Patchhaven Agent v` + pkgversion.Version + `
 
-A monitoring agent that sends package information to PatchMon.`,
+A monitoring agent that sends package information to Patchhaven.`,
 	PersistentPreRun: func(cmd *cobra.Command, _ []string) {
 		initialiseAgent()
 		updateLogLevel(cmd)

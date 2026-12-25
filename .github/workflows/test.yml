@@ -279,10 +279,8 @@ jobs:
 
   # Everything above runs with the default GOOS, so nothing behind
   # //go:build windows is ever compiled: service_windows.go,
-  # updatedir_windows.go, sysproc_windows.go and windows_patch.go used to reach
-  # their first compile in docker.yml's build-agents job, which a fork PR only
-  # reaches once a maintainer labels it for a build.
-  # This job is the cheap gate that closes that hole on every PR.
+  # updatedir_windows.go, sysproc_windows.go and windows_patch.go would
+  # otherwise be compiled for the first time in a release build.
   agent-windows-crosscompile:
     name: Agent Cross-Compile (windows)
     runs-on: ubuntu-latest
@@ -435,7 +433,7 @@ jobs:
               }
           }
 
-          Invoke-Agent -AgentArgs @('--help')    -Must 'PatchMon Agent'
+          Invoke-Agent -AgentArgs @('--help')    -Must 'Patchhaven Agent'
           Invoke-Agent -AgentArgs @('--version')
           Invoke-Agent -AgentArgs @('config', '--help')
           Invoke-Agent -AgentArgs @('report', '--help')
@@ -501,8 +499,8 @@ jobs:
 
           New-Service -Name $serviceName `
               -BinaryPathName "`"$servicePath`" serve" `
-              -DisplayName 'PatchMon Agent' `
-              -Description 'PatchMon Agent - CI lifecycle test' `
+              -DisplayName 'Patchhaven Agent' `
+              -Description 'Patchhaven Agent - CI lifecycle test' `
               -StartupType Automatic `
               -ErrorAction Stop | Out-Null
           Write-Host "Service created" -ForegroundColor Green
@@ -590,9 +588,9 @@ jobs:
           Write-Host "===== Application event log (PatchMonAgent) =====" -ForegroundColor Cyan
           Show-Events -Log Application -Keep 50 -Filter { $_.ProviderName -eq 'PatchMonAgent' }
 
-          Write-Host "===== Service Control Manager, PatchMon only =====" -ForegroundColor Cyan
+          Write-Host "===== Service Control Manager, Patchhaven only =====" -ForegroundColor Cyan
           Show-Events -Log System -Keep 20 -Filter {
-              $_.ProviderName -eq 'Service Control Manager' -and $_.Message -match 'PatchMon'
+              $_.ProviderName -eq 'Service Control Manager' -and $_.Message -match 'Patchhaven|PatchMon'
           }
 
       - name: Remove service

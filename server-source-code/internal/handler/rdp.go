@@ -47,10 +47,10 @@ const (
 	rdpAbortTicketInvalid = "rdp_ticket_invalid"
 	rdpAbortServerError   = "server_error"
 
-	rdpMsgAgentGone     = rdpAbortAgentGone + ": The PatchMon agent on this host disconnected. Connect again once it is back online."
+	rdpMsgAgentGone     = rdpAbortAgentGone + ": The Patchhaven agent on this host disconnected. Connect again once it is back online."
 	rdpMsgSessionEnded  = rdpAbortSessionEnded + ": The RDP session ended before it could start. Connect again."
 	rdpMsgTicketInvalid = rdpAbortTicketInvalid + ": This RDP ticket is invalid, expired or already used. Connect again to get a new one."
-	rdpMsgServerError   = rdpAbortServerError + ": The RDP session could not be started on the PatchMon server. Check the server logs."
+	rdpMsgServerError   = rdpAbortServerError + ": The RDP session could not be started on the Patchhaven server. Check the server logs."
 )
 
 // rdpTunnel ties a guac tunnel to its proxy session so the session is torn
@@ -273,7 +273,7 @@ func (h *RDPHandler) ServeCreateTicket(w http.ResponseWriter, r *http.Request) {
 
 	if !h.registry.Get(host.ApiID).Connected {
 		JSON(w, http.StatusServiceUnavailable, map[string]string{
-			"error": "The PatchMon agent on this host is not connected. Check that the agent service is running and has network access to the server.",
+			"error": "The Patchhaven agent on this host is not connected. Check that the agent service is running and has network access to the server.",
 			"code":  "agent_disconnected",
 		})
 		return
@@ -285,7 +285,7 @@ func (h *RDPHandler) ServeCreateTicket(w http.ResponseWriter, r *http.Request) {
 	if probe, err := net.DialTimeout("tcp", h.guacdAddress, guacdPreflightTimeout); err != nil {
 		h.log.Warn("rdp-ticket guacd preflight failed", "addr", h.guacdAddress, "error", err)
 		JSON(w, http.StatusServiceUnavailable, map[string]string{
-			"error": "guacd is not reachable on the PatchMon server. Install it (apt install guacd / yum install guacd), or in Docker run the guacd sidecar in the server's network namespace and set GUACD_ADDRESS=127.0.0.1:4822.",
+			"error": "guacd is not reachable on the Patchhaven server. Install it (apt install guacd / yum install guacd), or in Docker run the guacd sidecar in the server's network namespace and set GUACD_ADDRESS=127.0.0.1:4822.",
 			"code":  "guacd_unavailable",
 		})
 		return
@@ -351,7 +351,7 @@ func (h *RDPHandler) ServeCreateTicket(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(waitErr, rdpproxy.ErrAgentTimeout) {
 			JSON(w, http.StatusGatewayTimeout, map[string]string{
-				"error": "The PatchMon agent did not respond to the RDP proxy request in time. Check that the agent is healthy and try again.",
+				"error": "The Patchhaven agent did not respond to the RDP proxy request in time. Check that the agent is healthy and try again.",
 				"code":  "agent_timeout",
 			})
 			return
@@ -708,7 +708,7 @@ func (h *RDPHandler) openGuacTunnel(r *http.Request, data *store.RDPTicketData) 
 	}
 
 	// Audit trail: record which RDP security posture we requested for this
-	// session. guacd does not expose the negotiated mode back to PatchMon, so
+	// session. guacd does not expose the negotiated mode back to Patchhaven, so
 	// these fields are intentionally named as requested values rather than the
 	// final session state.
 	h.log.Info("rdp session opened",

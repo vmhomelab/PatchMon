@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"regexp"
-	"strings"
 
 	"github.com/PatchMon/PatchMon/server-source-code/internal/database"
 	"github.com/PatchMon/PatchMon/server-source-code/internal/notifications"
@@ -14,11 +12,7 @@ import (
 	"github.com/PatchMon/PatchMon/server-source-code/internal/util"
 )
 
-const agentVersionDNS = "agent.vcheck.patchmon.net"
-
-var agentSemverRe = regexp.MustCompile(`^\d+\.\d+\.\d+`)
-
-// ProcessAgentUpdate runs the agent version check: binary version + DNS latest, then create/resolve alerts.
+// ProcessAgentUpdate runs the agent version check: binary version + latest release, then create/resolve alerts.
 // Called by the version-update-check queue job.
 // Uses the same bundled-binary version as the Agent Version tab in Settings.
 func ProcessAgentUpdate(ctx context.Context, d *database.DB, agentsDir string, tenantHost string, emit *notifications.Emitter, log *slog.Logger) error {
@@ -31,15 +25,9 @@ func ProcessAgentUpdate(ctx context.Context, d *database.DB, agentsDir string, t
 	// Current version from binary (same logic as /agent/version handler)
 	currentVersion := util.GetCurrentAgentVersionFromBinary(ctx, agentsDir)
 
-	// Latest version from DNS
-	latest, dnsErr := util.LookupVersionFromDNS(agentVersionDNS)
-	if dnsErr != nil {
-		log.Warn("agent_update: DNS lookup failed", "error", dnsErr)
-	} else if latest != "" {
-		latest = strings.TrimSpace(strings.Trim(latest, "\"'"))
-		if !agentSemverRe.MatchString(latest) {
-			latest = ""
-		}
+	latest, lookupErr := util.LatestReleaseVersion(ctx)
+	if lookupErr != nil {
+		log.Warn("agent_update: release lookup failed", "error", lookupErr)
 	}
 
 	// Create/resolve alerts (only when agent_update config is enabled)

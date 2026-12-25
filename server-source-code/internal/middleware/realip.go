@@ -15,7 +15,7 @@ const maxUntrustedPeerWarnings = 10
 // consumer keys on the same trustworthy value.
 //
 // It replaces chi's middleware.RealIP, which was deprecated because it took the
-// leftmost X-Forwarded-For entry, letting a client choose the address PatchMon
+// leftmost X-Forwarded-For entry, letting a client choose the address Patchhaven
 // used for rate limiting, login lockout, and audit logging. See the clientip
 // package for how resolution works.
 //

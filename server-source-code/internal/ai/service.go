@@ -163,7 +163,7 @@ func ResolveModel(provider, model string) string {
 }
 
 const (
-	systemPromptAssistant = `You are a helpful terminal assistant integrated into PatchMon, a server management tool.
+	systemPromptAssistant = `You are a helpful terminal assistant integrated into Patchhaven, a server management tool.
 Your role is to help system administrators understand terminal output, diagnose issues, and suggest solutions.
 
 Guidelines:
@@ -393,8 +393,8 @@ func callOpenRouter(apiKey, model string, messages []Message, opts *callOptions)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiKey)
-	req.Header.Set("HTTP-Referer", "https://patchmon.app")
-	req.Header.Set("X-Title", "PatchMon Terminal Assistant")
+	req.Header.Set("HTTP-Referer", "https://github.com/vmhomelab/PatchMon")
+	req.Header.Set("X-Title", "Patchhaven Terminal Assistant")
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

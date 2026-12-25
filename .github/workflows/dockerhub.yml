@@ -4,6 +4,8 @@ name: Push image to Docker Hub
 # A run on the branch dev pushes only the tag dev. Its version counts as a
 # pre-release of the one entered (2.2.7-dev.34), so every dev build is an update
 # for the agents, and so is the real 2.2.7 later.
+# Every tag goes to patchhaven-server and to patchmon-server, the name used
+# before the rename, so that older installations keep getting updates.
 # Needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
 on:
   workflow_dispatch:
@@ -94,15 +96,18 @@ jobs:
         id: tags
         run: |
           # Docker Hub names are lower case even if the account is typed otherwise.
-          image="$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')/patchmon-server"
+          account="$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')"
           {
             echo "tags<<EOF"
-            if [ "$GITHUB_REF" = "refs/heads/dev" ]; then
-              echo "$image:dev"
-            else
-              echo "$image:$VERSION"
-              if [ "$LATEST" = "true" ]; then echo "$image:latest"; fi
-            fi
+            for name in patchhaven-server patchmon-server; do
+              image="$account/$name"
+              if [ "$GITHUB_REF" = "refs/heads/dev" ]; then
+                echo "$image:dev"
+              else
+                echo "$image:$VERSION"
+                if [ "$LATEST" = "true" ]; then echo "$image:latest"; fi
+              fi
+            done
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
@@ -130,5 +135,5 @@ jobs:
           build-args: |
             SSG_VERSION=${{ steps.ssg.outputs.version }}
           provenance: false
-          # gzip for the same reason as in docker.yml: the base image ships zstd layers.
+          # gzip for the older Docker clients: the base image ships zstd layers.
           outputs: type=image,compression=gzip,force-compression=true

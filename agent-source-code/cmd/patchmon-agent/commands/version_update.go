@@ -41,7 +41,7 @@ const (
 
 // agentVersionOutputRe parses the version out of `patchmon-agent --version`,
 // which cobra renders as "patchmon-agent version 2.0.3-rc.137".
-var agentVersionOutputRe = regexp.MustCompile(`(?i)(?:PatchMon Agent v|patchmon-agent version |patchmon-agent v|version )?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)`)
+var agentVersionOutputRe = regexp.MustCompile(`(?i)(?:Patchhaven Agent v|PatchMon Agent v|patchmon-agent version |patchmon-agent v|version )?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)`)
 
 // ServerVersionResponse represents the response from the server when checking for version updates
 type ServerVersionResponse struct {
@@ -69,7 +69,7 @@ type ServerVersionInfo struct {
 var checkVersionCmd = &cobra.Command{
 	Use:   "check-version",
 	Short: "Check for agent updates",
-	Long:  "Check if there are any updates available for the PatchMon agent.",
+	Long:  "Check if there are any updates available for the Patchhaven agent.",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		if err := checkRoot(); err != nil {
 			return err
@@ -83,7 +83,7 @@ var checkVersionCmd = &cobra.Command{
 var updateAgentCmd = &cobra.Command{
 	Use:   "update-agent",
 	Short: "Update agent to latest version",
-	Long:  "Download and install the latest version of the PatchMon agent.",
+	Long:  "Download and install the latest version of the Patchhaven agent.",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		if err := checkRoot(); err != nil {
 			return err
@@ -198,7 +198,7 @@ func updateAgent() error {
 	// SECURITY: Hash verification is MANDATORY for binary integrity
 	if versionInfo == nil || versionInfo.Hash == "" {
 		logger.Error("Server did not provide hash for binary verification - refusing to update")
-		return fmt.Errorf("binary hash not provided by server - refusing to update without integrity verification (update your PatchMon server)")
+		return fmt.Errorf("binary hash not provided by server - refusing to update without integrity verification (update your Patchhaven server)")
 	}
 
 	actualHash := fmt.Sprintf("%x", sha256.Sum256(newAgentData))
@@ -431,7 +431,7 @@ try {
 	return nil // unreachable
 }
 
-// getServerVersionInfo fetches version information from the PatchMon server
+// getServerVersionInfo fetches version information from the Patchhaven server
 func getServerVersionInfo() (*ServerVersionInfo, error) {
 	// Use the global cfgManager that was initialized with CLI flags
 	// instead of creating a new one
@@ -515,7 +515,7 @@ func (s *stallReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// getLatestBinaryFromServer fetches the latest binary information from the PatchMon server
+// getLatestBinaryFromServer fetches the latest binary information from the Patchhaven server
 func getLatestBinaryFromServer() (*ServerVersionResponse, error) {
 	cfgManager := config.New()
 	if err := cfgManager.LoadConfig(); err != nil {

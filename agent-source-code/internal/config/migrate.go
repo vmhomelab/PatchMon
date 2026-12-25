@@ -10,7 +10,7 @@ import (
 
 var hostIDPattern = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
-// ValidHostID reports whether id has the shape of a PatchMon host ID.
+// ValidHostID reports whether id has the shape of a Patchhaven host ID.
 func ValidHostID(id string) bool {
 	return hostIDPattern.MatchString(id)
 }

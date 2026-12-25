@@ -187,7 +187,7 @@ const Login = () => {
 		}
 	}, [oidcProcessed, navigate]);
 
-	// Fetch latest release and social media stats
+	// Fetch latest release
 	useEffect(() => {
 		// Only fetch if the setting allows it
 		if (!showGithubVersionOnLogin) {
@@ -200,8 +200,8 @@ const Login = () => {
 		const fetchData = async () => {
 			try {
 				// Try to get cached release data first
-				const cachedRelease = localStorage.getItem("githubLatestRelease");
-				const cacheTime = localStorage.getItem("githubReleaseCacheTime");
+				const cachedRelease = localStorage.getItem("latestRelease");
+				const cacheTime = localStorage.getItem("latestReleaseCacheTime");
 				const now = Date.now();
 
 				// Load cached data immediately
@@ -209,7 +209,7 @@ const Login = () => {
 					try {
 						setLatestRelease(JSON.parse(cachedRelease));
 					} catch (_e) {
-						localStorage.removeItem("githubLatestRelease");
+						localStorage.removeItem("latestRelease");
 					}
 				}
 				// Use cache if less than 1 hour old
@@ -220,7 +220,7 @@ const Login = () => {
 				if (shouldFetchFresh) {
 					try {
 						const releaseResponse = await fetch(
-							"https://api.github.com/repos/PatchMon/PatchMon/releases/latest",
+							"https://api.github.com/repos/vmhomelab/PatchMon/releases/latest",
 							{
 								headers: {
 									Accept: "application/vnd.github.v3+json",
@@ -248,10 +248,10 @@ const Login = () => {
 
 							setLatestRelease(releaseInfo);
 							localStorage.setItem(
-								"githubLatestRelease",
+								"latestRelease",
 								JSON.stringify(releaseInfo),
 							);
-							localStorage.setItem("githubReleaseCacheTime", now.toString());
+							localStorage.setItem("latestReleaseCacheTime", now.toString());
 						}
 					} catch (releaseError) {
 						// Ignore abort errors
@@ -265,16 +265,6 @@ const Login = () => {
 				if (error.name === "AbortError") return;
 
 				console.error("Failed to fetch GitHub data:", error);
-				// Set fallback data if nothing cached
-				const cachedRelease = localStorage.getItem("githubLatestRelease");
-				if (!cachedRelease && isMounted) {
-					setLatestRelease({
-						version: "v1.3.0",
-						name: "Latest Release",
-						publishedAt: "Recently",
-						body: "Monitor and manage your Linux package updates",
-					});
-				}
 			}
 		};
 
@@ -499,7 +489,7 @@ const Login = () => {
 								<div>
 									<img
 										src="/assets/logo_dark_default.png"
-										alt="PatchMon"
+										alt="Patchhaven"
 										className="h-16 mb-4"
 									/>
 									<p className="text-sm text-blue-200 font-medium tracking-wide uppercase">
@@ -507,7 +497,7 @@ const Login = () => {
 									</p>
 								</div>
 
-								{showGithubVersionOnLogin && latestRelease ? (
+								{latestRelease ? (
 									<div className="space-y-4 bg-black/20 backdrop-blur-sm rounded-lg p-6 border border-white/10">
 										<div className="flex items-center gap-3">
 											<div className="flex items-center gap-2">
@@ -596,7 +586,7 @@ const Login = () => {
 										)}
 
 										<a
-											href="https://github.com/PatchMon/PatchMon/releases/latest"
+											href="https://github.com/vmhomelab/PatchMon/releases/latest"
 											target="_blank"
 											rel="noopener noreferrer"
 											className="inline-flex items-center gap-2 text-sm text-blue-300 hover:text-blue-200 transition-colors font-medium"
@@ -619,14 +609,6 @@ const Login = () => {
 											</svg>
 										</a>
 									</div>
-								) : showGithubVersionOnLogin ? (
-									<div className="space-y-4 bg-black/20 backdrop-blur-sm rounded-lg p-6 border border-white/10">
-										<div className="animate-pulse space-y-3">
-											<div className="h-6 bg-white/20 rounded w-3/4" />
-											<div className="h-4 bg-white/20 rounded w-1/2" />
-											<div className="h-4 bg-white/20 rounded w-full" />
-										</div>
-									</div>
 								) : null}
 							</div>
 						</div>
@@ -634,7 +616,7 @@ const Login = () => {
 						{/* Social Links Footer */}
 						<div className="max-w-xl mx-auto w-full">
 							<div className="border-t border-white/10 pt-6">
-								<p className="text-sm text-gray-400 mb-4">Connect with us</p>
+								<p className="text-sm text-gray-400 mb-4">Project</p>
 								<LoginCommunityLinks />
 							</div>
 						</div>
@@ -655,7 +637,7 @@ const Login = () => {
 										? new Date(settings.updated_at).getTime()
 										: Date.now()
 								}`}
-								alt="PatchMon Logo"
+								alt="Patchhaven Logo"
 								className="h-16 w-16"
 								onError={(e) => {
 									e.target.src = `/assets/logo_square_default.svg?v=${Date.now()}`;
@@ -663,7 +645,9 @@ const Login = () => {
 							/>
 						</div>
 						<h2 className="mt-6 text-center text-3xl font-extrabold text-secondary-900 dark:text-secondary-100">
-							{isSignupMode ? "Create PatchMon Account" : "Sign in to PatchMon"}
+							{isSignupMode
+								? "Create Patchhaven Account"
+								: "Sign in to Patchhaven"}
 						</h2>
 						<p className="mt-2 text-center text-sm text-secondary-600 dark:text-white">
 							Monitor and manage your Linux package updates
@@ -941,7 +925,7 @@ const Login = () => {
 												? new Date(settings.updated_at).getTime()
 												: Date.now()
 										}`}
-										alt="PatchMon Logo"
+										alt="Patchhaven Logo"
 										className="h-16 w-16"
 										onError={(e) => {
 											e.target.src = `/assets/logo_square_default.svg?v=${Date.now()}`;

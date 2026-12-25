@@ -53,7 +53,7 @@ func newSSOFallbackFixture(t *testing.T, maxAttempts int) *ssoFallbackFixture {
 	f.h.db = f.db
 	f.h.emitEvent = func(_ context.Context, _ *database.DB, _ string, ev notifications.Event) { events <- ev }
 
-	secret, _, err := util.GenerateTOTPSecret("PatchMon", "test")
+	secret, _, err := util.GenerateTOTPSecret("Patchhaven", "test")
 	if err != nil {
 		t.Fatal(err)
 	}

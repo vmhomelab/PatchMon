@@ -116,7 +116,7 @@ const SnapshotsTab = () => {
 			title: "Delete connection",
 			message: `Delete the connection "${h.name}"? ${
 				left > 0
-					? `${left} snapshot${left === 1 ? "" : "s"} of PatchMon will stay on the server, and you will have to delete ${left === 1 ? "it" : "them"} there. `
+					? `${left} snapshot${left === 1 ? "" : "s"} of Patchhaven will stay on the server, and you will have to delete ${left === 1 ? "it" : "them"} there. `
 					: ""
 			}Runs that ask for a snapshot on it will fail.`,
 			confirmLabel: "Delete connection",
@@ -137,7 +137,7 @@ const SnapshotsTab = () => {
 	return (
 		<div className="mt-4 space-y-4">
 			<p className="text-sm text-secondary-600 dark:text-secondary-400 max-w-3xl">
-				PatchMon can take a snapshot of a VM on Proxmox VE or VMware vSphere
+				Patchhaven can take a snapshot of a VM on Proxmox VE or VMware vSphere
 				before it patches the host, and delete it some days later. Choose this
 				when you patch a host or in a schedule. To roll back, use the interface
 				of the server.
@@ -212,7 +212,7 @@ const SnapshotsTab = () => {
 			{connected && (
 				<Section title="Snapshots">
 					{snapshots.length === 0 ? (
-						<Muted>PatchMon keeps no snapshots at the moment.</Muted>
+						<Muted>Patchhaven keeps no snapshots at the moment.</Muted>
 					) : (
 						<Table head={["Host", "Snapshot", "Status", "Delete after", ""]}>
 							{snapshots.map((s) => (
@@ -282,7 +282,7 @@ const SnapshotsTab = () => {
 					}
 				>
 					<Muted>
-						PatchMon finds the VM by its MAC address. Choose it yourself where
+						Patchhaven finds the VM by its MAC address. Choose it yourself where
 						that does not work.
 					</Muted>
 					<Table head={["Host", "VM", ""]}>

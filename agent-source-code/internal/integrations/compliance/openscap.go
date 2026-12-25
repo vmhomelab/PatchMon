@@ -29,7 +29,7 @@ const (
 )
 
 // ErrContentMissing reports that the oscap binary is installed and working but
-// no SCAP datastream for this OS is on disk. It is recoverable: the PatchMon
+// no SCAP datastream for this OS is on disk. It is recoverable: the Patchhaven
 // server holds the authoritative content, so callers should continue to the
 // server sync instead of failing the install.
 var ErrContentMissing = errors.New("openscap is installed but no SCAP content is present for this OS")
@@ -325,7 +325,7 @@ func (s *OpenSCAPScanner) EnsureInstalled() error {
 	default:
 		// Alpine, Arch and FreeBSD land here. Alpine does package an openscap
 		// apk, but no SSG datastream exists for any of the three, on the distro
-		// or on the PatchMon server, so a scanner would have nothing to scan
+		// or on the Patchhaven server, so a scanner would have nothing to scan
 		// against. Say that rather than emit a bare family name.
 		platform := strings.TrimSpace(s.osInfo.Name + " " + s.osInfo.Version)
 		if platform == "" {
@@ -347,7 +347,7 @@ func (s *OpenSCAPScanner) EnsureInstalled() error {
 	}
 
 	// Distro packages often ship no datastream for the running release (Debian 13
-	// with only ssg-debian11, Ubuntu 24.04 with none at all). The PatchMon server
+	// with only ssg-debian11, Ubuntu 24.04 with none at all). The Patchhaven server
 	// serves the correct one, so the caller carries on to the server sync rather
 	// than the agent sourcing content itself.
 
@@ -358,7 +358,7 @@ func (s *OpenSCAPScanner) EnsureInstalled() error {
 		// install. The former is recoverable and common: apt reports success
 		// for ssg-base and ssg-debderived whenever dpkg already has them
 		// registered, even if the files are gone from disk, and neither ships
-		// Ubuntu 24.04 content in the first place. The PatchMon server serves
+		// Ubuntu 24.04 content in the first place. The Patchhaven server serves
 		// the correct datastream, so callers should carry on to the server
 		// sync rather than abandoning the install.
 		if _, lookErr := exec.LookPath(oscapBinary); lookErr == nil && s.getContentFile() == "" {
@@ -469,7 +469,7 @@ func aptInstall(ctx context.Context, env []string, onlyUpgrade bool, pkgs ...str
 
 // installDebian installs the scanner and, separately and best effort, the SSG
 // content packages. The two are separate transactions because content is
-// recoverable from the PatchMon server and the scanner is not.
+// recoverable from the Patchhaven server and the scanner is not.
 func (s *OpenSCAPScanner) installDebian(ctx context.Context, env []string) error {
 	s.logger.Info("Installing/upgrading OpenSCAP on Debian-based system...")
 
@@ -510,7 +510,7 @@ func (s *OpenSCAPScanner) installDebian(ctx context.Context, env []string) error
 	}
 	ssgPackages = aptAvailable(ctx, env, ssgPackages)
 	if len(ssgPackages) == 0 {
-		s.logger.Info("No SSG content packages in this archive; content will be synced from the PatchMon server")
+		s.logger.Info("No SSG content packages in this archive; content will be synced from the Patchhaven server")
 		return nil
 	}
 
@@ -550,7 +550,7 @@ func (s *OpenSCAPScanner) installRHEL(ctx context.Context) error {
 
 	ssgOutput, ssgErr := exec.CommandContext(ctx, pm, "install", "-y", "-q", "scap-security-guide").CombinedOutput()
 	if ssgErr != nil {
-		s.logger.WithField("output", logutil.Sanitize(string(ssgOutput))).Warn("scap-security-guide not available; content will be synced from the PatchMon server")
+		s.logger.WithField("output", logutil.Sanitize(string(ssgOutput))).Warn("scap-security-guide not available; content will be synced from the Patchhaven server")
 	}
 	return nil
 }
@@ -583,7 +583,7 @@ func (s *OpenSCAPScanner) installSUSE(ctx context.Context) error {
 
 	ssgOutput, ssgErr := zypper("scap-security-guide").CombinedOutput()
 	if ssgErr != nil {
-		s.logger.WithField("output", logutil.Sanitize(string(ssgOutput))).Warn("scap-security-guide not available; content will be synced from the PatchMon server")
+		s.logger.WithField("output", logutil.Sanitize(string(ssgOutput))).Warn("scap-security-guide not available; content will be synced from the Patchhaven server")
 	}
 	return nil
 }
@@ -637,17 +637,17 @@ func (s *OpenSCAPScanner) contentFileMatchesOSVersion(baseName string) bool {
 	return false
 }
 
-// SSGContentDownloader abstracts the ability to download SSG content from the PatchMon server.
+// SSGContentDownloader abstracts the ability to download SSG content from the Patchhaven server.
 type SSGContentDownloader interface {
 	GetSSGVersion(ctx context.Context) (version string, files []string, err error)
 	DownloadSSGContent(ctx context.Context, filename, destPath string) error
 }
 
 // UpgradeSSGContentFromServer downloads the specific datastream file this OS needs
-// from the PatchMon server, replacing the old GitHub-based approach.
+// from the Patchhaven server, replacing the old GitHub-based approach.
 // If targetVersion is empty, the server's current version is used (sync mode).
 func (s *OpenSCAPScanner) UpgradeSSGContentFromServer(downloader SSGContentDownloader, targetVersion string) error {
-	s.logger.WithField("target_version", targetVersion).Info("Upgrading SSG content from PatchMon server...")
+	s.logger.WithField("target_version", targetVersion).Info("Upgrading SSG content from Patchhaven server...")
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

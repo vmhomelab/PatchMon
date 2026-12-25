@@ -77,11 +77,11 @@ const LocalAiFields = ({ provider, baseUrl, model, onSave, isSaving }) => {
 					</button>
 				</div>
 				<p className={hintClass}>
-					The PatchMon server connects to this address, not your browser.
+					The Patchhaven server connects to this address, not your browser.
 				</p>
 				{isLoopback(urlInput) && (
 					<p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-						If PatchMon runs in Docker, localhost is the PatchMon container
+						If Patchhaven runs in Docker, localhost is the Patchhaven container
 						itself. Use the IP address of the machine that runs the model, or
 						host.docker.internal.
 					</p>
@@ -162,7 +162,7 @@ const LocalAiFields = ({ provider, baseUrl, model, onSave, isSaving }) => {
 				{error && !isFetching && (
 					<p className="mt-1 text-xs text-red-600 dark:text-red-400">
 						Could not load models:{" "}
-						{error.response?.data?.error || "no answer from PatchMon"}
+						{error.response?.data?.error || "no answer from Patchhaven"}
 					</p>
 				)}
 				{baseUrl && !error && !isFetching && !hasList && (

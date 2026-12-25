@@ -74,7 +74,7 @@ func appendKnownHost(path, hostname string, key ssh.PublicKey) error {
 	return err
 }
 
-// DefaultKnownHostsPath resolves the base PatchMon-managed known_hosts path. It
+// DefaultKnownHostsPath resolves the base Patchhaven-managed known_hosts path. It
 // honours PATCHMON_SSH_KNOWN_HOSTS when set, otherwise it uses the first
 // writable location among the working directory and the OS temp directory. The
 // stock container mounts no volume for these, so pinned keys do not survive

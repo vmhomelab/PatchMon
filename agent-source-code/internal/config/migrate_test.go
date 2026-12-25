@@ -116,7 +116,7 @@ func readKeys(t *testing.T, path string) *viper.Viper {
 }
 
 func TestLoadConfig_StampsAndKeepsSettings(t *testing.T) {
-	old := "# PatchMon Agent Configuration\n# Generated on Mon\n" + testConfigYAML
+	old := "# Patchhaven Agent Configuration\n# Generated on Mon\n" + testConfigYAML
 	m, cfgPath := newTempManager(t, old)
 
 	v := readKeys(t, cfgPath)

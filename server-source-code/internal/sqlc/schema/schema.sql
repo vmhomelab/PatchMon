@@ -1,4 +1,4 @@
--- PatchMon database schema (mirrors Prisma schema)
+-- Patchhaven database schema (mirrors Prisma schema)
 -- Used by sqlc for type-safe query generation
 
 -- role_permissions
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS settings (
     package_cache_refresh_mode TEXT NOT NULL DEFAULT 'always',
     package_cache_refresh_max_age INTEGER NOT NULL DEFAULT 60,
     apt_disable_retries BOOLEAN NOT NULL DEFAULT true,
-    github_repo_url TEXT NOT NULL DEFAULT 'https://github.com/PatchMon/PatchMon.git',
+    github_repo_url TEXT NOT NULL DEFAULT 'https://github.com/vmhomelab/PatchMon.git',
     ssh_key_path TEXT,
     repository_type TEXT NOT NULL DEFAULT 'public',
     last_update_check TIMESTAMP(3),
@@ -1070,7 +1070,7 @@ CREATE TABLE IF NOT EXISTS patch_run_scripts (
     PRIMARY KEY (patch_run_id, phase)
 );
 
--- hypervisors: servers PatchMon creates VM snapshots on
+-- hypervisors: servers Patchhaven creates VM snapshots on
 CREATE TABLE IF NOT EXISTS hypervisors (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

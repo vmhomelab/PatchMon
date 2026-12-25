@@ -1647,7 +1647,7 @@ const ResetTfaModal = ({
 								This removes {user.username}'s authenticator and backup codes,
 								forgets their trusted devices and signs them out everywhere. The
 								next time they sign in with their password they must set up
-								two-factor authentication again before they can use PatchMon.
+								two-factor authentication again before they can use Patchhaven.
 								Accounts that sign in through single sign-on are not asked to
 								set it up again.
 							</p>

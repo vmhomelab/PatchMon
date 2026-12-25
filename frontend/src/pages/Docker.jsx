@@ -2216,7 +2216,7 @@ const Docker = () => {
 											</p>
 										</div>
 										<p className="mt-3 text-red-600 dark:text-red-400 font-medium">
-											⚠️ This only removes the container from PatchMon's
+											⚠️ This only removes the container from Patchhaven's
 											inventory. It does NOT stop or delete the actual Docker
 											container on the host.
 										</p>
@@ -2288,8 +2288,9 @@ const Docker = () => {
 											</p>
 										) : (
 											<p className="mt-3 text-red-600 dark:text-red-400 font-medium">
-												⚠️ This only removes the image from PatchMon's inventory.
-												It does NOT delete the actual Docker image from hosts.
+												⚠️ This only removes the image from Patchhaven's
+												inventory. It does NOT delete the actual Docker image
+												from hosts.
 											</p>
 										)}
 									</div>
@@ -2364,8 +2365,9 @@ const Docker = () => {
 											)}
 										</div>
 										<p className="mt-3 text-red-600 dark:text-red-400 font-medium">
-											⚠️ This only removes the volume from PatchMon's inventory.
-											It does NOT delete the actual Docker volume from the host.
+											⚠️ This only removes the volume from Patchhaven's
+											inventory. It does NOT delete the actual Docker volume
+											from the host.
 										</p>
 									</div>
 								</div>
@@ -2439,9 +2441,9 @@ const Docker = () => {
 											)}
 										</div>
 										<p className="mt-3 text-red-600 dark:text-red-400 font-medium">
-											⚠️ This only removes the network from PatchMon's inventory.
-											It does NOT delete the actual Docker network from the
-											host.
+											⚠️ This only removes the network from Patchhaven's
+											inventory. It does NOT delete the actual Docker network
+											from the host.
 										</p>
 									</div>
 								</div>

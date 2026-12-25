@@ -1,4 +1,4 @@
-# Contributing to PatchMon
+# Contributing to Patchhaven
 
 Thanks for your interest in contributing - we welcome bug reports, feature ideas, documentation improvements and pull requests from the community.
 
@@ -26,70 +26,25 @@ This guide covers everything you need to know to get set up, make a change and g
 
 ## Where to Raise Things
 
-Different kinds of contribution live in different places. This keeps the issue
-tracker a true reflection of the project's stability, and keeps feature demand
-somewhere it can be voted on and prioritised.
-
 | What you have | Where it goes |
 |---|---|
-| 🐛 A bug or crash | **GitHub Issues** — use the Bug Report template |
-| 💡 A feature idea | **[feedback.patchmon.net](https://feedback.patchmon.net)** — vote, comment, follow progress |
-| ❓ A question or "how do I…?" | **[GitHub Discussions](https://github.com/PatchMon/PatchMon/discussions)** |
-| 📚 A documentation fix | **A pull request** against this repository |
-| 🔒 A security vulnerability | **[Private advisory](https://github.com/PatchMon/PatchMon/security/advisories/new)** — see [SECURITY.md](SECURITY.md) |
-| 💬 General chat | **[Discord](https://patchmon.net/discord)** |
+| A bug, an idea or a question | **[GitHub Issues](https://github.com/vmhomelab/PatchMon/issues)** |
+| A fix for code or documentation | **A pull request** |
+| A security vulnerability | **[Private advisory](https://github.com/vmhomelab/PatchMon/security/advisories/new)**, see [SECURITY.md](SECURITY.md) |
 
-Bug Report is the only issue template, so anything else you pick from the "New
-issue" screen takes you straight to the right place before you start writing.
-
-Each of these is explained in more depth in the help centre on the feedback
-portal:
-
-- [How the Feedback Portal works](https://feedback.patchmon.net/hc/how-we-work/how-the-feedback-portal-works) — boards, roadmaps and where everything goes
-- [Where to report a bug](https://feedback.patchmon.net/hc/how-we-work/where-to-report-a-bug) — what to include and why bugs stay on GitHub
-- [How a feature request gets built](https://feedback.patchmon.net/hc/how-we-work/how-a-feature-request-gets-built) — the statuses, the review queue and how votes are used
-- [Asking a question or how-to](https://feedback.patchmon.net/hc/how-we-work/asking-a-question) — Discussions vs bug vs feature request
-- [Contributing code](https://feedback.patchmon.net/hc/how-we-work/contributing-code) — the short version of this document
-
-If something feature-shaped does land in the issue tracker, a maintainer will
-label it `enhancement`, move it to the feedback portal, add a comment with the
-direct link, and close the issue, so nothing you wrote is lost. Follow it on the
-portal from there.
-
-The portal and this repository are linked by hand rather than by an integration,
-so comments do not sync between them. Once a request has moved, the portal post
-is where the discussion continues.
-
-### Before you write code for a new feature
-
-**Please get the request accepted before you build it.**
-
-Feature requests on the feedback portal go through review before they reach the
-roadmap. A request that has not been accepted may be declined or deferred — and
-we would much rather tell you that before you spend a weekend on it than after.
-
-If you open a feature PR without an accepted request, we will label it
-`needs-accepted-request` and link the feedback post. **We will not close it.**
-Once the request is accepted, the PR gets reviewed normally.
-
-Bug fixes and documentation improvements do not need this — just open the PR.
-
-### Our current focus: stability
-
-We are prioritising stability over new features for the next few release cycles.
-Feature PRs raised during this period may be labelled `deferred-stability-phase`
-and revisited later. That is a scheduling decision, not a rejection.
+Please open an issue before you write a larger feature, so that nobody builds
+something that does not fit.
 
 ---
 
 ## Code of Conduct
 
-Be respectful, constructive and patient. We want PatchMon to be a welcoming project for contributors of every background and experience level.
+Be respectful, constructive and patient. We want Patchhaven to be a welcoming project for contributors of every background and experience level.
 
 - Assume good intent.
 - Give feedback on the work, not the person.
-- Keep discussions focused and civil on GitHub, Discord and email.
-- Harassment, discrimination or personal attacks will not be tolerated. Report concerns privately to **support@patchmon.net**.
+- Keep discussions focused and civil.
+- Harassment, discrimination or personal attacks will not be tolerated.
 
 ---
 
@@ -98,30 +53,25 @@ Be respectful, constructive and patient. We want PatchMon to be a welcoming proj
 You don't have to write code to contribute. Valued contributions include:
 
 - **Bug reports** - open an issue with reproduction steps, expected vs actual behaviour, and environment details.
-- **Feature requests** - raise them at [feedback.patchmon.net](https://feedback.patchmon.net), where they can be voted on and prioritised. Describe the problem first, then the proposed solution.
+- **Feature requests** - open an issue. Describe the problem first, then the proposed solution.
 - **Documentation** - fix typos, clarify steps, add missing detail.
 - **Code** - bug fixes, new features, refactors, test coverage.
-- **Community support** - answer questions on Discord, help new users.
-
-### Good first issues
-
-Looking for a starting point? Check issues labelled [`good first issue`](https://github.com/PatchMon/PatchMon/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/PatchMon/PatchMon/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22).
 
 ---
 
 ## Getting Started
 
-1. **Fork** the repository at [github.com/PatchMon/PatchMon](https://github.com/PatchMon/PatchMon).
+1. **Fork** the repository at [github.com/vmhomelab/PatchMon](https://github.com/vmhomelab/PatchMon).
 2. **Clone** your fork locally:
    ```bash
    git clone https://github.com/<your-username>/PatchMon.git
    cd PatchMon
    ```
-3. **Create a branch** from `main`:
+3. **Create a branch** from `dev`:
    ```bash
    git checkout -b feat/short-description
    ```
-4. Make your changes, test them locally, and open a pull request.
+4. Make your changes, test them locally, and open a pull request against `dev`.
 
 ---
 
@@ -187,7 +137,7 @@ make build-all      # Build all platforms
 ### Building the Docker image
 
 ```bash
-./docker/build.sh                    # builds patchmon-server:local
+./docker/build.sh                    # builds patchhaven-server:local
 ./docker/build.sh --tag mytag        # custom image tag
 ./docker/build.sh --version 2.0.1    # pin the version it reports
 ```
@@ -204,7 +154,7 @@ If you would rather drive `docker build` yourself:
 ```bash
 docker build -f docker/server.Dockerfile \
   --build-arg VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')" \
-  -t patchmon-server:local .
+  -t patchhaven-server:local .
 ```
 
 Only bare `MAJOR.MINOR.PATCH` is accepted. The server parses versions as
@@ -225,21 +175,7 @@ to walk, and fetching tags alone does not fix that. Run
   `config.DefaultVersion` and `pkgversion.Version` are `0.0.0` placeholders that
   every build path overwrites from the git tag. Editing them by hand is always
   the wrong fix.
-- **Release notes.** Release notes are written in the body of the GitHub
-  release. CI reads them back at build time and compiles them in. Any
-  `RELEASE_NOTES_*.md` you add will be ignored and overwritten.
-
-### Further reading
-
-Longer explanations of the build mechanics live in the help centre:
-
-- [Building PatchMon locally](https://feedback.patchmon.net/hc/developing-patchmon/building-patchmon-locally)
-- [How versioning works](https://feedback.patchmon.net/hc/developing-patchmon/how-versioning-works)
-- [How a release happens](https://feedback.patchmon.net/hc/developing-patchmon/how-a-release-happens)
-- [What happens when you open a pull request](https://feedback.patchmon.net/hc/developing-patchmon/what-happens-when-you-open-a-pull-request)
-
-This file stays the authority on the exact commands, because it lives with the
-code and moves when the build does. The articles explain the why.
+- **Release notes.** The maintainer writes them for a release.
 
 ---
 
@@ -397,15 +333,15 @@ AI disclosure is used for review context, not as a judgement. Maintainers may as
    - How you tested it.
    - Any follow-up work or known limitations.
 3. **Link related issues.** Use `Closes #123` or `Fixes #456` so the issue auto-closes on merge.
-4. **Keep the branch up to date** with `main`. Rebase or merge as you prefer.
-5. **Respond to review feedback** promptly. Push fixes as new commits; we'll squash on merge.
+4. **Keep the branch up to date** with `dev`. Rebase or merge as you prefer.
+5. **Respond to review feedback** promptly. Push fixes as new commits; they may be squashed on merge.
 6. **CI must pass.** Lint, tests and build checks all have to be green.
 
 ### PR size guidance
 
 - < 400 lines changed: easy to review, fast merge.
 - 400-1000 lines: OK if cohesive, but consider splitting.
-- \> 1000 lines: please discuss with maintainers on Discord first.
+- \> 1000 lines: please open an issue first.
 
 ### What maintainers look for
 
@@ -422,12 +358,11 @@ AI disclosure is used for review context, not as a judgement. Maintainers may as
 User-facing changes must include documentation updates in the same PR.
 
 - **README.md** - high-level project overview, quick start, deployment options.
-- **patchmon.net/docs** - full user documentation, hosted on BookStack. Sign in with GitHub; request editor access via Discord or email once you've verified.
-- **Internal docs** - in `docs/Internal documentation/` (architecture, database, OIDC, WebSocket protocol, testing, etc.).
+- **docs/** - the full user documentation, see [docs/README.md](docs/README.md).
 
 If you're adding or changing:
 
-- An environment variable → update the env vars reference page on patchmon.net/docs.
+- An environment variable → update the environment variables reference in `docs/operator-guide.md`.
 - An API endpoint → update the integration/auto-enrolment API docs.
 - An agent config option → update the agent config reference.
 - The OIDC flow → update the OIDC setup guide.
@@ -438,24 +373,14 @@ If you're adding or changing:
 
 **Do not open a public GitHub issue for security vulnerabilities.**
 
-Report security issues privately to **support@patchmon.net** with:
-
-- A description of the issue.
-- Steps to reproduce or a proof-of-concept.
-- The affected version or commit.
-- Your disclosure timeline preferences.
-
-We will acknowledge within 2 business days and work with you on a coordinated disclosure.
+See [SECURITY.md](SECURITY.md) for how to report them.
 
 ---
 
 ## Getting Help
 
-- **Discord:** [patchmon.net/discord](https://patchmon.net/discord) - fastest way to reach the team and community.
-- **GitHub Discussions:** for longer-form questions.
-- **Help centre:** [feedback.patchmon.net/hc](https://feedback.patchmon.net/hc) - how feedback, issues, roadmaps and pull requests fit together.
-- **Email:** support@patchmon.net - for professional, enterprise or security enquiries.
+Open an [issue](https://github.com/vmhomelab/PatchMon/issues) with your question.
 
 ---
 
-Thanks for contributing to PatchMon.
+Thanks for contributing to Patchhaven.

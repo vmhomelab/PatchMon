@@ -127,7 +127,7 @@ func ProcessHostStatusMonitor(ctx context.Context, d *database.DB, tenantHost st
 			severity := DefaultSeverity(cfg.DefaultSeverity, "warning")
 			// User-facing rename: "Host agent down" replaces the older "Host
 			// down" / "is offline" wording so the alert clearly refers to the
-			// PatchMon agent's reporting channel rather than the host itself.
+			// Patchhaven agent's reporting channel rather than the host itself.
 			title := "Host agent down: " + hostName
 			// Keep `threshold_minutes` in the metadata for any external
 			// integrations that already key on it; add `threshold_seconds` so

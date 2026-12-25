@@ -1,7 +1,7 @@
 # Gitleaks allowlist: exclude known false positives and paths that must not be scanned.
 # See https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml
 
-title = "PatchMon allowlist"
+title = "Patchhaven allowlist"
 
 [allowlist]
 description = "Exclude .env, build output, and doc/UI examples that look like secrets"

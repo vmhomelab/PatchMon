@@ -436,7 +436,7 @@ func buildNOCFields(p notifications.NotificationDeliverPayload) []map[string]int
 func discordWebhookBody(p notifications.NotificationDeliverPayload) ([]byte, error) {
 	title := strings.TrimSpace(p.Title)
 	if title == "" {
-		title = "PatchMon"
+		title = "Patchhaven"
 	}
 	title = truncateUTF8(title, 256)
 
@@ -448,10 +448,10 @@ func discordWebhookBody(p notifications.NotificationDeliverPayload) ([]byte, err
 
 	fields := buildNOCFields(p)
 
-	// Add clickable link to PatchMon if available
+	// Add clickable link to Patchhaven if available
 	if link := nocMetaStr(p.Metadata, "app_link"); link != "" {
 		fields = append(fields, map[string]interface{}{
-			"name": "🔗 View in PatchMon", "value": "[Open](" + link + ")", "inline": false,
+			"name": "🔗 View in Patchhaven", "value": "[Open](" + link + ")", "inline": false,
 		})
 	}
 
@@ -460,11 +460,11 @@ func discordWebhookBody(p notifications.NotificationDeliverPayload) ([]byte, err
 		"description": desc,
 		"color":       discordColorForSeverity(p.Severity),
 		"fields":      fields,
-		"footer":      map[string]interface{}{"text": "PatchMon"},
+		"footer":      map[string]interface{}{"text": "Patchhaven"},
 		"timestamp":   time.Now().UTC().Format(time.RFC3339),
 	}
 	body := map[string]interface{}{
-		"username": "PatchMon",
+		"username": "Patchhaven",
 		"embeds":   []interface{}{embed},
 	}
 	return json.Marshal(body)
@@ -588,7 +588,7 @@ func buildSlackNOCFields(p notifications.NotificationDeliverPayload) string {
 func slackIncomingWebhookBody(p notifications.NotificationDeliverPayload) ([]byte, error) {
 	out := map[string]interface{}{
 		"text":       slackIncomingWebhookText(p),
-		"username":   "PatchMon",
+		"username":   "Patchhaven",
 		"icon_emoji": ":bell:",
 	}
 	return json.Marshal(out)
@@ -602,7 +602,7 @@ func slackIncomingWebhookText(p notifications.NotificationDeliverPayload) string
 	}
 	title := strings.TrimSpace(p.Title)
 	if title == "" {
-		title = "PatchMon"
+		title = "Patchhaven"
 	}
 
 	// Header line with severity icon
@@ -626,7 +626,7 @@ func slackIncomingWebhookText(p notifications.NotificationDeliverPayload) string
 	if link := nocMetaStr(p.Metadata, "app_link"); link != "" {
 		sb.WriteString("\n<")
 		sb.WriteString(link)
-		sb.WriteString("|🔗 View in PatchMon>\n")
+		sb.WriteString("|🔗 View in Patchhaven>\n")
 	}
 
 	return truncateUTF8(sb.String(), slackTextMaxRunes)
@@ -643,7 +643,7 @@ func stripScheduledReportHTML(s string) string {
 func discordScheduledReportWebhookBody(subject, html, csv string) ([]byte, error) {
 	title := strings.TrimSpace(subject)
 	if title == "" {
-		title = "PatchMon scheduled report"
+		title = "Patchhaven scheduled report"
 	}
 	title = truncateUTF8(title, 256)
 
@@ -671,13 +671,13 @@ func discordScheduledReportWebhookBody(subject, html, csv string) ([]byte, error
 		"title":       title,
 		"description": desc,
 		"color":       5814783,
-		"footer":      map[string]interface{}{"text": "PatchMon · scheduled report"},
+		"footer":      map[string]interface{}{"text": "Patchhaven · scheduled report"},
 	}
 	if len(fields) > 0 {
 		embed["fields"] = fields
 	}
 	body := map[string]interface{}{
-		"username": "PatchMon",
+		"username": "Patchhaven",
 		"embeds":   []interface{}{embed},
 	}
 	return json.Marshal(body)
@@ -686,7 +686,7 @@ func discordScheduledReportWebhookBody(subject, html, csv string) ([]byte, error
 func slackScheduledReportWebhookBody(subject, html, csv string) ([]byte, error) {
 	out := map[string]interface{}{
 		"text":       slackScheduledReportText(subject, html, csv),
-		"username":   "PatchMon",
+		"username":   "Patchhaven",
 		"icon_emoji": ":bar_chart:",
 	}
 	return json.Marshal(out)
@@ -704,12 +704,12 @@ func genericScheduledReportText(subject, html string) string {
 	if body == "" {
 		body = "No HTML body in this delivery"
 	}
-	return truncateUTF8("PatchMon scheduled report: "+subj+"\n\n"+body, genericFallbackTextMaxRunes)
+	return truncateUTF8("Patchhaven scheduled report: "+subj+"\n\n"+body, genericFallbackTextMaxRunes)
 }
 
 func slackScheduledReportText(subject, html, csv string) string {
 	var sb strings.Builder
-	sb.WriteString("*PatchMon · scheduled report*\n*")
+	sb.WriteString("*Patchhaven · scheduled report*\n*")
 	subj := strings.TrimSpace(subject)
 	if subj == "" {
 		subj = "(no subject)"
@@ -904,11 +904,11 @@ func buildEmailHTML(p notifications.NotificationDeliverPayload) string {
 
 	// Clickable link
 	if link := nocMetaStr(m, "app_link"); link != "" {
-		fmt.Fprintf(&sb, `<p><a href="%s" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">View in PatchMon</a></p>`, esc(link))
+		fmt.Fprintf(&sb, `<p><a href="%s" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:bold;">View in Patchhaven</a></p>`, esc(link))
 	}
 
 	sb.WriteString(`<hr style="border:none;border-top:1px solid #ddd;margin:20px 0;"/>`)
-	sb.WriteString(`<p style="color:#999;font-size:12px;">Sent by PatchMon</p>`)
+	sb.WriteString(`<p style="color:#999;font-size:12px;">Sent by Patchhaven</p>`)
 	sb.WriteString("</body></html>")
 	return sb.String()
 }
@@ -965,7 +965,7 @@ type ntfyConfig struct {
 	Priority  string `json:"priority"` // optional: min, low, default, high, urgent (or 1-5)
 }
 
-// ntfyPriorityForSeverity maps PatchMon severity to ntfy priority integers (1-5).
+// ntfyPriorityForSeverity maps Patchhaven severity to ntfy priority integers (1-5).
 func ntfyPriorityForSeverity(sev string) int {
 	switch strings.ToLower(strings.TrimSpace(sev)) {
 	case "critical":
@@ -1097,7 +1097,7 @@ func (h *NotificationDeliverHandler) sendNtfy(ctx context.Context, plain string,
 
 	title := strings.TrimSpace(p.Title)
 	if title == "" {
-		title = "PatchMon"
+		title = "Patchhaven"
 	}
 
 	priority := ntfyPriorityForSeverity(p.Severity)
@@ -1137,7 +1137,7 @@ func (h *NotificationDeliverHandler) sendNtfy(ctx context.Context, plain string,
 	if link := nocMetaStr(p.Metadata, "app_link"); link != "" {
 		body["click"] = link
 		body["actions"] = []map[string]interface{}{
-			{"action": "view", "label": "View in PatchMon", "url": link},
+			{"action": "view", "label": "View in Patchhaven", "url": link},
 		}
 	}
 

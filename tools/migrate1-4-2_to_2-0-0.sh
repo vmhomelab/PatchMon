@@ -1,10 +1,10 @@
 #!/bin/bash
-# Migrates a PatchMon 1.4.2 Docker stack to the 2.0.0 compose layout.
+# Migrates a Patchhaven 1.4.2 Docker stack to the 2.0.0 compose layout.
 # Usage: migrate1-4-2_to_2-0-0.sh [compose-directory]   (defaults to the current directory)
 
 set -Eeuo pipefail
 
-UPSTREAM="${UPSTREAM:-https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main}"
+UPSTREAM="${UPSTREAM:-https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main}"
 TARGET_DIR="${1:-$PWD}"
 BACKUP_DIR=""
 STACK_DOWN=""
@@ -63,11 +63,11 @@ resolve_project_name() {
 cd "$TARGET_DIR"
 
 echo ""
-echo "=== PatchMon 1.4.2 to 2.0.0 Migration ==="
+echo "=== Patchhaven 1.4.2 to 2.0.0 Migration ==="
 echo ""
 echo "Compose directory: $PWD"
 
-[ -f docker-compose.yml ] || fail "docker-compose.yml not found in $PWD. Run this from your PatchMon compose directory or pass it as the first argument."
+[ -f docker-compose.yml ] || fail "docker-compose.yml not found in $PWD. Run this from your Patchhaven compose directory or pass it as the first argument."
 command -v docker >/dev/null 2>&1 || fail "docker is not installed or not on PATH."
 docker compose version >/dev/null 2>&1 || fail "The docker compose plugin is required."
 
@@ -90,7 +90,7 @@ curl -fsSL -o "$STAGE/env.example" "$UPSTREAM/docker/env.example" \
 grep -q '^services:' "$STAGE/docker-compose.yml" \
   || fail "Downloaded docker-compose.yml does not look like a compose file. Nothing has been changed."
 grep -q '^POSTGRES_PASSWORD=' "$STAGE/env.example" \
-  || fail "Downloaded env.example does not look like the PatchMon template. Nothing has been changed."
+  || fail "Downloaded env.example does not look like the Patchhaven template. Nothing has been changed."
 echo "Downloads verified."
 
 BACKUP_DIR="backup-1-4-2-$(date +%Y%m%d-%H%M%S)"

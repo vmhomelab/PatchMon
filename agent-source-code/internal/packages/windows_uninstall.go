@@ -288,7 +288,7 @@ func RestartWindows(ctx context.Context, delay time.Duration, log func(string)) 
 
 func restartWindows(ctx context.Context, delay time.Duration, log func(string), run func(context.Context, func(string), string, ...string) (uint32, string, error)) error {
 	seconds := fmt.Sprintf("%d", int(delay/time.Second))
-	code, _, err := run(ctx, log, "shutdown.exe", "/r", "/t", seconds, "/d", "p:0:0", "/c", "PatchMon is restarting this computer in "+seconds+" seconds.")
+	code, _, err := run(ctx, log, "shutdown.exe", "/r", "/t", seconds, "/d", "p:0:0", "/c", "Patchhaven is restarting this computer in "+seconds+" seconds.")
 	if err != nil {
 		return err
 	}

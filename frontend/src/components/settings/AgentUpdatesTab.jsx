@@ -530,7 +530,7 @@ const AgentUpdatesTab = () => {
 							Disable apt download retries
 						</label>
 						<p className="mt-1 text-sm text-secondary-500 dark:text-white">
-							On Debian and Ubuntu hosts, PatchMon patch runs use{" "}
+							On Debian and Ubuntu hosts, Patchhaven patch runs use{" "}
 							<code className="text-xs bg-secondary-200 dark:bg-secondary-700 px-1 py-0.5 rounded">
 								Acquire::Retries=0
 							</code>
@@ -541,7 +541,7 @@ const AgentUpdatesTab = () => {
 							instead of being retried.
 						</p>
 						<p className="mt-1 text-xs text-secondary-500 dark:text-white">
-							Applies to PatchMon patch runs on hosts running agent 2.1.8 or
+							Applies to Patchhaven patch runs on hosts running agent 2.1.8 or
 							later. The compliance scanner install always uses it. Saving here
 							replaces any per-host apt.disable_retries value in config.yml when
 							an agent restarts or this setting changes. Updating apt itself is
@@ -627,7 +627,9 @@ const AgentUpdatesTab = () => {
 							Agent Uninstall Command
 						</h3>
 						<div className="mt-2 text-sm text-red-700 dark:text-red-300">
-							<p className="mb-3">To completely remove PatchMon from a host:</p>
+							<p className="mb-3">
+								To completely remove Patchhaven from a host:
+							</p>
 
 							{/* OS Selector */}
 							<div className="flex gap-2 mb-3">

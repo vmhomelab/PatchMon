@@ -77,7 +77,7 @@ func dialImplicitTLS(ctx context.Context, addr string, cfg Config, dialTimeout t
 	return dialResult{client: client, netConn: conn}, nil
 }
 
-// dialAuto preserves PatchMon's pre-tls-mode behaviour: try STARTTLS first,
+// dialAuto preserves Patchhaven's pre-tls-mode behaviour: try STARTTLS first,
 // fall back to implicit TLS on the same address when STARTTLS is not offered.
 // This keeps existing destinations working without requiring an immediate
 // migration.

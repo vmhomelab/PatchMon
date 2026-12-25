@@ -8,8 +8,6 @@ import {
 	Check,
 	CheckCircle,
 	CreditCard,
-	ExternalLink,
-	HelpCircle,
 	Minus,
 	RefreshCw,
 	Server,
@@ -215,9 +213,8 @@ const Billing = () => {
 						Billing is not available on this installation
 					</h2>
 					<p className="text-sm text-secondary-600 dark:text-white/80">
-						The Billing dashboard is only available on PatchMon Cloud. On
-						self-hosted installations, Community Edition is free forever under
-						AGPLv3.
+						Patchhaven is free software under the AGPLv3. There is nothing to
+						pay for.
 					</p>
 				</div>
 			</div>
@@ -685,16 +682,6 @@ const Billing = () => {
 					</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
-					<a
-						href="https://patchmon.net/pricing#faq"
-						target="_blank"
-						rel="noopener noreferrer"
-						className="btn-outline min-h-[44px] flex items-center gap-2"
-					>
-						<HelpCircle className="h-4 w-4" />
-						View FAQs
-						<ExternalLink className="h-3 w-3" />
-					</a>
 					<button
 						type="button"
 						onClick={() => portalMutation.mutate()}

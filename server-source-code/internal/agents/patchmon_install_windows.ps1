@@ -1,4 +1,4 @@
-# PatchMon Agent Installation Script for Windows (Server-Provided Version)
+# Patchhaven Agent Installation Script for Windows (Server-Provided Version)
 # The server injects PATCHMON_SERVER_URL, PATCHMON_BOOTSTRAP_TOKEN, PATCHMON_IGNORE_SSL
 # and PATCHMON_HOST_ID as env vars at the top of this script before serving it.
 
@@ -58,7 +58,7 @@ function Show-AgentLaunchFailure {
     Write-Warning "The agent was installed but Windows would not run it: $Reason"
     Write-Host ""
     Write-Host "This is nearly always antivirus or SmartScreen blocking an unsigned" -ForegroundColor Yellow
-    Write-Host "executable. The PatchMon agent is not code-signed yet, so real-time" -ForegroundColor Yellow
+    Write-Host "executable. The Patchhaven agent is not code-signed yet, so real-time" -ForegroundColor Yellow
     Write-Host "protection can quarantine it or hold it open as soon as it is written." -ForegroundColor Yellow
     Write-Host ""
     Write-Host "1. Check whether it was quarantined:" -ForegroundColor Cyan
@@ -108,7 +108,7 @@ if ($SkipSslVerify) {
 
 # If BootstrapToken is provided, fetch credentials from server (secure one-time exchange)
 if ($BootstrapToken -and $ServerURL) {
-    Write-Host "Fetching credentials from PatchMon server..." -ForegroundColor Cyan
+    Write-Host "Fetching credentials from Patchhaven server..." -ForegroundColor Cyan
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $body = @{ token = $BootstrapToken } | ConvertTo-Json
@@ -124,7 +124,7 @@ if ($BootstrapToken -and $ServerURL) {
         $serverResponse = $_.ErrorDetails.Message
         if ($serverResponse -match '"code"\s*:\s*"(cors_mismatch|host_mismatch)"') {
             Write-Host "Server response: $serverResponse"
-            Write-Error "The PatchMon server rejected the URL this host used ($($Matches[1])). The hostname in Settings > Server URL must be listed in CORS_ORIGIN."
+            Write-Error "The Patchhaven server rejected the URL this host used ($($Matches[1])). The hostname in Settings > Server URL must be listed in CORS_ORIGIN."
             exit 1
         }
         Write-Error "Failed to fetch credentials: $($_.Exception.Message). Bootstrap token may have expired. Please request a new installation script."
@@ -132,7 +132,7 @@ if ($BootstrapToken -and $ServerURL) {
     }
 }
 
-Write-Host "PatchMon Agent Installation for Windows" -ForegroundColor Green
+Write-Host "Patchhaven Agent Installation for Windows" -ForegroundColor Green
 Write-Host "=======================================" -ForegroundColor Green
 
 # Determine architecture. PROCESSOR_ARCHITECTURE reports the current process's
@@ -144,22 +144,22 @@ switch ($procArch) {
     "AMD64" { $arch = "amd64" }
     "ARM64" { $arch = "arm64" }
     "x86" {
-        Write-Error "32-bit Windows (x86) is not supported by PatchMon. All Microsoft-supported Windows versions as of 2026 are 64-bit only (Windows 10 32-bit reached EOL on 14 October 2025)."
+        Write-Error "32-bit Windows (x86) is not supported by Patchhaven. All Microsoft-supported Windows versions as of 2026 are 64-bit only (Windows 10 32-bit reached EOL on 14 October 2025)."
         exit 1
     }
     default {
-        Write-Error "Unrecognised PROCESSOR_ARCHITECTURE '$procArch'. PatchMon supports amd64 (Intel/AMD 64-bit) and arm64 (Surface Pro X, Copilot+ PCs) only."
+        Write-Error "Unrecognised PROCESSOR_ARCHITECTURE '$procArch'. Patchhaven supports amd64 (Intel/AMD 64-bit) and arm64 (Surface Pro X, Copilot+ PCs) only."
         exit 1
     }
 }
 
-# Download URL - always from the PatchMon server
+# Download URL - always from the Patchhaven server
 if (-not $ServerURL) {
     Write-Error "PATCHMON_SERVER_URL is not set. Cannot download agent binary."
     exit 1
 }
 $downloadURL = "$ServerURL/api/v1/hosts/agent/download?arch=$arch&os=windows"
-Write-Host "Downloading agent from PatchMon server: $downloadURL" -ForegroundColor Cyan
+Write-Host "Downloading agent from Patchhaven server: $downloadURL" -ForegroundColor Cyan
 
 $binaryName = "patchmon-agent.exe"
 $targetPath = Join-Path $InstallPath $binaryName
@@ -196,7 +196,7 @@ try {
 }
 
 # Download the binary from the server
-Write-Host "Downloading PatchMon agent..." -ForegroundColor Yellow
+Write-Host "Downloading Patchhaven agent..." -ForegroundColor Yellow
 try {
     $headers = @{}
     if ($APIID -and $APIKey) {
@@ -213,7 +213,7 @@ try {
 # Stop existing agent if running (so we can replace the binary)
 $serviceName = "PatchMonAgent"
 if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
-    Write-Host "Stopping existing PatchMon Agent service..." -ForegroundColor Yellow
+    Write-Host "Stopping existing Patchhaven Agent service..." -ForegroundColor Yellow
     Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 }
@@ -278,7 +278,7 @@ host_id: '$HostId'
 # Add to PATH (optional - users can run with full path)
 $currentPath = [Environment]::GetEnvironmentVariable("Path", [EnvironmentVariableTarget]::Machine)
 if ($currentPath -notlike "*$InstallPath*") {
-    Write-Host "Adding PatchMon to system PATH..." -ForegroundColor Yellow
+    Write-Host "Adding Patchhaven to system PATH..." -ForegroundColor Yellow
     [Environment]::SetEnvironmentVariable("Path", "$currentPath;$InstallPath", [EnvironmentVariableTarget]::Machine)
     $env:Path = "$env:Path;$InstallPath"
 }
@@ -338,8 +338,8 @@ Write-Host ""
 Write-Host "Setting up Windows Service..." -ForegroundColor Yellow
 
 $serviceName = "PatchMonAgent"
-$serviceDisplayName = "PatchMon Agent"
-$serviceDescription = "PatchMon Agent - Monitors system packages and sends updates to PatchMon server"
+$serviceDisplayName = "Patchhaven Agent"
+$serviceDescription = "Patchhaven Agent - Monitors system packages and sends updates to Patchhaven server"
 
 # Check if service already exists
 $existingService = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
@@ -403,9 +403,9 @@ try {
 
 Write-Host ""
 if ($serviceStarted) {
-    Write-Host "PatchMon Agent installation completed successfully!" -ForegroundColor Green
+    Write-Host "Patchhaven Agent installation completed successfully!" -ForegroundColor Green
 } else {
-    Write-Host "PatchMon Agent installation completed with warnings." -ForegroundColor Yellow
+    Write-Host "Patchhaven Agent installation completed with warnings." -ForegroundColor Yellow
     Write-Host "The agent binary and credentials are installed, but the Windows Service could not be started." -ForegroundColor Yellow
 }
 Write-Host ""
@@ -435,7 +435,7 @@ Write-Host "   - Restart service: Restart-Service -Name $serviceName" -Foregroun
 
 Write-Host ""
 if ($serviceStarted) {
-    Write-Host "Your system is now being monitored by PatchMon!" -ForegroundColor Green
+    Write-Host "Your system is now being monitored by Patchhaven!" -ForegroundColor Green
 } else {
     Write-Host "To start monitoring, run the agent manually:" -ForegroundColor Yellow
     Write-Host "  cd `"$InstallPath`"; .\patchmon-agent.exe serve" -ForegroundColor Cyan

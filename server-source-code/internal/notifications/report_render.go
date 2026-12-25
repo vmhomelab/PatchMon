@@ -559,7 +559,7 @@ func BuildScheduledReport(ctx context.Context, d *database.DB, reportName string
 	}
 
 	cw.Flush()
-	subject = fmt.Sprintf("PatchMon Report: %s", reportName)
+	subject = fmt.Sprintf("Patchhaven Report: %s", reportName)
 
 	// Wrap body in branded email template shell
 	fullHTML := wrapEmailTemplate(reportName, body.String(), branding)
@@ -595,9 +595,9 @@ func wrapEmailTemplate(reportName string, bodyContent string, branding ReportBra
 	}
 	if logoURL != "" {
 		// Use both width and height attributes, and provide alt text fallback
-		fmt.Fprintf(&sb, `<img src="%s" alt="PatchMon" width="140" height="32" style="height:32px;width:auto;max-width:180px;display:block;border:0;" />`, esc(logoURL))
+		fmt.Fprintf(&sb, `<img src="%s" alt="Patchhaven" width="140" height="32" style="height:32px;width:auto;max-width:180px;display:block;border:0;" />`, esc(logoURL))
 	} else {
-		sb.WriteString(`<span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.3px;">PatchMon</span>`)
+		sb.WriteString(`<span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.3px;">Patchhaven</span>`)
 	}
 	sb.WriteString(`</td>`)
 
@@ -629,14 +629,14 @@ func wrapEmailTemplate(reportName string, bodyContent string, branding ReportBra
 	// CTA button
 	if baseURL != "" {
 		sb.WriteString(`<tr><td style="padding:0 32px 28px;text-align:center;">`)
-		fmt.Fprintf(&sb, `<a href="%s" style="display:inline-block;background-color:#2563eb;color:#ffffff;padding:10px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;">Open PatchMon Dashboard</a>`, esc(baseURL))
+		fmt.Fprintf(&sb, `<a href="%s" style="display:inline-block;background-color:#2563eb;color:#ffffff;padding:10px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:13px;">Open Patchhaven Dashboard</a>`, esc(baseURL))
 		sb.WriteString(`</td></tr>`)
 	}
 
 	// Footer
 	sb.WriteString(`<tr><td style="background-color:#f8fafc;padding:16px 32px;border-top:1px solid #e2e8f0;">`)
 	sb.WriteString(`<table width="100%" cellpadding="0" cellspacing="0"><tr>`)
-	sb.WriteString(`<td style="color:#94a3b8;font-size:11px;">Sent by PatchMon</td>`)
+	sb.WriteString(`<td style="color:#94a3b8;font-size:11px;">Sent by Patchhaven</td>`)
 	if baseURL != "" {
 		sb.WriteString(`<td style="text-align:right;">`)
 		fmt.Fprintf(&sb, `<a href="%s/reporting" style="color:#94a3b8;font-size:11px;text-decoration:none;">Manage notifications</a>`, esc(baseURL))

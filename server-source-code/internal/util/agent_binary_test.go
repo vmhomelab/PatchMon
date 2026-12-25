@@ -27,14 +27,14 @@ func TestAgentVersionRe_CapturesPreRelease(t *testing.T) {
 		want   string
 	}{
 		{"bare release", "2.0.2", "2.0.2"},
-		{"prefixed release", "PatchMon Agent v2.0.2", "2.0.2"},
+		{"prefixed release", "Patchhaven Agent v2.0.2", "2.0.2"},
 		{"lowercase binary name", "patchmon-agent v2.0.2", "2.0.2"},
 		{"version word", "version 2.0.2", "2.0.2"},
 		{"cobra default output", "patchmon-agent version 2.0.3-rc.137", "2.0.3-rc.137"},
-		{"edge build", "PatchMon Agent v2.0.3-rc.61", "2.0.3-rc.61"},
+		{"edge build", "Patchhaven Agent v2.0.3-rc.61", "2.0.3-rc.61"},
 		{"bare edge build", "2.0.3-rc.61", "2.0.3-rc.61"},
-		{"edge build with trailing text", "PatchMon Agent v2.0.3-rc.61 (linux/amd64)", "2.0.3-rc.61"},
-		{"edge build with newline", "PatchMon Agent v2.0.3-rc.61\n", "2.0.3-rc.61"},
+		{"edge build with trailing text", "Patchhaven Agent v2.0.3-rc.61 (linux/amd64)", "2.0.3-rc.61"},
+		{"edge build with newline", "Patchhaven Agent v2.0.3-rc.61\n", "2.0.3-rc.61"},
 		{"git describe style", "2.0.2-60-gABC123", "2.0.2-60-gABC123"},
 	}
 

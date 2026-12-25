@@ -5,11 +5,8 @@ import (
 	"testing"
 )
 
-// Release notes are not authored in this repo. They live in the body of the
-// GitHub release, and CI writes RELEASE_NOTES_<version>.md into the tree at
-// build time (see .github/actions/release-context). So this cannot assert that
-// notes exist for the current version: on main, straight after a release, they
-// deliberately do not. What it can assert is that whatever is embedded is
+// Not every version has release notes, so this cannot assert that they exist
+// for the current one. What it can assert is that whatever is embedded is
 // usable.
 func TestReleaseNotesEmbedded(t *testing.T) {
 	if len(releaseNotesContent) == 0 {

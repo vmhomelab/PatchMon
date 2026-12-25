@@ -1,6 +1,6 @@
 //go:build loadtest
 
-// loadtest drives concurrent host reports at a running PatchMon server to
+// loadtest drives concurrent host reports at a running Patchhaven server to
 // reproduce — or, after the deadlock fix lands, fail to reproduce — the
 // 40P01 deadlocks observed in production at 100+ hosts.
 //
@@ -102,7 +102,7 @@ func (s *stats) percentile(p float64) time.Duration {
 }
 
 func main() {
-	server := flag.String("server", "http://localhost:3001", "PatchMon server base URL")
+	server := flag.String("server", "http://localhost:3001", "Patchhaven server base URL")
 	hostsCount := flag.Int("hosts", 100, "number of concurrent hosts")
 	pkgsPerReport := flag.Int("packages", 200, "packages per report")
 	pkgPool := flag.Int("pool", 5000, "total pool of unique package names (shared across hosts)")

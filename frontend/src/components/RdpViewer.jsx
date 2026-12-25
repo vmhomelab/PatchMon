@@ -1,7 +1,7 @@
 /**
  * RdpViewer - In-browser RDP for Windows hosts via Apache Guacamole (guacd)
  *
- * Uses guacamole-common-js with WebSocket tunnel to the PatchMon server.
+ * Uses guacamole-common-js with WebSocket tunnel to the Patchhaven server.
  * The backend bridges the agent RDP proxy to guacd (a local subprocess or a sidecar).
  *
  * Error UX: every failure maps to a stable code (server-supplied in the
@@ -95,10 +95,10 @@ const AUTH_FAILURE_PATTERNS = [
  */
 const GUIDANCE = {
 	guacd_unavailable: {
-		title: "guacd is not running on the PatchMon server",
+		title: "guacd is not running on the Patchhaven server",
 		body: [
 			"The RDP gateway (guacd) is required to render Windows desktops in the browser.",
-			"On the PatchMon server, install and start guacd:",
+			"On the Patchhaven server, install and start guacd:",
 		],
 		code: `# Debian / Ubuntu
 apt install guacd
@@ -111,9 +111,9 @@ dnf install guacd
 		doc: "See Internal documentation: technical/WINDOWS.md",
 	},
 	agent_disconnected: {
-		title: "The PatchMon agent on this host is not connected",
+		title: "The Patchhaven agent on this host is not connected",
 		body: [
-			"The agent must be running and maintain a WebSocket to the PatchMon server for RDP to work.",
+			"The agent must be running and maintain a WebSocket to the Patchhaven server for RDP to work.",
 			"Check the agent service status on the Windows host:",
 		],
 		code: `# PowerShell (as Administrator)
@@ -147,7 +147,7 @@ Restart-Service -Name PatchMonAgent`,
 		title: "The Windows host's RDP service is not reachable on port 3389",
 		body: [
 			"The agent connected to the server but could not open a TCP connection to localhost:3389 on the host.",
-			"PatchMon only needs the service listening locally on the host. You do not need to expose RDP publicly just to make browser RDP work.",
+			"Patchhaven only needs the service listening locally on the host. You do not need to expose RDP publicly just to make browser RDP work.",
 			"On the Windows host, confirm Remote Desktop is enabled and listening:",
 		],
 		code: `# PowerShell (as Administrator)
@@ -162,12 +162,12 @@ Get-NetTCPConnection -LocalPort 3389 -State Listen`,
 	rdp_upstream_unreachable: {
 		title: "guacd could not reach the RDP session",
 		body: [
-			"The RDP gateway (guacd) on the PatchMon server accepted the session, but the connection to the Windows desktop was refused or dropped before it started.",
+			"The RDP gateway (guacd) on the Patchhaven server accepted the session, but the connection to the Windows desktop was refused or dropped before it started.",
 		],
 		causes: [
 			"Remote Desktop is disabled on the Windows host.",
-			"guacd cannot connect back to the PatchMon server's RDP session listener. Deploy guacd as in the shipped Docker Compose file, or on the same host as the PatchMon server.",
-			"guacd or the PatchMon server restarted while the session was open. Retry the connection.",
+			"guacd cannot connect back to the Patchhaven server's RDP session listener. Deploy guacd as in the shipped Docker Compose file, or on the same host as the Patchhaven server.",
+			"guacd or the Patchhaven server restarted while the session was open. Retry the connection.",
 		],
 		code: `# PowerShell (as Administrator): enable Remote Desktop
 Set-ItemProperty -Path 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server' -Name fDenyTSConnections -Value 0`,
@@ -175,14 +175,14 @@ Set-ItemProperty -Path 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Serv
 	agent_invalid_host: {
 		title: "The agent rejected the proxy host",
 		body: [
-			"The server requested a proxy target that the agent refused to dial. This is typically a version mismatch — update the PatchMon agent on the host to the latest release.",
+			"The server requested a proxy target that the agent refused to dial. This is typically a version mismatch — update the Patchhaven agent on the host to the latest release.",
 		],
 	},
 	agent_error: {
 		title: "The agent reported an error",
 		body: [
 			"The RDP proxy could not be established. The raw diagnostic text from the agent is shown above for troubleshooting.",
-			"Treat that text as untrusted diagnostic output and verify it against the curated guidance in PatchMon before acting on it.",
+			"Treat that text as untrusted diagnostic output and verify it against the curated guidance in Patchhaven before acting on it.",
 		],
 	},
 	agent_send_failed: {
@@ -198,9 +198,9 @@ Set-ItemProperty -Path 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Serv
 		],
 	},
 	max_sessions_context: {
-		title: "Too many concurrent RDP sessions for this PatchMon instance",
+		title: "Too many concurrent RDP sessions for this Patchhaven instance",
 		body: [
-			"This PatchMon instance is at its concurrent RDP session limit. Close unused sessions and try again.",
+			"This Patchhaven instance is at its concurrent RDP session limit. Close unused sessions and try again.",
 		],
 	},
 	rdp_session_ended: {
@@ -226,7 +226,7 @@ Set-ItemProperty -Path 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Serv
 	server_error: {
 		title: "An unexpected server error occurred",
 		body: [
-			"The request failed on the server. Check the PatchMon server logs for details.",
+			"The request failed on the server. Check the Patchhaven server logs for details.",
 		],
 	},
 	rdp_auth_failed: {
@@ -240,15 +240,15 @@ Set-ItemProperty -Path 'HKLM:\\System\\CurrentControlSet\\Control\\Terminal Serv
 	rdp_security_negotiation_failed: {
 		title: "The Windows host rejected the RDP security negotiation",
 		body: [
-			"PatchMon reached the host, but Windows and guacd could not agree on the RDP security layer or certificate checks.",
-			"Verify the host's RDP certificate is valid and that its Remote Desktop security policy is compatible with the mode PatchMon requested. If the host was recently hardened, compare the host policy with the PatchMon server logs before changing it.",
+			"Patchhaven reached the host, but Windows and guacd could not agree on the RDP security layer or certificate checks.",
+			"Verify the host's RDP certificate is valid and that its Remote Desktop security policy is compatible with the mode Patchhaven requested. If the host was recently hardened, compare the host policy with the Patchhaven server logs before changing it.",
 		],
 	},
 	rdp_gateway_failed: {
 		title: "The Windows host refused the RDP session after TCP connected",
 		body: [
-			"PatchMon reached the host's RDP service through the agent, but Windows refused the session setup after the TCP connection opened.",
-			"This can still be caused by credentials, NLA policy, Remote Desktop permissions, or an RDP security-layer mismatch. Try explicit credentials first, then verify the account is allowed to sign in via Remote Desktop and compare the host's RDP policy with the requested mode in the PatchMon server logs.",
+			"Patchhaven reached the host's RDP service through the agent, but Windows refused the session setup after the TCP connection opened.",
+			"This can still be caused by credentials, NLA policy, Remote Desktop permissions, or an RDP security-layer mismatch. Try explicit credentials first, then verify the account is allowed to sign in via Remote Desktop and compare the host's RDP policy with the requested mode in the Patchhaven server logs.",
 		],
 	},
 	rdp_unknown: {
@@ -403,8 +403,8 @@ const RequirementsChecklist = ({ open, onToggle }) => (
 		{open && (
 			<div className="px-4 pb-4 space-y-3">
 				<p className="text-xs text-secondary-400">
-					In-browser RDP bridges your browser → PatchMon server (guacd) →
-					PatchMon agent on the host → Windows RDP service on port 3389. All
+					In-browser RDP bridges your browser → Patchhaven server (guacd) →
+					Patchhaven agent on the host → Windows RDP service on port 3389. All
 					four pieces must be in place.
 				</p>
 				<ul className="space-y-2">
@@ -413,7 +413,7 @@ const RequirementsChecklist = ({ open, onToggle }) => (
 						Desktop enabled and listening on <code>3389</code>.
 					</Requirement>
 					<Requirement>
-						<strong className="text-white">PatchMon agent</strong> installed,
+						<strong className="text-white">Patchhaven agent</strong> installed,
 						connected, and at a recent version.
 					</Requirement>
 					<Requirement>
@@ -423,7 +423,7 @@ const RequirementsChecklist = ({ open, onToggle }) => (
 						opt-in per host — the server cannot enable it remotely.
 					</Requirement>
 					<Requirement>
-						<strong className="text-white">PatchMon server:</strong>{" "}
+						<strong className="text-white">Patchhaven server:</strong>{" "}
 						<code>guacd</code> running locally or as a sidecar, with{" "}
 						<code>GUACD_ADDRESS</code> pointing to it.
 					</Requirement>

@@ -15,7 +15,7 @@ const describe = (snapshot, run) => {
 		case "creating":
 			return "The snapshot is being created. Patching starts afterwards.";
 		case "ready":
-			return `PatchMon deletes the snapshot after ${formatDate(snapshot.delete_after)}.`;
+			return `Patchhaven deletes the snapshot after ${formatDate(snapshot.delete_after)}.`;
 		case "deleting":
 			return "The snapshot is being deleted.";
 		case "deleted":

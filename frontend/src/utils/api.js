@@ -316,23 +316,6 @@ export const communityAPI = {
 	getLinks: () => api.get("/community/links").then((res) => res.data),
 };
 
-// Marketing API (public - used during first-time setup)
-export const marketingAPI = {
-	subscribe: (data) =>
-		fetch("/api/v1/marketing/subscribe", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(data),
-		}).then((res) => {
-			if (!res.ok) {
-				return res.json().then((d) => {
-					throw new Error(d.error || "Subscribe failed");
-				});
-			}
-			return res.json();
-		}),
-};
-
 // User Preferences API
 export const userPreferencesAPI = {
 	get: () => api.get("/user/preferences"),
@@ -673,7 +656,6 @@ export const authAPI = {
 			firstName,
 			lastName,
 		}),
-	subscribeNewsletter: () => api.post("/auth/subscribe-newsletter"),
 	// Carries X-User-Activity when the user has interacted since the last beat.
 	// The auth middleware does the work; the response body is empty.
 	heartbeat: () => api.post("/auth/heartbeat"),

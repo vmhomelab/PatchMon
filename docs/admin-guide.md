@@ -1,15 +1,15 @@
 ---
-title: "PatchMon Admin Guide"
-description: "Day-to-day usage guide for PatchMon administrators and operators working in the web UI."
+title: "Patchhaven Admin Guide"
+description: "Day-to-day usage guide for Patchhaven administrators and operators working in the web UI."
 ---
 
-# PatchMon Admin Guide
+# Patchhaven Admin Guide
 
-This is the day-to-day usage guide for PatchMon administrators and operators working in the web UI. For installing or running the PatchMon server itself, see the **Operator Guide**. For integrations and the REST API, see the **API & Integrations Guide**.
+This is the day-to-day usage guide for Patchhaven administrators and operators working in the web UI. For installing or running the Patchhaven server itself, see the **Operator Guide**. For integrations and the REST API, see the **API & Integrations Guide**.
 
 ## Table of Contents
 
-- [Chapter 1: Welcome to PatchMon](#welcome-to-patchmon)
+- [Chapter 1: Welcome to Patchhaven](#welcome-to-patchmon)
 - [Chapter 2: Settings in the Web UI](#settings-in-the-web-ui)
 - [Chapter 3: Adding a Host](#adding-a-host)
 - [Chapter 4: Host Detail Page](#host-detail-page)
@@ -34,13 +34,14 @@ This is the day-to-day usage guide for PatchMon administrators and operators wor
 - [Chapter 23: AI Terminal Assistant](#ai-terminal-assistant)
 - [Chapter 24: Users, Roles, and RBAC](#users-and-roles-rbac)
 - [Chapter 25: Two-Factor Authentication](#two-factor-authentication)
-- [Chapter 26: Metrics and Telemetry](#metrics-and-telemetry)
 
 ---
 
-## Chapter 1: Welcome to PatchMon {#welcome-to-patchmon}
+<a id="welcome-to-patchmon"></a>
 
-[PatchMon](https://patchmon.net) is an open-source patch management and infrastructure monitoring platform that gives sysadmins and IT teams centralised visibility over patches, packages, compliance, and remote access across their entire server fleet.
+## Chapter 1: Welcome to Patchhaven
+
+[Patchhaven](https://github.com/vmhomelab/PatchMon) is an open-source patch management and infrastructure monitoring platform that gives sysadmins and IT teams centralised visibility over patches, packages, compliance, and remote access across their entire server fleet.
 
 It works with standard Linux package managers (**apt**, **yum**, and **dnf**) and requires no inbound ports on your monitored hosts.
 
@@ -48,11 +49,11 @@ It works with standard Linux package managers (**apt**, **yum**, and **dnf**) an
 
 ### How It Works
 
-PatchMon uses a lightweight agent model:
+Patchhaven uses a lightweight agent model:
 
-1. **Deploy the Server.** Self-host PatchMon using Docker or the native installer, or use the managed [PatchMon Cloud](https://patchmon.net).
+1. **Deploy the Server.** Run Patchhaven with Docker on your own hardware.
 2. **Install the Agent.** Add a host in the dashboard and run the one-liner install command on your Linux server.
-3. **Monitor.** The agent sends system and package data outbound to PatchMon on a schedule. No inbound ports need to be opened on your servers.
+3. **Monitor.** The agent sends system and package data outbound to Patchhaven on a schedule. No inbound ports need to be opened on your servers.
 
 > **Network requirements:** Agents only need outbound access on port 443 (HTTPS). If your systems are behind firewalls that inspect SSL/DNS traffic or are air-gapped, adjust your rules accordingly.
 
@@ -83,23 +84,18 @@ PatchMon uses a lightweight agent model:
 
 ### Quick Links
 
-- Installing PatchMon Server on Docker
-- Installing the PatchMon Agent
+- Installing Patchhaven Server on Docker
+- Installing the Patchhaven Agent
 - Proxmox LXC Auto-Enrollment Guide
-- PatchMon Environment Variables Reference
-- [Metrics and Telemetry](#metrics-and-telemetry)
-- [Feature Roadmap](https://feedback.patchmon.net/roadmap) (request and vote on features)
-- [Report a Bug](https://github.com/PatchMon/PatchMon/issues) (bugs are tracked in GitHub, not the feedback portal)
-- [YouTube](https://www.youtube.com/@patchmonTV)
-- [Discord Community](https://patchmon.net/discord)
-- [GitHub Repository](https://github.com/PatchMon/PatchMon)
-- [Trust Centre](https://trust.patchmon.net) (security and compliance documentation)
+- Patchhaven Environment Variables Reference
+- [Report a Bug](https://github.com/vmhomelab/PatchMon/issues)
+- [GitHub Repository](https://github.com/vmhomelab/PatchMon)
 
 ---
 
 ### Architecture
 
-PatchMon is a **single Go binary** that serves both the API and the embedded React frontend. There is no separate frontend container or web server. The binary also runs database migrations automatically on startup.
+Patchhaven is a **single Go binary** that serves both the API and the embedded React frontend. There is no separate frontend container or web server. The binary also runs database migrations automatically on startup.
 
 ```
 End Users (Browser)  ──HTTPS──▶  Reverse Proxy (optional)
@@ -135,23 +131,23 @@ In-browser RDP  ──────────────────▶  guacd
 
 ### Support
 
-- **Discord:** [patchmon.net/discord](https://patchmon.net/discord)
-- **Email:** support@patchmon.net
-- **GitHub Issues:** [Report a bug](https://github.com/PatchMon/PatchMon/issues)
+- **GitHub Issues:** [Report a bug](https://github.com/vmhomelab/PatchMon/issues)
 
 ### License
 
-PatchMon is licensed under [AGPLv3](https://github.com/PatchMon/PatchMon/blob/main/LICENSE).
+Patchhaven is licensed under [AGPLv3](https://github.com/vmhomelab/PatchMon/blob/main/LICENSE). It is based on [PatchMon](https://github.com/PatchMon/PatchMon) and is not affiliated with it.
 
 ---
 
-## Chapter 2: Settings in the Web UI {#settings-in-the-web-ui}
+<a id="settings-in-the-web-ui"></a>
+
+## Chapter 2: Settings in the Web UI
 
 ### Overview
 
-PatchMon 2.0 moves most day-to-day tuning out of the container's `.env` and into the **Settings** area of the web UI. From here you manage users and roles, host groups, agent update cadence, server-level toggles, branding, integrations, and authentication providers. Settings are stored in the database and the server re-reads them on every request (with a brief in-memory cache for hot paths), so most changes take effect without restarting the container.
+Patchhaven 2.0 moves most day-to-day tuning out of the container's `.env` and into the **Settings** area of the web UI. From here you manage users and roles, host groups, agent update cadence, server-level toggles, branding, integrations, and authentication providers. Settings are stored in the database and the server re-reads them on every request (with a brief in-memory cache for hot paths), so most changes take effect without restarting the container.
 
-> **Env vars beat DB values.** When the same setting is present both as an environment variable and as a Settings UI value, the environment variable wins. The Environment page shows a yellow ".env" source badge on those variables, marks them **Set in .env**, and does not let you edit them there, because a database value would be ignored. See PatchMon Environment Variables Reference for the full priority model.
+> **Env vars beat DB values.** When the same setting is present both as an environment variable and as a Settings UI value, the environment variable wins. The Environment page shows a yellow ".env" source badge on those variables, marks them **Set in .env**, and does not let you edit them there, because a database value would be ignored. See Patchhaven Environment Variables Reference for the full priority model.
 
 This page is the map of the Settings area: what each page does, which permission unlocks it, and which deeper chapter to read if you need more detail.
 
@@ -166,9 +162,9 @@ The left sidebar groups settings into four sections:
 1. **User Management**: users, roles, your own profile, and social/SSO authentication
 2. **Hosts Management**: host groups and agent update behaviour
 3. **Integrations**: API integrations (auto-enrolment tokens) and AI Terminal
-4. **Server**: server URL, environment variables, branding, server version, and metrics
+4. **Server**: server URL, environment variables, branding, and server version
 
-Some items only appear depending on your deployment or your edition. For example, **Server URL** and **Metrics** are only shown on the self-hosted version, and features like **Roles** (custom RBAC), **Branding**, and **AI Terminal** are gated by the corresponding capability modules on paid tiers.
+Some items only appear depending on your deployment or your edition. For example, **Server URL** is only shown outside admin mode, and features like **Roles** (custom RBAC), **Branding**, and **AI Terminal** are gated by the corresponding capability modules on paid tiers.
 
 ---
 
@@ -190,7 +186,6 @@ Some items only appear depending on your deployment or your edition. For example
 | Environment | `/settings/environment` | Read and edit server environment variables from the UI | `can_manage_settings` |
 | Branding | `/settings/branding` | Upload custom logo and favicon (Plus tier) | `can_manage_settings` + `custom_branding` module |
 | Server Version | `/settings/server-version` | Show the running version; check for updates | `can_manage_settings` |
-| Metrics | `/settings/metrics` | Control the optional telemetry opt-in | `can_manage_settings` |
 
 Notifications, alert channels, alert settings, and patch management policies live outside the Settings area in 2.0, see [Where alerts and patch policies live](#where-alerts-and-patch-policies-live) below.
 
@@ -202,7 +197,7 @@ Notifications, alert channels, alert settings, and patch management policies liv
 
 **Path:** `/settings/users`
 
-Central directory of all PatchMon accounts. From here you can:
+Central directory of all Patchhaven accounts. From here you can:
 
 - Create new users (local username/password or OIDC-matched)
 - Assign a role (`superadmin`, `admin`, `host_manager`, `user`, `readonly`, or any custom role you've created)
@@ -238,7 +233,7 @@ Your own account settings. Every authenticated user has access. Covers:
 - **Trusted Devices**: list and revoke "remember this device" exemptions from MFA challenges
 - **Dashboard preferences**: light/dark mode, card layout, default landing tab
 
-Password policy rules are live: you cannot save a password that fails the server's policy. Spaces at the start or end of a password are ignored, both when it is set and when you sign in, and the policy is checked on the password without them. See PatchMon Environment Variables Reference: Password Policy.
+Password policy rules are live: you cannot save a password that fails the server's policy. Spaces at the start or end of a password are ignored, both when it is set and when you sign in, and the policy is checked on the password without them. See Patchhaven Environment Variables Reference: Password Policy.
 
 #### Discord Auth
 
@@ -259,7 +254,7 @@ Full OpenID Connect configuration: issuer URL, client ID and secret, redirect UR
 The toggles at the top of the page that control password sign-in:
 
 - **Disable local auth**: once SSO is fully configured, the login page shows only the SSO button and the server refuses password sign-in and self-service signup.
-- **Superadmin password login if SSO is down**: only matters while **Disable local auth** is on. Off by default. When on, superadmins who have two-factor authentication set up can sign in with their PatchMon password while your identity provider cannot be reached (a network failure, or the provider returning a server error). Nobody else can. Each such sign-in raises a `sso_fallback_login` event. Changing this setting needs the Manage Superusers permission. Anyone who can cut PatchMon off from your provider and holds a superadmin's password and second factor can get in this way, so only enable it if that risk is acceptable. See [Password Login When the SSO Provider Is Unreachable](https://patchmon.net/docs/patchmon-operator-guide#sso-provider-unreachable-password-login) in the operator guide.
+- **Superadmin password login if SSO is down**: only matters while **Disable local auth** is on. Off by default. When on, superadmins who have two-factor authentication set up can sign in with their Patchhaven password while your identity provider cannot be reached (a network failure, or the provider returning a server error). Nobody else can. Each such sign-in raises a `sso_fallback_login` event. Changing this setting needs the Manage Superusers permission. Anyone who can cut Patchhaven off from your provider and holds a superadmin's password and second factor can get in this way, so only enable it if that risk is acceptable. See [Password Login When the SSO Provider Is Unreachable](https://github.com/vmhomelab/PatchMon/blob/main/docs/operator-guide.md#sso-provider-unreachable-password-login) in the operator guide.
 
 For a step-by-step walk-through (Authentik, Keycloak, Entra ID, Okta), see Setting up OIDC SSO.
 
@@ -277,11 +272,11 @@ Groups are the primary way to organise hosts for patching policies, alert routin
 
 **Path:** `/settings/agent-config`
 
-Controls how and when PatchMon agents talk to the server and update themselves:
+Controls how and when Patchhaven agents talk to the server and update themselves:
 
 - **Update interval**: how often agents perform a check-in (default: 60 minutes); hosts with the WebSocket channel open pick up interval changes live. From v2.0.3 each tick is a hash-gated check-in: the agent ships content hashes per section, and the server only requests full content for sections whose hash has changed. Steady-state cycles are a few KB instead of a few MB.
 - **Auto-update behaviour**: global on/off for automatic agent binary updates. Per-host overrides live on the host detail page.
-- **Disable apt download retries**: on by default. On apt-based hosts (Debian, Ubuntu and derivatives) running agent 2.1.8 or later, PatchMon patch runs call `apt-get upgrade` and `apt-get --only-upgrade install` with `-o Acquire::Retries=0`, so apt does not retry a failed or redirected download. This protects patch runs against CVE-2026-109518; you still need to update `apt` itself. Turn it off only if your mirrors are unreliable: with retries off, a transient download failure fails the patch run instead of being retried. Connected agents receive a change straight away and every agent picks up the current value when it starts, replacing any per-host `apt.disable_retries` in `config.yml`. `apt-get update`, dry runs and manual or unattended-upgrades runs are not affected. The compliance scanner install always runs with retries off, whatever this setting says. On Univention Corporate Server, **Patch all** runs `univention-upgrade`, which this setting does not cover; patching selected packages is covered.
+- **Disable apt download retries**: on by default. On apt-based hosts (Debian, Ubuntu and derivatives) running agent 2.1.8 or later, Patchhaven patch runs call `apt-get upgrade` and `apt-get --only-upgrade install` with `-o Acquire::Retries=0`, so apt does not retry a failed or redirected download. This protects patch runs against CVE-2026-109518; you still need to update `apt` itself. Turn it off only if your mirrors are unreliable: with retries off, a transient download failure fails the patch run instead of being retried. Connected agents receive a change straight away and every agent picks up the current value when it starts, replacing any per-host `apt.disable_retries` in `config.yml`. `apt-get update`, dry runs and manual or unattended-upgrades runs are not affected. The compliance scanner install always runs with retries off, whatever this setting says. On Univention Corporate Server, **Patch all** runs `univention-upgrade`, which this setting does not cover; patching selected packages is covered.
 - **Signup enabled**: whether the first-time setup wizard still serves the initial-admin endpoint.
 
 #### Agent Version
@@ -292,7 +287,7 @@ Inspect the bundled agent binary versions (one per OS/architecture), check for n
 
 From agent 2.1.4, each host's page also shows a **Config Version** next to the agent version. An upgraded agent updates its `config.yml` to the new release when it restarts, so the two match once the host has reported after the upgrade. See [Host Info](#host-info).
 
-See Managing the PatchMon Agent for how agents consume this information.
+See Managing the Patchhaven Agent for how agents consume this information.
 
 ---
 
@@ -321,7 +316,7 @@ Configure the AI provider used by the in-browser SSH terminal's assist feature. 
 #### Server URL
 
 **Path:** `/settings/server-url`
-**Hidden on:** PatchMon Cloud
+**Hidden on:** instances in admin mode
 
 Three fields (protocol, host, port) that together define the base URL agents use to reach the server. This is the same URL the first-time setup wizard asked you to confirm, persisted in the database so the UI can generate correct install commands for every new host you add.
 
@@ -340,9 +335,9 @@ Variables are grouped by category: Database, Server, Logging, Authentication, Pa
 
 When you save a value, the UI writes it to the database, reloads the table so it shows the value the server resolved, and shows the server's confirmation. Most settings take effect straight away and the confirmation says "Saved. The new value is in effect." Settings that are wired in at startup (`CORS_ORIGIN`, `ENABLE_LOGGING`, `LOG_LEVEL`, `ENABLE_HSTS`, `DB_TRANSACTION_LONG_TIMEOUT`) say "Saved. Restart the application for this change to take effect." instead; for those, run `docker compose restart server`.
 
-> **Tip:** If you've been managing PatchMon from `.env` files for a long time and want to move configuration into the database, clear a variable from `.env` first, then change it here. Otherwise the env value keeps winning.
+> **Tip:** If you've been managing Patchhaven from `.env` files for a long time and want to move configuration into the database, clear a variable from `.env` first, then change it here. Otherwise the env value keeps winning.
 
-Full reference: PatchMon Environment Variables Reference.
+Full reference: Patchhaven Environment Variables Reference.
 
 #### Branding
 
@@ -356,18 +351,11 @@ Logos can be PNG, JPEG or SVG, up to 5 MB. SVG files are cleaned on upload: scri
 #### Server Version
 
 **Path:** `/settings/server-version`
-**Hidden on:** PatchMon Cloud
+**Hidden on:** instances in admin mode
 
-Shows the running PatchMon server version, the latest upstream version (checked daily by the `version-update-check` automation job, see Background jobs and automation), and a manual "Check for updates" button. It does not perform the upgrade. To upgrade, PatchMon is a container-image swap (see Installing PatchMon Server on Docker).
+Shows the running Patchhaven server version, the latest version on Docker Hub (checked daily by the `version-update-check` automation job, see Background jobs and automation), and a manual "Check for updates" button. It does not perform the upgrade. To upgrade, Patchhaven is a container-image swap (see Installing Patchhaven Server on Docker).
 
 The **Show GitHub Version / Release Notes on Login Screen** toggle controls the release panel on the login page. Turning it off also stops the login page from revealing the installed server version to anyone who is not signed in.
-
-#### Metrics
-
-**Path:** `/settings/metrics`
-**Hidden on:** PatchMon Cloud
-
-Opt-in anonymous telemetry. PatchMon sends a small heartbeat (server version, number of hosts, rough OS distribution) to the upstream metrics endpoint once a day. You can turn this off, regenerate your anonymous instance ID, or send a one-off payload immediately. See [Metrics and telemetry](#metrics-and-telemetry) for exactly what is sent.
 
 ---
 
@@ -412,14 +400,16 @@ These are paid-tier features. Self-hosted users on the free tier see them in the
 ### See Also
 
 - First-time admin setup
-- PatchMon Environment Variables Reference
-- Managing the PatchMon Agent
+- Patchhaven Environment Variables Reference
+- Managing the Patchhaven Agent
 - Setting up OIDC SSO
 - Background jobs and automation
 
 ---
 
-## Chapter 3: Adding a Host {#adding-a-host}
+<a id="adding-a-host"></a>
+
+## Chapter 3: Adding a Host
 
 ### Overview
 
@@ -427,7 +417,7 @@ These are paid-tier features. Self-hosted users on the free tier see them in the
 
 This page walks through the Add Host wizard, the install command, the Waiting for Connection screen, and what to do if the agent never shows up.
 
-The server side is **UI-only**. You do not need shell access to the PatchMon server. Installing the agent on the target host is a separate job; see Installing the PatchMon Agent for distribution-specific prerequisites.
+The server side is **UI-only**. You do not need shell access to the Patchhaven server. Installing the agent on the target host is a separate job; see Installing the Patchhaven Agent for distribution-specific prerequisites.
 
 **Permission required:** `can_manage_hosts`. Users with only `can_view_hosts` see the Hosts list but not the **Add Host** button.
 
@@ -435,10 +425,10 @@ The server side is **UI-only**. You do not need shell access to the PatchMon ser
 
 You will need:
 
-- A **PatchMon user account** with `can_manage_hosts` (typically Admin or a custom role).
+- A **Patchhaven user account** with `can_manage_hosts` (typically Admin or a custom role).
 - **Console or SSH access** to the host you are adding, with root / `sudo` (Linux/FreeBSD) or Administrator (Windows).
-- **Outbound HTTPS** from the host to the PatchMon server on port 443. No inbound ports are opened on the host.
-- If your PatchMon server uses a **self-signed certificate**, decide up front whether to install the CA into the host's trust store or to bypass TLS verification in the install command.
+- **Outbound HTTPS** from the host to the Patchhaven server on port 443. No inbound ports are opened on the host.
+- If your Patchhaven server uses a **self-signed certificate**, decide up front whether to install the CA into the host's trust store or to bypass TLS verification in the install command.
 
 ### Opening the Add Host Wizard
 
@@ -493,7 +483,7 @@ Two toggles:
 
 These toggles write the initial `docker_enabled` / `compliance_enabled` state on the host record. The agent picks them up on its first connection and updates `config.yml` accordingly. If you're not sure, leave them off; you can switch them on later from the Host Detail → Integrations tab. See [Enabling Docker Integration](#enabling-docker-integration).
 
-Click **Next**. PatchMon creates the host in **Pending** state and generates a unique API ID and API key. The key is displayed **only once** (in the command on the next step). If you close the wizard without copying it, you will need to regenerate credentials from the Host Detail page.
+Click **Next**. Patchhaven creates the host in **Pending** state and generates a unique API ID and API key. The key is displayed **only once** (in the command on the next step). If you close the wizard without copying it, you will need to regenerate credentials from the Host Detail page.
 
 ### Step 3: Copy the Install Command
 
@@ -593,7 +583,7 @@ sudo rc-service patchmon-agent status
 Get-Service -Name PatchMonAgent
 ```
 
-For detailed service management, see Managing the PatchMon Agent.
+For detailed service management, see Managing the Patchhaven Agent.
 
 #### Test the connection manually
 
@@ -622,7 +612,7 @@ Common causes:
 - **TLS / certificate error**: the host does not trust the server's TLS certificate. Either install the CA into the host trust store, or set `skip_ssl_verify: true` in `/etc/patchmon/config.yml` (lab only).
 - **Connection refused / timeout**: firewall, DNS, or reverse-proxy issue. From the host, `curl -I https://patchmon.example.com` should return an HTTP response.
 
-See Managing the PatchMon Agent for a full diagnostic walkthrough and the `patchmon-agent diagnostics` command.
+See Managing the Patchhaven Agent for a full diagnostic walkthrough and the `patchmon-agent diagnostics` command.
 
 #### Nothing wrong on the host: still "Waiting"?
 
@@ -634,24 +624,26 @@ If the host has been **Pending** for a long time and you want to start over, del
 
 The Add Host wizard is designed for one host at a time. For automated enrolment:
 
-- **Proxmox LXC:** PatchMon can auto-enrol all containers on a Proxmox host. See Proxmox LXC Auto-Enrollment Guide.
+- **Proxmox LXC:** Patchhaven can auto-enrol all containers on a Proxmox host. See Proxmox LXC Auto-Enrollment Guide.
 - **Scripted deployments:** Use the Integration API to create hosts, then deploy the install command via configuration management (Ansible, Salt, Chef, cloud-init). See Integration API Documentation.
 
 ### Related Pages
 
 - [Managing Host Groups](#managing-host-groups): create groups before (or after) adding hosts.
 - [Host Detail Page](#host-detail-page): guided tour of the page you land on after enrolment.
-- Installing the PatchMon Agent: full agent-installer documentation.
-- Managing the PatchMon Agent: post-install CLI, logs, diagnostics.
+- Installing the Patchhaven Agent: full agent-installer documentation.
+- Managing the Patchhaven Agent: post-install CLI, logs, diagnostics.
 - Agent Configuration Reference: every `config.yml` field explained.
 
 ---
 
-## Chapter 4: Host Detail Page {#host-detail-page}
+<a id="host-detail-page"></a>
+
+## Chapter 4: Host Detail Page
 
 ### Overview
 
-The **Host Detail** page is the single-host workbench in PatchMon. Reach it by clicking any host's friendly name from the **Hosts** page, or navigate directly to `/hosts/<hostId>`. Every action, statistic, and tab for a specific host lives here: connection status, package counts, repositories, integrations, patch runs, agent queue, credentials, and (when the relevant modules are enabled) Docker inventory and compliance results.
+The **Host Detail** page is the single-host workbench in Patchhaven. Reach it by clicking any host's friendly name from the **Hosts** page, or navigate directly to `/hosts/<hostId>`. Every action, statistic, and tab for a specific host lives here: connection status, package counts, repositories, integrations, patch runs, agent queue, credentials, and (when the relevant modules are enabled) Docker inventory and compliance results.
 
 This page is a guided tour of the layout: what to click and what each tab is for.
 
@@ -685,7 +677,7 @@ If there's a pending patch run awaiting a fresh post-patch report, you'll see an
 | **Patch all** | Opens the Patching wizard pre-scoped to this host. On Windows hosts it needs agent 2.1.4 or later (see [Windows patching](#windows-patching)). | Yes |
 | **Reboot** | Asks for confirmation and a delay, then restarts the host. Needs `can_manage_hosts`. See [Remote Actions](#remote-actions). | Yes |
 | **Deploy Agent** (key icon) | Opens the Credentials modal with the install command and API credentials. | No |
-| **Refresh** (circular arrow) | Re-fetches host data from the PatchMon server (UI only). | No |
+| **Refresh** (circular arrow) | Re-fetches host data from the Patchhaven server (UI only). | No |
 | **Delete host** (trash icon) | Opens a confirmation dialog and then removes the host record. | No |
 
 #### Package statistics cards
@@ -742,11 +734,11 @@ Quick reference panel for the host's identity and agent settings. Fields include
 - **Agent Auto-update**: per-host toggle, on by default for new hosts so the global setting alone decides whether agents update. Turn it off to keep a single host on its current agent version. If global auto-update is disabled, a yellow warning badge is shown with a tooltip pointing to **Settings → Agent Updates**.
 - **Force Agent Version Upgrade**: the **Update Now** button sends an immediate upgrade command via WebSocket. Disabled when the agent is offline. While a patch run is queued, validating or running on the host, it is refused with "A patch run is in progress on this host. Try again when it finishes.", and automatic agent updates wait until the run is over, so an agent restart never cuts a patch run short.
 
-See Managing the PatchMon Agent for what the agent does when it receives an upgrade command.
+See Managing the Patchhaven Agent for what the agent does when it receives an upgrade command.
 
 #### Host identity warnings
 
-From PatchMon 2.1.4 every agent knows the ID of its host record (`host_id` in its `config.yml`) and reports it. The host page uses this to warn about agents that are not what they seem. Neither warning blocks the agent: reports keep arriving and are filed under the host the agent's credentials belong to.
+From Patchhaven 2.1.4 every agent knows the ID of its host record (`host_id` in its `config.yml`) and reports it. The host page uses this to warn about agents that are not what they seem. Neither warning blocks the agent: reports keep arriving and are filed under the host the agent's credentials belong to.
 
 - **Host ID mismatch**: the agent's `config.yml` names a different host than its credentials belong to. Usually the file was copied from another machine or edited by hand. Fix it on the machine with `sudo patchmon-agent config sync-host-id` (which adopts this host's ID), or reinstall the agent with the install command from this host's page. The warning clears on the agent's next check-in. See the operator guide's Agent Troubleshooting chapter for details.
 - **Possible clone**: two different machines appear to be reporting with this host's credentials, typically because a VM or container was cloned after the agent was installed. Their data alternates on this one host. Give each clone its own host (the operator guide's Agent Troubleshooting chapter has the steps), then either:
@@ -762,7 +754,7 @@ Visible when the agent has reported network data. Two sections:
   - Name, type, and UP/DOWN status.
   - MAC address, MTU, and link speed / duplex.
   - All `inet` and `inet6` addresses with netmask and gateway.
-  - A **star** icon to mark one interface as the **primary**. PatchMon will use that interface's primary address as the host's IP everywhere in the UI, overriding auto-detection.
+  - A **star** icon to mark one interface as the **primary**. Patchhaven will use that interface's primary address as the host's IP everywhere in the UI, overriding auto-detection.
 
 Clearing the primary flag re-enables auto-detection.
 
@@ -804,7 +796,7 @@ Retention is governed by the `AGENT_REPORTS_RETENTION_DAYS` environment variable
 
 A free-text area for operator notes: change windows, ownership, special configuration, support contacts. Click into the text area to edit, then **Save**.
 
-Notes are visible to any user with `can_view_hosts` on this PatchMon deployment.
+Notes are visible to any user with `can_view_hosts` on this Patchhaven deployment.
 
 ### Integrations
 
@@ -877,7 +869,7 @@ Requires the `compliance` module.
 Browser-based SSH session to the host, proxied through the agent. No inbound port is needed on the host; the connection is routed over the existing agent WebSocket. Typical workflow:
 
 1. Open the **Terminal** tab.
-2. PatchMon fetches a short-lived SSH ticket and opens a WebSocket to the agent.
+2. Patchhaven fetches a short-lived SSH ticket and opens a WebSocket to the agent.
 3. The agent connects to localhost SSH (or the configured target) and relays the session.
 4. AI-assisted analysis is available within the terminal UI.
 
@@ -887,13 +879,15 @@ On Windows hosts the tab connects to the Windows OpenSSH Server, which is not en
 
 ### RDP (Windows only)
 
-Browser-based RDP session using a Guacamole (`guacd`) gateway on the PatchMon server. Like the Terminal tab, it uses the agent to reach the host without requiring inbound firewall rules.
+Browser-based RDP session using a Guacamole (`guacd`) gateway on the Patchhaven server. Like the Terminal tab, it uses the agent to reach the host without requiring inbound firewall rules.
 
 Visible only on Windows hosts, gated by the `rdp` module, and requires the agent-side `rdp-proxy-enabled` switch to be on in `config.yml`.
 
-### Remote Actions {#remote-actions}
+<a id="remote-actions"></a>
 
-Everything on this tab is carried out by the PatchMon agent on the host, so the host must be connected and run an agent version that supports it. An older agent does not pick the command up, and the entry in **History** ends as failed.
+### Remote Actions
+
+Everything on this tab is carried out by the Patchhaven agent on the host, so the host must be connected and run an agent version that supports it. An older agent does not pick the command up, and the entry in **History** ends as failed.
 
 On Linux and FreeBSD hosts the tab offers **Reboot** and the history. The other actions are for Windows.
 
@@ -911,21 +905,23 @@ Choose when the host should restart, from immediately to in one hour. All progra
 
 Type a command, paste a whole script, or load a `.ps1` file (up to 256 KB), pick a time limit, and click **Run** (or press Ctrl+Enter). The output appears while the script runs. **Stop** ends it.
 
-- **It is off by default.** Someone with administrator rights on the host has to set `powershell-enabled: true` there. The PatchMon server cannot switch it on. See the PowerShell section of the Agent Configuration Reference in the operator guide.
+- **It is off by default.** Someone with administrator rights on the host has to set `powershell-enabled: true` there. The Patchhaven server cannot switch it on. See the PowerShell section of the Agent Configuration Reference in the operator guide.
 - **It runs as SYSTEM**, with full rights on the host, in Windows PowerShell. It has no desktop and cannot answer prompts; a script that waits for input ends at its time limit.
 - **Do not put passwords in a script.** The script and its output are stored on the server and are visible to everyone with `can_run_scripts`. Other roles that can see the host see only that a script ran.
 - Very long output is shortened.
 
-#### Uninstalling a Windows update {#uninstall-windows-update}
+<a id="uninstall-windows-update"></a>
+
+#### Uninstalling a Windows update
 
 If an update causes problems, find its KB number under **Installed Windows updates** and click **Uninstall**. To remove it from several hosts at once, open the KB on the **Packages** page, click **Uninstall update**, and select the hosts.
 
-**Do not install this update again** is ticked by default. The agent then hides the update in Windows Update and leaves it out of PatchMon patch runs. It is listed under **Blocked updates**, where **Allow again** lifts the block.
+**Do not install this update again** is ticked by default. The agent then hides the update in Windows Update and leaves it out of Patchhaven patch runs. It is listed under **Blocked updates**, where **Allow again** lifts the block.
 
 What to know before you use it:
 
 - The host loses the fixes in that update, including security fixes.
-- Removal can take up to an hour and usually needs a restart to finish. PatchMon tells you, but does not restart the host by itself.
+- Removal can take up to an hour and usually needs a restart to finish. Patchhaven tells you, but does not restart the host by itself.
 - Windows does not allow every update to be removed. Servicing stack updates and updates marked as permanent stay installed, and the entry in **History** shows the reason Windows gave.
 - A block applies to one KB number. Next month's cumulative update has a new number, contains the same changes, and is offered again. If the problem persists, block that one too, or pause patching with a [patch policy](#patch-policies-and-scheduling).
 - Only operating system updates can be removed this way. Driver, Defender and Office updates cannot.
@@ -986,19 +982,21 @@ All data shown on mobile is the same as on desktop; only the layout changes.
 
 - [Adding a Host](#adding-a-host): how a host gets here in the first place.
 - [Managing Host Groups](#managing-host-groups): editing group membership.
-- Managing the PatchMon Agent: CLI equivalents of the actions on this page.
+- Managing the Patchhaven Agent: CLI equivalents of the actions on this page.
 - [Enabling Docker Integration](#enabling-docker-integration): what turning on the Docker toggle actually does.
 - [Docker Inventory Tour](#docker-inventory-tour): the fleet-wide view of the data surfaced on the Docker tab.
 
 ---
 
-## Chapter 5: Managing Host Groups {#managing-host-groups}
+<a id="managing-host-groups"></a>
+
+## Chapter 5: Managing Host Groups
 
 ### Overview
 
-Host groups are the primary way to organise your fleet in PatchMon. A group is a named bucket with a colour and an optional description. Each host can belong to any number of groups. Groups appear as a column and filter on the Hosts page, as a selector on the Patching page, as a scope for patch policies, and as a filter in the Integration API.
+Host groups are the primary way to organise your fleet in Patchhaven. A group is a named bucket with a colour and an optional description. Each host can belong to any number of groups. Groups appear as a column and filter on the Hosts page, as a selector on the Patching page, as a scope for patch policies, and as a filter in the Integration API.
 
-This page covers creating, editing, and deleting groups, assigning hosts to them, and how groups feed into other parts of PatchMon.
+This page covers creating, editing, and deleting groups, assigning hosts to them, and how groups feed into other parts of Patchhaven.
 
 **Permission required:** `can_manage_settings` to create / edit / delete groups (the page sits under **Settings**); `can_manage_hosts` to change which groups a host belongs to.
 
@@ -1079,7 +1077,7 @@ Deletion is restricted to prevent you from orphaning hosts by accident.
 
 You cannot delete a group that still contains hosts. The UI prevents it and the server returns an error. To delete a populated group, first move or remove the hosts:
 
-- Move each host out of the group: open the host, untick the group in the **Host Groups** field, and save. The host stays in PatchMon and keeps any other group memberships.
+- Move each host out of the group: open the host, untick the group in the **Host Groups** field, and save. The host stays in Patchhaven and keeps any other group memberships.
 - Or use bulk-assign from the Hosts page to reassign many hosts at once.
 
 Once the group is empty, return to **Settings → Host Groups** and delete it.
@@ -1154,11 +1152,13 @@ A few patterns worth knowing:
 
 ---
 
-## Chapter 6: Package Inventory {#package-inventory}
+<a id="package-inventory"></a>
+
+## Chapter 6: Package Inventory
 
 ### Overview
 
-The **Packages** page is PatchMon's fleet-wide package inventory. It aggregates every package reported by every agent across your fleet into a single searchable list, with one row per unique package name, showing how many hosts have it installed, how many need updates, whether any of those updates are security-flagged, and which repositories supply the latest version.
+The **Packages** page is Patchhaven's fleet-wide package inventory. It aggregates every package reported by every agent across your fleet into a single searchable list, with one row per unique package name, showing how many hosts have it installed, how many need updates, whether any of those updates are security-flagged, and which repositories supply the latest version.
 
 This page walks through the Packages list, the filters, the per-package detail page, and how the inventory ties into the **Outdated Packages** card on the Dashboard.
 
@@ -1231,7 +1231,7 @@ Default columns:
 | **Package** | Package name with a `Package` icon. Click the name to open the Package Detail page. An `Info` bubble appears when the package has a description; click it to see the description in a modal. |
 | **Installed On** | Number of hosts with the package. When some (but not all) of those hosts need an update, the column shows `N/M hosts` (for example `3/12 hosts` means 3 of 12 are outdated). Clicking the cell opens the relevant set of hosts on the Hosts page. |
 | **Status** | One of three badges: **Up to Date** (green), **Update Available** (amber), **Security Update Available** (red, with a shield icon). |
-| **Latest Version** | The newest version PatchMon has seen reported across all hosts for this package. |
+| **Latest Version** | The newest version Patchhaven has seen reported across all hosts for this package. |
 | **Source Repos** | Repo chips. Each chip links to that repository. If more than three sources are reported, the overflow is shown as `+N`. |
 
 With a host filter active, **Installed On**, **Status** and **Latest Version** describe that host alone: Installed On reads `1 host` and opens that host, Status is that host's own update state, and Latest Version is the version available to that host (or its installed version when it is up to date).
@@ -1240,7 +1240,7 @@ The **Columns** button lets you hide any column except the select checkbox, drag
 
 #### How "Installed On" is calculated
 
-The count includes every host PatchMon has seen reporting the package, regardless of version. The "needs updates" part of `N/M hosts` is hosts whose currently installed version is older than the latest version available from their configured repositories.
+The count includes every host Patchhaven has seen reporting the package, regardless of version. The "needs updates" part of `N/M hosts` is hosts whose currently installed version is older than the latest version available from their configured repositories.
 
 #### Security vs Regular updates
 
@@ -1260,7 +1260,7 @@ Clicking a package name (or using the filter chip from a host's detail page) ope
 
 Lists every host where the package is installed. Key elements:
 
-- Top summary cards: **Updates Needed**, **Latest Version**, **Updated** (when PatchMon last saw a report for the package), **Hosts with Package**, **Up to Date**.
+- Top summary cards: **Updates Needed**, **Latest Version**, **Updated** (when Patchhaven last saw a report for the package), **Hosts with Package**, **Up to Date**.
 - A **Source Repositories** strip showing every repo across the fleet that supplies this package (click through to a repo detail).
 - **Description** panel: the package description as reported by the host's package manager.
 - **Only pending** filter: ticked by default; untick to see every host, including ones already up to date.
@@ -1307,12 +1307,14 @@ From there, you can drill into individual packages, set up a patch run, or narro
 
 ### Tips
 
-- **Live list, periodic backing data.** Rows are fetched from the PatchMon server and reflect the most recent reports submitted by each host. To refresh a host's data immediately, open the host's detail page and click **Fetch Report**. The Packages list picks up the new state on its next refetch (or click **Refresh** on the Packages page).
+- **Live list, periodic backing data.** Rows are fetched from the Patchhaven server and reflect the most recent reports submitted by each host. To refresh a host's data immediately, open the host's detail page and click **Fetch Report**. The Packages list picks up the new state on its next refetch (or click **Refresh** on the Packages page).
 - **Drilling down into patch state.** The **Hosts** page is the better starting point when you care about which *hosts* are behind on updates. Use the Packages page when you care about which *packages* expose the fleet.
 - **Windows hosts.** Package reporting covers installed applications (enriched with winget update data) and Windows Updates; Chocolatey is not used. **Patch all** and **Patch selected** work on Windows hosts running agent 2.1.4 or later. Windows Update rows show a **Windows Update** source and apps a **winget** source; apps winget does not recognise are listed as **Not patchable**. See [Windows patching](#windows-patching).
 - **Arch Linux hosts.** Only **Patch all** is available. On a package's detail page an Arch host shows **Patch all only** instead of a **Patch** button. See [Arch Linux patching](#arch-patching).
 
-### The Inventory Page {#software-inventory}
+<a id="software-inventory"></a>
+
+### The Inventory Page
 
 **Assets → Inventory** (`/inventory`) answers "what is installed where". Where the Packages page shows one row per package, Inventory shows one row per installation: every program on every Linux, FreeBSD and Windows host. Windows updates are left out, since they are not programs.
 
@@ -1338,11 +1340,13 @@ About the install date:
 - Windows records only a day for most programs, and some installers record nothing. Alpine does not record a date at all. Those rows show **-**.
 - Publisher and date appear once the host runs an agent that reports them and has checked in.
 
-#### Hosts {#inventory-hosts}
+<a id="inventory-hosts"></a>
+
+#### Hosts
 
 The **Hosts** tab (`/inventory?tab=hosts`) lists every host with its operating system, CPU, RAM, IP, MAC address and number of installed programs. Search covers name, operating system, CPU, and every IP and MAC address of a host, with a MAC written with colons or dashes. The MAC address shown belongs to the interface you set as the main one, otherwise to the interface that holds the shown IP.
 
-Click a host to see everything PatchMon knows about it on one page:
+Click a host to see everything Patchhaven knows about it on one page:
 
 - **Operating system:** version, architecture, kernel, hostname and uptime.
 - **Hardware:** CPU model and cores, RAM and swap.
@@ -1356,16 +1360,18 @@ Click a host to see everything PatchMon knows about it on one page:
 
 - [Host Detail Page](#host-detail-page): per-host package summary and fetch-report actions.
 - [Repository Tracking](#repository-tracking): see which repositories each package comes from.
-- Managing the PatchMon Agent: how the agent collects package data.
+- Managing the Patchhaven Agent: how the agent collects package data.
 - Integration API Documentation: fetch the same inventory programmatically.
 
 ---
 
-## Chapter 7: Repository Tracking {#repository-tracking}
+<a id="repository-tracking"></a>
+
+## Chapter 7: Repository Tracking
 
 ### Overview
 
-Every Linux host configures one or more **package repositories**: `sources.list` entries on Debian/Ubuntu, `.repo` files under `/etc/yum.repos.d/` on RHEL-family, `repositories` on Alpine, `pacman.conf` entries on Arch, and `pkg` sources on FreeBSD. PatchMon's agent inventories those repositories on every report and sends them up alongside the package list. The server aggregates the results into a single fleet-wide view on the **Repositories** page.
+Every Linux host configures one or more **package repositories**: `sources.list` entries on Debian/Ubuntu, `.repo` files under `/etc/yum.repos.d/` on RHEL-family, `repositories` on Alpine, `pacman.conf` entries on Arch, and `pkg` sources on FreeBSD. Patchhaven's agent inventories those repositories on every report and sends them up alongside the package list. The server aggregates the results into a single fleet-wide view on the **Repositories** page.
 
 This page walks through the Repositories list and detail view, the filters, how security is determined, and how repository data is kept current.
 
@@ -1373,7 +1379,7 @@ This page walks through the Repositories list and detail view, the filters, how 
 
 ### What a Repository Entry Represents
 
-A repository record in PatchMon corresponds to a package source as reported by a host's package manager:
+A repository record in Patchhaven corresponds to a package source as reported by a host's package manager:
 
 | Package manager | Repository source |
 |-----------------|-------------------|
@@ -1449,7 +1455,7 @@ Clicking a repository opens `/repositories/<id>`, the **Repository Detail** page
 - **Delete repository** button opens a confirmation dialog.
 - Top-right summary chips: secure / insecure, active / inactive, last updated.
 
-Editing or deleting a repository from this screen affects the **PatchMon record**, not the underlying host configuration. The next time an agent reports, PatchMon will reconcile with what's actually on the host. If the repo is still configured on any host, it will reappear. Delete is most useful for stale records where no host actively uses the repo.
+Editing or deleting a repository from this screen affects the **Patchhaven record**, not the underlying host configuration. The next time an agent reports, Patchhaven will reconcile with what's actually on the host. If the repo is still configured on any host, it will reappear. Delete is most useful for stale records where no host actively uses the repo.
 
 #### Hosts Using This Repository
 
@@ -1465,7 +1471,7 @@ Use this view to answer "who's still pulling from this old mirror?" questions.
 
 #### Packages from this Repository
 
-A searchable, paginated list of every package PatchMon has seen delivered through this repository. Each row shows:
+A searchable, paginated list of every package Patchhaven has seen delivered through this repository. Each row shows:
 
 - Package name (link to the Package Detail page).
 - Latest version.
@@ -1480,7 +1486,7 @@ Agents collect their repository configuration on every report cycle:
 
 1. The agent runs package-manager introspection (`apt-cache policy`, `dnf repolist`, etc.).
 2. The result is serialised and sent alongside the package inventory and system info.
-3. The PatchMon server upserts repository records and updates the per-host link table:
+3. The Patchhaven server upserts repository records and updates the per-host link table:
    - New repositories appear.
    - Removed repositories are marked inactive (and retained as records, so historical package activity can still reference them).
    - URL or distribution changes are reconciled. If you change a URL in `/etc/apt/sources.list`, the next report updates it.
@@ -1503,7 +1509,7 @@ Some legitimate setups (for example, local intranet mirrors, or signed-but-insec
 
 From the Repositories table or detail page, operators with `can_manage_hosts` can delete a record. The confirmation dialog lists the impact:
 
-- The repository record is removed from PatchMon.
+- The repository record is removed from Patchhaven.
 - Per-host links to that record are removed.
 - The underlying host configuration is **not** changed; no file on the host is modified.
 
@@ -1513,16 +1519,18 @@ Because the agent re-reports every cycle, a delete is only permanent if no host 
 
 - [Package Inventory](#package-inventory): browse packages, and use the repository chips there to jump to the repo detail.
 - [Host Detail Page](#host-detail-page): per-host repositories surface through the **Repos** summary card.
-- Managing the PatchMon Agent: how the agent collects repository data on each report.
+- Managing the Patchhaven Agent: how the agent collects repository data on each report.
 - Integration API Documentation: repositories are exposed as API objects for external tooling and compliance reporting.
 
 ---
 
-## Chapter 8: Patching Overview {#patching-overview}
+<a id="patching-overview"></a>
+
+## Chapter 8: Patching Overview
 
 ### What Patching Is
 
-Patching is the PatchMon feature that lets you deploy package and security updates to your Linux and FreeBSD hosts on demand or on a schedule, with validation, approval, stop, retry, and live log streaming over WebSocket. You drive it from the **Patching** page in the web UI, or from the **Patching** tab on any Host Detail page.
+Patching is the Patchhaven feature that lets you deploy package and security updates to your Linux and FreeBSD hosts on demand or on a schedule, with validation, approval, stop, retry, and live log streaming over WebSocket. You drive it from the **Patching** page in the web UI, or from the **Patching** tab on any Host Detail page.
 
 Patching in 2.0 is a first-class module rather than a side-feature. Runs are persisted, queued through Redis/asynq, executed by the agent on the host, and streamed back to the browser live.
 
@@ -1641,22 +1649,26 @@ The agent chooses the patching back-end by detecting the host's package manager.
 | `apt-get` and `univention-upgrade` | Univention Corporate Server 5.0 and 5.2 (tested on 5.0-10 and 5.2-7) | Yes, with agent 2.1.4 or later. See [Univention Corporate Server patching](#ucs-patching). |
 | Windows Update Agent (WUA) + winget | Windows 10/11, Server 2019/2022/2025 | Yes, with agent 2.1.4 or later (separate path) |
 
-#### Arch Linux patching {#arch-patching}
+<a id="arch-patching"></a>
+
+#### Arch Linux patching
 
 Arch Linux does not support partial upgrades: syncing the package databases and then upgrading only some packages can leave a package linked against libraries that are not installed yet. The Arch Wiki explains this under [System maintenance: Partial upgrades are unsupported](https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported). Upgrading `curl` this way on an out-of-date host can stop `pacman` itself from starting, and then the host cannot be patched at all.
 
-PatchMon therefore offers only **Patch all** on hosts that use `pacman`. It runs `pacman -Syu --noconfirm`, which syncs the databases and upgrades every package in one transaction.
+Patchhaven therefore offers only **Patch all** on hosts that use `pacman`. It runs `pacman -Syu --noconfirm`, which syncs the databases and upgrades every package in one transaction.
 
-**Patch selected** is refused at every step, all with the same message: "Arch Linux does not support partial upgrades, so PatchMon cannot patch selected packages on this host. Use Patch all."
+**Patch selected** is refused at every step, all with the same message: "Arch Linux does not support partial upgrades, so Patchhaven cannot patch selected packages on this host. Use Patch all."
 
 - The UI disables it for Arch hosts and explains why.
 - The server rejects a new `patch_package` run for an Arch host.
-- A `patch_package` run for an Arch host that was queued or scheduled before you upgraded PatchMon is marked **failed** with the same message when it comes due. It is never sent to the agent.
+- A `patch_package` run for an Arch host that was queued or scheduled before you upgraded Patchhaven is marked **failed** with the same message when it comes due. It is never sent to the agent.
 - The agent refuses one if it still receives it, before running any `pacman` command. It also refuses a dry run on Arch, because `pacman -Syu -p` syncs the package databases without upgrading.
 
 **Older pending runs.** An Arch `patch_package` run left waiting for validation or approval from before the upgrade can no longer be approved or retried. Delete it from **Patching → Runs & History** and use **Patch all** instead.
 
-#### Alpine patching {#alpine-patching}
+<a id="alpine-patching"></a>
+
+#### Alpine patching
 
 Alpine hosts are patched with `apk` on Alpine 3.21 and later, with agent 2.1.4 or later: apk-tools 2 on 3.21 and 3.22, apk-tools 3 from 3.23. Every run, real or dry, plans before it changes anything:
 
@@ -1669,17 +1681,19 @@ Alpine hosts are patched with `apk` on Alpine 3.21 and later, with agent 2.1.4 o
 
 **Patch selected** runs `apk upgrade <packages>`, never `apk add`, so `/etc/apk/world` is not changed. Packages built from the same source as a selected package are upgraded with it: selecting `libssl3` also upgrades `libcrypto3`, because apk will not upgrade one without the other. If apk still leaves a selected package alone, the run output says so; select the packages it needs as well, or use **Patch all**.
 
-**Held packages.** A version constraint in `/etc/apk/world` (for example `busybox=1.37.0-r29`) holds a package at that version. apk skips held packages, and so does PatchMon: the run succeeds and its output names each one, for example `Held by /etc/apk/world: busybox=1.37.0-r29 (1.37.0-r30 available)`, along with any package held back with it. Held packages are reported as up to date in the package inventory rather than offered for patching.
+**Held packages.** A version constraint in `/etc/apk/world` (for example `busybox=1.37.0-r29`) holds a package at that version. apk skips held packages, and so does Patchhaven: the run succeeds and its output names each one, for example `Held by /etc/apk/world: busybox=1.37.0-r29 (1.37.0-r30 available)`, along with any package held back with it. Held packages are reported as up to date in the package inventory rather than offered for patching.
 
-If the installed version of a package breaks its own constraint in `/etc/apk/world`, apk refuses every upgrade. PatchMon then fails the run before changing anything and names the line to correct, for example change `busybox<1.0` to `busybox=1.37.0-r29` or remove the version, then retry.
+If the installed version of a package breaks its own constraint in `/etc/apk/world`, apk refuses every upgrade. Patchhaven then fails the run before changing anything and names the line to correct, for example change `busybox<1.0` to `busybox=1.37.0-r29` or remove the version, then retry.
 
 **Security updates** on Alpine come from the Alpine security database (`secdb.alpinelinux.org`). An update is marked as a security update when it moves the package past a version that fixed a published issue. The agent fetches the database for the branch in `/etc/apk/repositories` at most every 6 hours. If it cannot reach it, it tries again after an hour, and meanwhile the report still goes through, using the last copy it fetched or, without one, marking no updates as security updates. See `apk_secdb` in the Operator Guide to turn the lookup off.
 
 **Reboot required** is set when the installed kernel package (`linux-lts`, `linux-virt` and so on) is newer than the running kernel. Alpine containers (Docker or LXC) run the host's kernel, so they never report a reboot as required.
 
-#### Univention Corporate Server patching {#ucs-patching}
+<a id="ucs-patching"></a>
 
-Univention Corporate Server (UCS) hosts use the Linux agent: choose **Linux** in the Add Host wizard. With PatchMon 2.1.4 or later, server and agent, they are listed as Univention Corporate Server with their release, patch level and errata level, for example `5.2-7 errata606`. Older agents show UCS 5.0 as Debian 10 and UCS 5.2 without its patch level, but report and patch through apt as they do on Debian.
+#### Univention Corporate Server patching
+
+Univention Corporate Server (UCS) hosts use the Linux agent: choose **Linux** in the Add Host wizard. With Patchhaven 2.1.4 or later, server and agent, they are listed as Univention Corporate Server with their release, patch level and errata level, for example `5.2-7 errata606`. Older agents show UCS 5.0 as Debian 10 and UCS 5.2 without its patch level, but report and patch through apt as they do on Debian.
 
 **Inventory** comes from apt, as on Debian, so the outdated packages are the errata updates published for the installed release.
 
@@ -1688,15 +1702,17 @@ Univention Corporate Server (UCS) hosts use the Linux agent: choose **Linux** in
 | **Patch all** | `univention-upgrade --noninteractive --disable-app-updates --updateto <installed release>`, for example `--updateto 5.2-7` |
 | **Patch selected** | `apt-get --only-upgrade install <packages>`, as on Debian |
 
-**Patch all** installs every errata update for the installed release through Univention's own updater, which also clears the "updates available" notice in the Univention Management Console. It never starts a release update, such as 5.2-7 to 5.2-8 or 5.0-10 to 5.1-0, and never updates App Center apps. Neither appears in the package list PatchMon shows, and a release update can need preparation and a maintenance window. Install them from the Univention Management Console, or by running `univention-upgrade` on the host. When a release update is waiting, the run output says so: `5.1-0 is available but updater has been instructed to stop at version 5.0-10.`
+**Patch all** installs every errata update for the installed release through Univention's own updater, which also clears the "updates available" notice in the Univention Management Console. It never starts a release update, such as 5.2-7 to 5.2-8 or 5.0-10 to 5.1-0, and never updates App Center apps. Neither appears in the package list Patchhaven shows, and a release update can need preparation and a maintenance window. Install them from the Univention Management Console, or by running `univention-upgrade` on the host. When a release update is waiting, the run output says so: `5.1-0 is available but updater has been instructed to stop at version 5.0-10.`
 
-**Security updates.** Univention publishes fixes as errata updates, not through a separate security repository, so PatchMon does not mark UCS updates as security updates.
+**Security updates.** Univention publishes fixes as errata updates, not through a separate security repository, so Patchhaven does not mark UCS updates as security updates.
 
 **Compliance scanning.** UCS 5.2 is scanned with the Debian 12 OpenSCAP content and CIS profiles, which needs agent 2.1.4 or later. UCS 5.0 is based on Debian 10, for which no current OpenSCAP content is published, so compliance scanning is not supported on it.
 
 **Reboot required** is set when an update installs a newer kernel than the one running.
 
-#### openSUSE and SLES patching {#zypper-patching}
+<a id="zypper-patching"></a>
+
+#### openSUSE and SLES patching
 
 openSUSE and SLES hosts report inventory and are patched with `zypper`, with agent 2.1.4 or later. Older agents fail every report on these hosts with `unsupported package manager: unknown`; update the agent to fix it.
 
@@ -1713,7 +1729,7 @@ openSUSE and SLES hosts report inventory and are patched with `zypper`, with age
 | **Patch all** | `zypper patch --with-update`: every needed patch, then any update that no patch covers, such as packages from third-party repositories | `zypper dist-upgrade`, the only supported way to update a rolling release |
 | **Patch selected** | `zypper update <packages>` | `zypper update <packages>`, with a warning that a partial update of a rolling release is not supported upstream |
 
-**Tumbleweed with Packman or other OBS repositories.** `zypper dist-upgrade` keeps each package with the vendor it came from, and PatchMon refuses any plan that changes a package's vendor. If you switch packages to Packman or another vendor, run `zypper dup --allow-vendor-change` once by hand to make that move deliberately; later runs keep the new vendor and patch normally.
+**Tumbleweed with Packman or other OBS repositories.** `zypper dist-upgrade` keeps each package with the vendor it came from, and Patchhaven refuses any plan that changes a package's vendor. If you switch packages to Packman or another vendor, run `zypper dup --allow-vendor-change` once by hand to make that move deliberately; later runs keep the new vendor and patch normally.
 
 Patch runs include patches that suggest a reboot, such as kernel updates, and accept licence prompts, so an unattended run does not silently skip them.
 
@@ -1725,7 +1741,7 @@ Patch runs include patches that suggest a reboot, such as kernel updates, and ac
 
 **Exit codes** are reported in plain words. A run that needs a reboot (zypper exit code 102) or skipped a repository it could not refresh (106) succeeds with a note in the output. A run where packages were installed but an RPM script failed (107) is marked failed, so that someone checks the output and runs `zypper verify` on the host.
 
-**Dependency problems.** If zypper cannot plan an update without a choice, for example removing a package or skipping patches, PatchMon does not choose for you. The run fails and quotes zypper's problem and the solutions it offers. Resolve it once on the host with zypper, then run the patch again.
+**Dependency problems.** If zypper cannot plan an update without a choice, for example removing a package or skipping patches, Patchhaven does not choose for you. The run fails and quotes zypper's problem and the solutions it offers. Resolve it once on the host with zypper, then run the patch again.
 
 Leap 16.0 containers made from the stock Proxmox template hit this on their first Patch all. The template ships `systemd-sysvcompat`, which the Leap 16.0 repository no longer carries, and the systemd update conflicts with it. Run `zypper rm systemd-sysvcompat` once on the container, then patch.
 
@@ -1733,9 +1749,11 @@ Leap 16.0 containers made from the stock Proxmox template hit this on their firs
 
 **Reboot required** is set when libzypp flags it after installing a kernel or another package that needs a reboot (`zypper needs-rebooting`), or when the running kernel is older than the newest installed one.
 
-#### Windows patching {#windows-patching}
+<a id="windows-patching"></a>
 
-Windows hosts are patched from the same places as Linux hosts: Host Detail, the Packages page and the Patch wizard. The agent on the host must be **2.1.4 or later**. For an older agent the server refuses the run with "Update the PatchMon agent on this host to v2.1.4 or later to patch Windows"; update the agent first (**Host Info → Update Now**).
+#### Windows patching
+
+Windows hosts are patched from the same places as Linux hosts: Host Detail, the Packages page and the Patch wizard. The agent on the host must be **2.1.4 or later**. For an older agent the server refuses the run with "Update the Patchhaven agent on this host to v2.1.4 or later to patch Windows"; update the agent first (**Host Info → Update Now**).
 
 ##### What can be patched
 
@@ -1748,7 +1766,7 @@ Windows hosts are patched from the same places as Linux hosts: Host Detail, the 
 | Microsoft Store apps, on a host running an older agent | Nothing | The available update, with a **Microsoft Store app** badge; not selectable |
 | Apps pinned with `winget pin` | Nothing until the pin is removed | The available update, with a **Pinned in winget** badge; not selectable |
 
-The agent reads installed applications from the Windows registry and matches them against winget. PatchMon only ever asks winget to upgrade a package by its exact winget Id. An app that winget has no match for has no Id, so there is no safe way to tell winget which package to upgrade. These apps still report their available version, but they cannot be selected; the tooltip reads "Not patchable: this app was not found in winget. Update it with its own updater." Use the vendor's updater or your software deployment tool for them.
+The agent reads installed applications from the Windows registry and matches them against winget. Patchhaven only ever asks winget to upgrade a package by its exact winget Id. An app that winget has no match for has no Id, so there is no safe way to tell winget which package to upgrade. These apps still report their available version, but they cannot be selected; the tooltip reads "Not patchable: this app was not found in winget. Update it with its own updater." Use the vendor's updater or your software deployment tool for them.
 
 Hosts without winget (it ships with the App Installer package, which Windows Server 2019 and 2022, Server Core and LTSC editions often do not have) list every app as Not patchable. Windows Updates still patch. Windows Server 2025 includes winget as standard.
 
@@ -1761,7 +1779,7 @@ Agent 2.1.9 and later also read the host's Microsoft Store update queue, so a St
 - If the Store has no update for the app, the item ends **Not applicable** with "No Microsoft Store update available".
 - If the Store reports an error, pauses the update (for example on a metered connection) or does not finish within 30 minutes, the item ends **Failed** with the Store's error code where there is one. A timed-out update may still finish later.
 
-On a host running an older agent, Store apps keep showing their available update with a **Microsoft Store app** badge and cannot be selected: "Microsoft Store app: update the PatchMon agent on this host to v2.1.9 or later to patch it".
+On a host running an older agent, Store apps keep showing their available update with a **Microsoft Store app** badge and cannot be selected: "Microsoft Store app: update the Patchhaven agent on this host to v2.1.9 or later to patch it".
 
 **Pinned apps.** An app you have pinned on the host with `winget pin add` also keeps showing its update, with a **Pinned in winget** badge, and cannot be selected: "Pinned with winget pin; remove the pin on the host to update it". Pinned apps are left out of Patch all. Remove the pin (`winget pin remove`) and wait for the next report to patch it.
 
@@ -1780,7 +1798,7 @@ Patch all checks the host again when the run starts, so it installs whatever is 
 
 **Drivers, optional updates and feature upgrades are never part of Patch all.** Select them individually with **Patch selected**. Selecting a feature upgrade (for example a move to a new Windows 11 version) shows a warning in the wizard: "Feature upgrades download several GB, can take over an hour and need one or more restarts to finish."
 
-To keep something out of Patch all on one host, hide the update in Windows (hidden updates disappear from PatchMon too), or pin the app with `winget pin add`. Once the next report has seen the pin, the app is shown as pinned and Patch all leaves it out. If the pin was added after the last report, the agent still checks it before upgrading: the app is not upgraded and the item ends **Skipped** with "Pinned in winget: remove the pin to update it".
+To keep something out of Patch all on one host, hide the update in Windows (hidden updates disappear from Patchhaven too), or pin the app with `winget pin add`. Once the next report has seen the pin, the app is shown as pinned and Patch all leaves it out. If the pin was added after the last report, the agent still checks it before upgrading: the app is not upgraded and the item ends **Skipped** with "Pinned in winget: remove the pin to update it".
 
 ##### Validate first
 
@@ -1796,7 +1814,7 @@ Run Detail shows an **Updates** card above the terminal, with one row per update
 |---|---|
 | **Installed** | Installed by this run. |
 | **Installed with errors** | Windows reported the install as successful with errors. Counted as installed. |
-| **Installed, restart required** | Installed earlier and waiting for the host to restart. PatchMon does not install it again. |
+| **Installed, restart required** | Installed earlier and waiting for the host to restart. Patchhaven does not install it again. |
 | **Already installed** | Installed before the run reached it, for example by Windows' own automatic updates. |
 | **Would install** | Dry run only: this would be installed. |
 | **Not applicable** | No longer offered by Windows Update (installed, superseded or withdrawn), no upgrade available, or an app installed for a single user (see below). |
@@ -1807,11 +1825,11 @@ One failed item does not stop the others. The run ends **Failed** if any item fa
 
 ##### Restarts
 
-**PatchMon never restarts a Windows host.** When an update needs a restart:
+**Patchhaven never restarts a Windows host.** When an update needs a restart:
 
 - Run Detail shows a banner: "A restart is required to finish installing updates." and the item's **Restart** column is marked.
 - The host is flagged as needing a reboot as soon as the run ends, without waiting for the next report, and a `patch_reboot_required` notification is sent.
-- The host keeps showing **Reboot pending** until it has actually restarted, even if Windows' own restart signals clear earlier, with the reason "Restart required to finish a patch run". PatchMon notices the restart from the host's boot time on its next report or ping.
+- The host keeps showing **Reboot pending** until it has actually restarted, even if Windows' own restart signals clear earlier, with the reason "Restart required to finish a patch run". Patchhaven notices the restart from the host's boot time on its next report or ping.
 - An app upgrade that finished while the app was open may leave some files to be replaced at the next restart. That item is marked as needing a restart with "Installed; some files will be replaced at the next restart."
 - An update that has installed and is waiting for the restart shows as **pending restart** in the host's package list and is not offered again.
 
@@ -1834,7 +1852,7 @@ Restart the host when it suits you. If a restart is still pending from an earlie
 A step that runs out of time says so. Windows usually carries on installing an update in the background after its install step times out, so the agent then asks Windows about that update once a minute for up to 10 minutes:
 
 - If Windows finishes it in that time, the item shows **Installed** with "Installed; Windows finished after the 180-minute limit", or **Installed, restart required** with "Installed; Windows finished after the 180-minute limit; restart the host to complete it". The run carries on with the next update.
-- If Windows still has not finished, the item ends **Failed** with "Install did not finish within 180 minutes. Windows may still be completing it; check after a restart." PatchMon does not start any more Windows Updates in that run: they end **Skipped** with "Not started: Windows Update was still installing a previous update". App upgrades still run, and the run ends **Failed**. Check the host after a restart and run the remaining updates again.
+- If Windows still has not finished, the item ends **Failed** with "Install did not finish within 180 minutes. Windows may still be completing it; check after a restart." Patchhaven does not start any more Windows Updates in that run: they end **Skipped** with "Not started: Windows Update was still installing a previous update". App upgrades still run, and the run ends **Failed**. Check the host after a restart and run the remaining updates again.
 
 Stopping the run during those 10 minutes ends the check straight away. The limits quoted above are for an ordinary update; for a feature upgrade the install limit is 240 minutes.
 
@@ -1846,7 +1864,7 @@ An app installed as 32-bit on 64-bit Windows stays 32-bit: when its programs are
 
 ##### WSUS-managed hosts
 
-If the host gets updates from WSUS, Windows Update only offers updates that WSUS has approved for it, so PatchMon only ever installs WSUS-approved updates. WSUS stays your approval gate and PatchMon decides when they install. If the host cannot reach its update server, items fail with "Cannot reach the update server or WSUS: check proxy, firewall, WSUS URL". WSUS does not affect winget, which uses its own sources.
+If the host gets updates from WSUS, Windows Update only offers updates that WSUS has approved for it, so Patchhaven only ever installs WSUS-approved updates. WSUS stays your approval gate and Patchhaven decides when they install. If the host cannot reach its update server, items fail with "Cannot reach the update server or WSUS: check proxy, firewall, WSUS URL". WSUS does not affect winget, which uses its own sources.
 
 ##### Licence terms and app sources
 
@@ -1901,9 +1919,11 @@ See [Running a Patch](#running-a-patch) for the step-by-step operator walkthroug
 
 ---
 
-## Chapter 9: Running a Patch {#running-a-patch}
+<a id="running-a-patch"></a>
 
-This page walks you through starting a patch run from the PatchMon web UI, from the initial click through dry-run validation, approval and live log streaming, to the final "patched" state. Everything here happens in the browser against a logged-in session.
+## Chapter 9: Running a Patch
+
+This page walks you through starting a patch run from the Patchhaven web UI, from the initial click through dry-run validation, approval and live log streaming, to the final "patched" state. Everything here happens in the browser against a logged-in session.
 
 Assumes you have the `patching` module enabled and the `can_manage_patching` permission. If the action buttons are missing, see [Patching Overview](#patching-overview) for the permission matrix.
 
@@ -2098,7 +2118,7 @@ The agent rejected the run because the host's detected package manager is not in
 
 A version constraint in `/etc/apk/world` no longer matches the installed package, so apk refuses every transaction. Nothing was changed. Edit that line in `/etc/apk/world` as the message suggests (pin it to the installed version, or remove the version), then run the patch again. `apk fix` fails the same way, so it does not help here.
 
-#### Alpine: "apk plans changes PatchMon does not apply automatically"
+#### Alpine: "apk plans changes Patchhaven does not apply automatically"
 
 The simulated plan contained a step the agent does not apply on its own, so it stopped before changing anything. The message lists the steps and the likely cause of each:
 
@@ -2127,7 +2147,7 @@ Another operator already approved or deleted the run while you were looking at i
 
 #### "A patch run is already queued or in progress on this host"
 
-PatchMon allows one queued, validating or running patch run per host at a time, because package managers lock while they work and a second run would fail on the lock. The blocking run is listed under the **Active** status filter in Runs & History. Wait for it to finish, or stop or delete it, then start the new one; in a multi-host wizard, busy hosts are reported as failed and the other hosts go ahead. Runs waiting for a policy window show as **Scheduled** and do not block the host. If the host is still busy when the window arrives, the scheduled run is cancelled with the reason "Skipped: another patch run was in progress on this host when the scheduled window arrived". Runs that are not dispatched to the agent within 24 hours of becoming due (for example because the host stayed offline) are marked **Timed out** by the cleanup sweep, so they never block a host indefinitely.
+Patchhaven allows one queued, validating or running patch run per host at a time, because package managers lock while they work and a second run would fail on the lock. The blocking run is listed under the **Active** status filter in Runs & History. Wait for it to finish, or stop or delete it, then start the new one; in a multi-host wizard, busy hosts are reported as failed and the other hosts go ahead. Runs waiting for a policy window show as **Scheduled** and do not block the host. If the host is still busy when the window arrives, the scheduled run is cancelled with the reason "Skipped: another patch run was in progress on this host when the scheduled window arrived". Runs that are not dispatched to the agent within 24 hours of becoming due (for example because the host stayed offline) are marked **Timed out** by the cleanup sweep, so they never block a host indefinitely.
 
 ---
 
@@ -2136,11 +2156,13 @@ PatchMon allows one queued, validating or running patch run per host at a time, 
 - [Patching Overview](#patching-overview): the three core concepts, module gates, and supported OS coverage.
 - [Patch Policies and Scheduling](#patch-policies-and-scheduling): control when approved runs actually fire.
 - [Patch History and Live Logs](#patch-history-and-live-logs): the Runs & History table, filtering, and deeper dive into the live log stream.
-- Managing the PatchMon Agent: agent CLI, service management, and troubleshooting connection issues.
+- Managing the Patchhaven Agent: agent CLI, service management, and troubleshooting connection issues.
 
 ---
 
-## Chapter 10: Patch Policies and Scheduling {#patch-policies-and-scheduling}
+<a id="patch-policies-and-scheduling"></a>
+
+## Chapter 10: Patch Policies and Scheduling
 
 A **patch policy** controls *when* an approved patch run actually fires on a host. Policies let you carve out maintenance windows, build in a delay for "I might change my mind" runs, or force an immediate execution on anything that matters. Assignments and exclusions let you apply a policy broadly (to a host group) while still carving specific hosts out of it.
 
@@ -2176,7 +2198,9 @@ Both pages are backed by the same `/api/v1/patching/policies` endpoints, so any 
 
 ---
 
-### Recurring Schedules {#recurring-patch-schedules}
+<a id="recurring-patch-schedules"></a>
+
+### Recurring Schedules
 
 A schedule installs updates regularly, without anyone starting or approving the run. Open **Patching → Schedules** and click **Create schedule**.
 
@@ -2197,16 +2221,18 @@ What to know before you use it:
 - **Patch policies do not apply** to runs of a schedule. The schedule alone decides when they start.
 - **Security updates only** installs what the host's last report listed as pending security updates. Arch Linux hosts are skipped, because Arch does not support partial upgrades.
 - **All hosts of a schedule start at the same time.** Use several schedules at different times for hosts that must not be down together, such as cluster members.
-- **The host that runs PatchMon** can be part of a schedule too. If it restarts, PatchMon is away for that time, so give it a schedule of its own, later than the others.
+- **The host that runs Patchhaven** can be part of a schedule too. If it restarts, Patchhaven is away for that time, so give it a schedule of its own, later than the others.
 - **Restarts** happen one minute after the host has reported that it needs one, and no later than 6 hours after the run was started. A host whose run failed is not restarted. The restart is listed in the host's **Remote Actions** tab.
-- If the PatchMon server was off at the start time, the schedule is made up for within the time set for offline hosts. Otherwise it is marked as missed.
+- If the Patchhaven server was off at the start time, the schedule is made up for within the time set for offline hosts. Otherwise it is marked as missed.
 - When the clocks change, a schedule still runs once. A time that does not exist that night, such as 02:30, moves one hour later.
 
 Viewing schedules needs `can_view_hosts`, changing and starting them needs `can_manage_patching`. Both need the `patching_policies` module.
 
 ---
 
-### Excluding Packages from Updates {#package-exclusions}
+<a id="package-exclusions"></a>
+
+### Excluding Packages from Updates
 
 An exclusion keeps Linux packages at their installed version, for example `postgresql*` or `docker-ce` on the hosts of one group. Open **Patching → Exclusions** and click **Create exclusion**. Enter one package per line; `*` stands for any characters. An exclusion applies to host groups, single hosts, or all Linux hosts. If several apply to a host, all of them count.
 
@@ -2225,13 +2251,15 @@ Viewing exclusions needs `can_view_hosts`, changing them needs `can_manage_patch
 
 ---
 
-### Scripts Before and After Patching {#patch-scripts}
+<a id="patch-scripts"></a>
 
-PatchMon can run a script on a host right before it installs updates and another one right after, for example a backup first and a check of the services afterwards. Create the scripts under **Patching → Scripts**, then choose them in the first step of the patch wizard or in a [recurring schedule](#recurring-patch-schedules).
+### Scripts Before and After Patching
+
+Patchhaven can run a script on a host right before it installs updates and another one right after, for example a backup first and a check of the services afterwards. Create the scripts under **Patching → Scripts**, then choose them in the first step of the patch wizard or in a [recurring schedule](#recurring-patch-schedules).
 
 One entry holds up to four scripts: before and after, each for Linux and FreeBSD (shell) and for Windows (PowerShell). Each host uses the ones for its operating system. **A host without a script for its operating system is patched without one.**
 
-**Every host has to allow scripts first.** Someone with administrator rights on the host sets `patch-scripts-enabled: true` in its `config.yml` and restarts the agent. The PatchMon server cannot switch it on. See the section on scripts in the Agent Configuration Reference in the operator guide.
+**Every host has to allow scripts first.** Someone with administrator rights on the host sets `patch-scripts-enabled: true` in its `config.yml` and restarts the agent. The Patchhaven server cannot switch it on. See the section on scripts in the Agent Configuration Reference in the operator guide.
 
 | What happens | Result |
 |---|---|
@@ -2252,40 +2280,42 @@ What to know before you use them:
 
 The scripts of a run and their output are shown on the page of the run. Creating, changing and choosing scripts, and approving a run that has some, needs `can_run_scripts`.
 
-### Snapshots Before Patching {#vm-snapshots}
+<a id="vm-snapshots"></a>
 
-PatchMon can take a snapshot of a VM before it patches the host in it, and delete the snapshot some days later. It supports VMs and LXC containers on **Proxmox VE** and VMs on **VMware vSphere** (vCenter or a single ESXi host). Agents need no update for this.
+### Snapshots Before Patching
 
-**1. Create an account for PatchMon.**
+Patchhaven can take a snapshot of a VM before it patches the host in it, and delete the snapshot some days later. It supports VMs and LXC containers on **Proxmox VE** and VMs on **VMware vSphere** (vCenter or a single ESXi host). Agents need no update for this.
+
+**1. Create an account for Patchhaven.**
 
 On Proxmox VE, run this as root on one node. The last command prints the token secret once:
 
 ```bash
-pveum role add PatchMon -privs "VM.Audit VM.Snapshot"
+pveum role add Patchhaven -privs "VM.Audit VM.Snapshot"
 pveum user add patchmon@pve
-pveum acl modify /vms -user patchmon@pve -role PatchMon
+pveum acl modify /vms -user patchmon@pve -role Patchhaven
 pveum user token add patchmon@pve snapshots -privsep 0
 ```
 
 On vSphere, create a role with the privileges **Virtual machine → Snapshot management → Create snapshot** and **Remove snapshot**, and give it to an account on the vCenter with **Propagate to children**. The free ESXi license does not allow snapshots through the API.
 
-**2. Add the connection** under **Patching → Snapshots** (needs `can_manage_settings`). PatchMon signs in before it saves. If the server has a self-signed certificate, PatchMon shows its fingerprint; compare it and confirm it. PatchMon then only accepts this certificate, so confirm the new one here after the certificate is renewed. The PatchMon server must be able to reach the address. Add a Proxmox cluster only once.
+**2. Add the connection** under **Patching → Snapshots** (needs `can_manage_settings`). Patchhaven signs in before it saves. If the server has a self-signed certificate, Patchhaven shows its fingerprint; compare it and confirm it. Patchhaven then only accepts this certificate, so confirm the new one here after the certificate is renewed. The Patchhaven server must be able to reach the address. Add a Proxmox cluster only once.
 
-**3. Check which VM each host runs in.** PatchMon finds it by the MAC address the agent reports. Where that does not work, for example because two VMs have the same address, choose the VM by hand (needs `can_manage_hosts`).
+**3. Check which VM each host runs in.** Patchhaven finds it by the MAC address the agent reports. Where that does not work, for example because two VMs have the same address, choose the VM by hand (needs `can_manage_hosts`).
 
 **4. Choose the snapshot** in the first step of the patch wizard or in a [recurring schedule](#recurring-patch-schedules), and how long to keep it (1 to 30 days).
 
 | What happens | Result |
 |---|---|
-| Another operation locks the VM, such as a backup | PatchMon tries again for up to 30 minutes |
+| Another operation locks the VM, such as a backup | Patchhaven tries again for up to 30 minutes |
 | No VM is found, or the snapshot fails | The run fails and nothing is installed, unless you chose **Also patch hosts without a snapshot** |
-| The snapshot cannot be deleted | PatchMon tries again every hour and shows the reason under **Patching → Snapshots** |
+| The snapshot cannot be deleted | Patchhaven tries again every hour and shows the reason under **Patching → Snapshots** |
 
 - **A snapshot is not a backup.** It lies on the same storage as the VM and grows while it exists. Leave enough free space, and do not keep it longer than you need.
 - **To roll back**, use the interface of Proxmox or vSphere. Everything the VM has written since the snapshot is lost.
 - Snapshots do not contain the memory of the VM. After a rollback it is switched off or starts as after a power failure.
 - On Proxmox VE the storage must support snapshots, for example ZFS, LVM-thin, Ceph or qcow2 files. Containers with bind mounts cannot be snapshotted.
-- PatchMon only deletes snapshots it has created. Their names start with `patchmon-`. Delete one early under **Patching → Snapshots** (needs `can_manage_patching`).
+- Patchhaven only deletes snapshots it has created. Their names start with `patchmon-`. Delete one early under **Patching → Snapshots** (needs `can_manage_patching`).
 - If you delete a connection, its snapshots stay on the server, and you have to delete them there.
 - A validation (dry run) takes no snapshot.
 
@@ -2483,13 +2513,15 @@ Create a `Delayed 30min` policy with `patch_delay_type=delayed`, `delay_minutes=
 
 ---
 
-### Service Check After Patching and Restarts {#service-check}
+<a id="service-check"></a>
 
-The agent compares the services that ran before with those that run afterwards, and PatchMon warns you when one is missing. There is nothing to set up. It covers systemd, OpenRC (Alpine), FreeBSD rc scripts and Windows services, and needs an up-to-date agent.
+### Service Check After Patching and Restarts
+
+The agent compares the services that ran before with those that run afterwards, and Patchhaven warns you when one is missing. There is nothing to set up. It covers systemd, OpenRC (Alpine), FreeBSD rc scripts and Windows services, and needs an up-to-date agent.
 
 **After a patch run**, whether started by hand or by a schedule, services get up to a minute to come back. The result is at the end of the run's output. A missing service does not turn the run into a failed one, because the updates are installed. Dry runs are not checked.
 
-**After a restart of the host**, also one that was not started from PatchMon, services get up to 5 minutes, on Windows 10. The comparison uses the services that ran when the agent last looked: right before a restart from PatchMon, otherwise at the last regular check-in.
+**After a restart of the host**, also one that was not started from Patchhaven, services get up to 5 minutes, on Windows 10. The comparison uses the services that ran when the agent last looked: right before a restart from Patchhaven, otherwise at the last regular check-in.
 
 Missing services appear on the host's page, on the page of the patch run, and as one alert per host (`host_services_down`). The agent looks again every minute. Once a service runs again it leaves the list, and when none is left the alert is resolved. **Dismiss** hides a service that is meant to stay off until it goes down again.
 
@@ -2503,7 +2535,9 @@ Missing services appear on the host's page, on the page of the patch run, and as
 
 Not reported are services that were down before, jobs and helpers that end on their own, and services someone disabled, masked or removed before restarting the host. A service that systemd starts on demand through a socket, such as `docker.service` through `docker.socket`, is only reported when it has failed. On Windows, only services with the start type Automatic are checked.
 
-## Chapter 11: Patch History and Live Logs {#patch-history-and-live-logs}
+<a id="patch-history-and-live-logs"></a>
+
+## Chapter 11: Patch History and Live Logs
 
 The **Runs & History** tab on the Patching page is where every past and pending patch run lives. This page covers how to read the history table, filter and search it, select runs for bulk actions, and work with the live log stream on the Run Detail page.
 
@@ -2732,13 +2766,15 @@ Terminal runs (`completed`, `failed`, `cancelled`, `dry_run_completed`) cannot b
 
 ---
 
-## Chapter 12: Enabling Docker Integration {#enabling-docker-integration}
+<a id="enabling-docker-integration"></a>
+
+## Chapter 12: Enabling Docker Integration
 
 ### Overview
 
-The PatchMon agent includes an optional **Docker integration** that discovers containers, images, volumes, and networks on the host and reports them to the PatchMon server. When enabled, the agent also watches the Docker event stream and sends a fresh inventory within seconds of a container being created, started, stopped or removed, and it checks each image's registry for a newer image behind the same tag.
+The Patchhaven agent includes an optional **Docker integration** that discovers containers, images, volumes, and networks on the host and reports them to the Patchhaven server. When enabled, the agent also watches the Docker event stream and sends a fresh inventory within seconds of a container being created, started, stopped or removed, and it checks each image's registry for a newer image behind the same tag.
 
-This page covers what the integration does, how to enable it per host from the PatchMon UI, what the agent needs on the host, how `config.yml` reflects the toggle, and what to check when the integration doesn't report.
+This page covers what the integration does, how to enable it per host from the Patchhaven UI, what the agent needs on the host, how `config.yml` reflects the toggle, and what to check when the integration doesn't report.
 
 **Module gate:** The Docker views (`/docker/*` routes, Docker tabs on Host Detail) require the `docker` module to be enabled on your plan. Plans without the module show a tier badge on the Docker tab and an upgrade prompt when you navigate to `/docker`.
 
@@ -2748,9 +2784,9 @@ This page covers what the integration does, how to enable it per host from the P
 
 When enabled on a host, the agent:
 
-1. **Discovers inventory on each report**: lists all containers (running and stopped), images (including intermediate layers PatchMon elects to ignore), volumes (local / NFS / custom driver), and networks (bridge / host / overlay / macvlan / user-defined).
-2. **Reacts to container changes**: subscribes to the Docker daemon's event bus. When a container is created, started, stopped, paused, unpaused, killed, or destroyed, the agent waits five seconds (so a burst of events such as `docker compose up` becomes one update), collects the inventory again and sends it. Container state in PatchMon is normally current within seconds.
-3. **Resolves image provenance**: for each image, PatchMon attempts to attribute it to a registry (Docker Hub, GHCR, GitLab, Quay, ECR, ACR, GCR, local, private) and makes the registry entry clickable when possible.
+1. **Discovers inventory on each report**: lists all containers (running and stopped), images (including intermediate layers Patchhaven elects to ignore), volumes (local / NFS / custom driver), and networks (bridge / host / overlay / macvlan / user-defined).
+2. **Reacts to container changes**: subscribes to the Docker daemon's event bus. When a container is created, started, stopped, paused, unpaused, killed, or destroyed, the agent waits five seconds (so a burst of events such as `docker compose up` becomes one update), collects the inventory again and sends it. Container state in Patchhaven is normally current within seconds.
+3. **Resolves image provenance**: for each image, Patchhaven attempts to attribute it to a registry (Docker Hub, GHCR, GitLab, Quay, ECR, ACR, GCR, local, private) and makes the registry entry clickable when possible.
 4. **Checks images for updates**: asks each image's registry which image its tag points at now and compares that with the image on the host. It also notices containers still running an older image after a newer one has been pulled. See [Image Update Checks](#image-update-checks).
 5. **Feeds the Compliance module**: if compliance scanning is also enabled for the host, Docker Bench for Security can run as an additional scanner (see the Compliance chapter).
 
@@ -2807,7 +2843,7 @@ The agent then:
 
 #### What "Pending configuration changes" means
 
-The toggle on the UI writes the **desired** state to the PatchMon server. The change is only actually sent to the agent when you click **Apply**, which broadcasts the new config over the WebSocket. If the agent is offline, **Apply** is disabled and the banner tells you so. The change waits in pending state until the agent reconnects.
+The toggle on the UI writes the **desired** state to the Patchhaven server. The change is only actually sent to the agent when you click **Apply**, which broadcasts the new config over the WebSocket. If the agent is offline, **Apply** is disabled and the banner tells you so. The change waits in pending state until the agent reconnects.
 
 You'll see `integrations.docker` change in the agent's `config.yml` shortly after **Apply** is clicked, without needing to restart the service (the update interval and integration toggles are synced at runtime).
 
@@ -2821,7 +2857,7 @@ From the same **Integrations** tab on the host:
 After the change is applied:
 
 - The agent stops discovering Docker inventory.
-- Existing inventory records remain in PatchMon (so historical queries and event history are preserved), but the agent will no longer refresh them.
+- Existing inventory records remain in Patchhaven (so historical queries and event history are preserved), but the agent will no longer refresh them.
 - Container event streaming is stopped.
 
 Disabling does not remove Docker from the host or stop containers; it only instructs the agent to stop monitoring.
@@ -2904,7 +2940,7 @@ Typical messages:
 - `Docker image update check finished`: an update check completed, with counts of images found up to date, with an update, or unknown. Set `log_level: debug` to see the reason for each unknown result.
 - `Docker daemon ping failed, retrying`: Docker is installed but unresponsive. The agent will keep retrying.
 
-For the full logging reference, see Managing the PatchMon Agent.
+For the full logging reference, see Managing the Patchhaven Agent.
 
 #### 5. Force a report and recheck
 
@@ -2916,7 +2952,7 @@ On the **Integrations** tab, the **Refresh Status** button asks the agent to rep
 
 #### 7. Module gate
 
-If the Docker tab shows a tier badge instead of content, the `docker` module is not enabled on your plan. Contact your PatchMon administrator to enable it on the subscription plan.
+If the Docker tab shows a tier badge instead of content, the `docker` module is not enabled on your plan. Contact your Patchhaven administrator to enable it on the subscription plan.
 
 ### Related Pages
 
@@ -2924,21 +2960,23 @@ If the Docker tab shows a tier badge instead of content, the `docker` module is 
 - [Host Detail Page](#host-detail-page): where the Integrations tab lives and how **Apply** works.
 - [Adding a Host](#adding-a-host): enable Docker at enrolment time.
 - Agent Config YML Reference: every field in `config.yml`, including the integrations block.
-- Managing the PatchMon Agent: agent logs, diagnostics, and service management.
+- Managing the Patchhaven Agent: agent logs, diagnostics, and service management.
 
 ---
 
-## Chapter 13: Docker Inventory Tour {#docker-inventory-tour}
+<a id="docker-inventory-tour"></a>
+
+## Chapter 13: Docker Inventory Tour
 
 ### Overview
 
-Once the **Docker integration** is enabled on one or more hosts, PatchMon aggregates the discovered containers, images, volumes, and networks into a fleet-wide **Docker Inventory**. The inventory answers "what's running where" questions: which hosts have Docker, which containers are running, which images are out of date, and which volumes and networks exist across the estate.
+Once the **Docker integration** is enabled on one or more hosts, Patchhaven aggregates the discovered containers, images, volumes, and networks into a fleet-wide **Docker Inventory**. The inventory answers "what's running where" questions: which hosts have Docker, which containers are running, which images are out of date, and which volumes and networks exist across the estate.
 
 This page is a guided tour of `/docker` (the fleet view), `/docker/hosts/:id` (per-host view), and the detail pages for containers, images, volumes, and networks.
 
-Each Docker report from a host replaces that host's containers, volumes and networks, so anything removed on the host disappears from PatchMon on the next report. If the agent cannot read one of these lists from Docker, the previous entries are kept rather than cleared. Images are shared between hosts. Each report also records which images are present on that host, and the daily inventory cleanup removes an image once no container uses it and no host still has it.
+Each Docker report from a host replaces that host's containers, volumes and networks, so anything removed on the host disappears from Patchhaven on the next report. If the agent cannot read one of these lists from Docker, the previous entries are kept rather than cleared. Images are shared between hosts. Each report also records which images are present on that host, and the daily inventory cleanup removes an image once no container uses it and no host still has it.
 
-**Module required:** `docker`. Plans without the module show a tier-badge prompt on the Docker tab and the `/docker` routes. Contact your PatchMon administrator to enable it.
+**Module required:** `docker`. Plans without the module show a tier-badge prompt on the Docker tab and the `/docker` routes. Contact your Patchhaven administrator to enable it.
 
 **Permission required:** `can_view_hosts` to view the inventory; `can_manage_docker` to update containers, to delete Docker resources and to run **Check for updates** across the fleet; `can_manage_hosts` to run **Check for updates** on a single host.
 
@@ -3093,7 +3131,9 @@ Shows driver, mountpoint, size (when Docker reports it), labels, and options. Th
 
 Shows driver, scope, IPAM configuration, and options. The **Containers attached** list shows what's connected to the network.
 
-### Updating a Container {#updating-a-container}
+<a id="updating-a-container"></a>
+
+### Updating a Container
 
 When a container shows **Update available** or **Recreate needed**, users with `can_manage_docker` see an **Update** button in the container list, on the container and image pages, and in the per-host Docker view. The host must be connected and its agent must support this function, so update the agents together with the server.
 
@@ -3113,24 +3153,28 @@ What to know before you use it:
 - **The tag stays the same.** `postgres:17` gets the newest build of `17`, never `18`. To move to another tag, change it where you define the container.
 - **Dependent containers are recreated too**: those that share the container's network, IPC or PID namespace, take their volumes from it, or link to it. They use the image their tag points at on the host.
 - **Compose projects keep working.** The Compose file is not needed or changed. A later `docker compose up -d` may recreate containers that share another container's network once more.
-- **The replaced image is deleted** after a successful update unless you clear **Delete the replaced image**. PatchMon only deletes the image that this update replaced, and keeps it when any container, running or stopped, still uses it, when it has another tag, or when it is also known under another repository. The output says which image was deleted or why it was kept. Images left over from earlier updates are not touched; remove those with `docker image prune`.
-- **The PatchMon server's own container can be updated this way** if its host runs an agent. The page loses its connection until the server is back, and the result appears afterwards.
+- **The replaced image is deleted** after a successful update unless you clear **Delete the replaced image**. Patchhaven only deletes the image that this update replaced, and keeps it when any container, running or stopped, still uses it, when it has another tag, or when it is also known under another repository. The output says which image was deleted or why it was kept. Images left over from earlier updates are not touched; remove those with `docker image prune`.
+- **The Patchhaven server's own container can be updated this way** if its host runs an agent. The page loses its connection until the server is back, and the result appears afterwards.
 
 There is no update for containers that are pinned to a digest, were created from an image ID, were built on the host, were started with `--rm`, are paused, or are managed by Docker Swarm or Kubernetes.
 
-### Updating Several Containers {#updating-several-containers}
+<a id="updating-several-containers"></a>
+
+### Updating Several Containers
 
 **Update several** on the **Containers** tab and in the per-host Docker view opens a list of the containers with a known update. On the **Containers** tab, the search field and the status filter also narrow this list. Select up to 100 containers, or **Select all**, and confirm. The dialog then shows the progress of each container; click one to see its output.
 
 Every container is updated on its own, exactly as described above: if one fails, its previous version is restored and the others continue. A host replaces one container at a time and pulls up to three images at once. Different hosts work at the same time. Containers on hosts that are offline are listed as not started.
 
-### Automatic Container Updates {#automatic-container-updates}
+<a id="automatic-container-updates"></a>
+
+### Automatic Container Updates
 
 Automatic updates are off for every container until you switch them on with **Auto off** in the container list, on the container's page or in the per-host Docker view. The setting belongs to the container's name on that host, so it stays when the container is recreated, and also applies to a new container that gets the same name.
 
 **Automatic updates** at the top of the `/docker` page sets when they run: every day, on weekdays of your choice, or once a month, at a time in the organization timezone. The default is every day at 04:00. The dialog also lists the containers that are switched on and what happened last time, and has the setting **Delete replaced images** (on by default, with the same limits as for a manual update).
 
-At that time, PatchMon updates the containers with a known update from the last [image update check](#image-update-checks). What to know:
+At that time, Patchhaven updates the containers with a known update from the last [image update check](#image-update-checks). What to know:
 
 - **A version that failed is not tried again.** When a new version does not come up, the previous one is restored and the switch turns yellow. The container is updated automatically again once the tag points at a newer image. To retry the same version, update the container by hand, or switch **Auto** off and on. A failure before the container was touched, such as a registry that cannot be reached, is tried again next time.
 - **Skipped until the next time**: containers on hosts that are offline, containers that are not running, and containers whose last update check failed. If the server was off for more than an hour past the set time, all of them wait for the next time.
@@ -3140,17 +3184,19 @@ At that time, PatchMon updates the containers with a known update from the last 
 
 The results are listed under **Container updates** in the per-host Docker view.
 
-### Image Update Checks {#image-update-checks}
+<a id="image-update-checks"></a>
 
-PatchMon tells you when the tag a container runs, such as `nginx:1.27` or `postgres:16`, now points at a different image in its registry. That is how you find out that an image was rebuilt with security fixes under the same tag. It does not suggest newer version tags: it will not tell you that `nginx:1.28` exists when you run `nginx:1.27`.
+### Image Update Checks
+
+Patchhaven tells you when the tag a container runs, such as `nginx:1.27` or `postgres:16`, now points at a different image in its registry. That is how you find out that an image was rebuilt with security fixes under the same tag. It does not suggest newer version tags: it will not tell you that `nginx:1.28` exists when you run `nginx:1.27`.
 
 #### How a check works
 
-The agent on each host does the checking, not the PatchMon server:
+The agent on each host does the checking, not the Patchhaven server:
 
 - For every tagged image on the host, the agent asks the image's registry which image the tag points at now (its digest) and compares it with the digest of the copy on the host.
 - It only asks for the digest. It does not pull or download the image, and the requests do not count towards Docker Hub's pull rate limits.
-- It uses the host's own network connection and the registry logins already on the host (from `docker login`), so private registries work wherever Docker itself can pull. Credentials are never sent to PatchMon.
+- It uses the host's own network connection and the registry logins already on the host (from `docker login`), so private registries work wherever Docker itself can pull. Credentials are never sent to Patchhaven.
 - Each image is checked once per run even when several containers use it.
 
 Checks run automatically on each agent about **2 minutes after the agent starts**, then **every 6 hours** by default. The interval, or switching the check off, is set per host in the agent's `config.yml` (see the Agent config.yml Reference in the Operator Guide). A check you request with **Check for updates** runs straight away, unless that host has the check switched off or a check is already running.
@@ -3171,7 +3217,7 @@ Hosts whose agent is offline are skipped, so check them again once they reconnec
 | **Update available** | The registry has a different image for this tag than the one on the host. Pull the image and recreate the container to pick it up. |
 | **Recreate needed** | A newer image for the container's tag is already pulled on this host, but the container still runs the old one. Recreate the container (for example `docker compose up -d`). Shown for containers, and as a count on images. |
 | **Up to date** | The registry's image for this tag matches the one on the host. Hover to see when it was checked. |
-| **Unknown** | The check ran but could not reach a conclusion. Hover to see the reason (below). PatchMon never shows an inconclusive check as up to date. |
+| **Unknown** | The check ran but could not reach a conclusion. Hover to see the reason (below). Patchhaven never shows an inconclusive check as up to date. |
 | **Local build** | The image was built on the host rather than pulled, so there is no registry image to compare with. |
 | **Pinned digest** | A container refers to this image by its digest (`image@sha256:...`), so the image behind that reference cannot change. |
 | **Untagged** | The image has no tag to check, for example an old copy left behind after a newer pull took over its tag. |
@@ -3191,11 +3237,11 @@ Reasons for an **Unknown** result:
 | Served over plain HTTP and not marked insecure | The registry has no HTTPS. Add it to `insecure-registries` in the Docker daemon configuration on the host, as you would to pull from it. |
 | The registry did not return a digest | The registry answered without identifying the image, or the local image has no digest for this repository. |
 
-When an image moves to **Update available** on a host, PatchMon raises a `container_image_update_available` event once for that host and image. It does not repeat on later checks while the update is still outstanding.
+When an image moves to **Update available** on a host, Patchhaven raises a `container_image_update_available` event once for that host and image. It does not repeat on later checks while the update is still outstanding.
 
 ### How the Data Stays Current
 
-Docker data flows into PatchMon on two channels:
+Docker data flows into Patchhaven on two channels:
 
 #### Periodic inventory reports
 
@@ -3234,18 +3280,20 @@ The main **Refresh** button also clears any per-tab "updates available" filter t
 
 - [Enabling Docker Integration](#enabling-docker-integration): how to switch the integration on for a host.
 - [Host Detail Page](#host-detail-page): the per-host Docker tab, equivalent to `/docker/hosts/:id`.
-- Managing the PatchMon Agent: the agent that collects the Docker data.
+- Managing the Patchhaven Agent: the agent that collects the Docker data.
 - Agent Config YML Reference: the `integrations.docker` setting in `config.yml`.
 
 ---
 
-## Chapter 14: Compliance Overview {#compliance-overview}
+<a id="compliance-overview"></a>
+
+## Chapter 14: Compliance Overview
 
 ### What Compliance Scanning Is
 
 Compliance scanning evaluates your hosts against published security benchmarks: **CIS Benchmarks** for the operating system and **Docker Bench for Security** for container hosts. Results are reported per rule (pass, fail, warning) back to the web UI, giving you a fleet-wide compliance score, per-host rule detail, and optional auto-remediation for failed rules.
 
-Scanning is performed by the PatchMon agent on each host, not by the server. The agent runs the scanner locally, parses the output, and submits structured results back to the server via `POST /api/v1/compliance/scans`. The server aggregates the data into dashboards and rule views.
+Scanning is performed by the Patchhaven agent on each host, not by the server. The agent runs the scanner locally, parses the output, and submits structured results back to the server via `POST /api/v1/compliance/scans`. The server aggregates the data into dashboards and rule views.
 
 This page covers the overall model: what the scanners are, how SSG content is delivered in 2.0, the module gate, and the permission matrix. For walkthroughs of actually running scans and reading results, see [Running Compliance Scans](#running-compliance-scans) and [Results and Remediation](#results-and-remediation).
 
@@ -3310,7 +3358,7 @@ The per-host **default profile** setting (Host Detail → Integrations → Compl
 | SLES | CIS Level 1 Server, CIS Level 2 Server |
 | OpenSUSE | CIS Level 1 Server, CIS Level 2 Server |
 
-**Ubuntu 26.04 is not supported for compliance scanning yet.** The scanner installs, but the upstream ComplianceAsCode content for Ubuntu 26.04 (SSG 0.1.82) publishes no CIS or STIG profile, so a scan has no rules to run. PatchMon records that scan as failed with the message "No rules available for this OS", and the host's Compliance tab shows it as **Last scan did not complete**. Support follows once upstream publishes the profiles.
+**Ubuntu 26.04 is not supported for compliance scanning yet.** The scanner installs, but the upstream ComplianceAsCode content for Ubuntu 26.04 (SSG 0.1.82) publishes no CIS or STIG profile, so a scan has no rules to run. Patchhaven records that scan as failed with the message "No rules available for this OS", and the host's Compliance tab shows it as **Last scan did not complete**. Support follows once upstream publishes the profiles.
 
 Any host OS not listed has no SSG datastream available and OpenSCAP scans will be skipped on it. The scanner is still "available" in the integrations metadata if `oscap` is installed; it just has nothing to evaluate.
 
@@ -3354,7 +3402,7 @@ Every host that has compliance enabled exposes four compliance-related fields, m
 | `compliance_docker_bench_enabled` | `true` / `false` | Whether Docker Bench runs on this host. Default `false`. |
 | `compliance_default_profile_id` | profile ID or null | The OpenSCAP profile used for scheduled / "all profiles" scans on this host. Null means the agent defaults to `level1_server`. |
 
-Changes to these fields are queued as **pending config** and pushed to the agent on the next heartbeat via the Apply Pending Config flow (see Managing the PatchMon Agent). They do not take effect until the agent confirms receipt.
+Changes to these fields are queued as **pending config** and pushed to the agent on the next heartbeat via the Apply Pending Config flow (see Managing the Patchhaven Agent). They do not take effect until the agent confirms receipt.
 
 #### Mode: disabled vs on-demand vs enabled
 
@@ -3403,7 +3451,7 @@ There are three ways in:
 
 1. **Security Compliance** (top-level sidebar): the fleet-wide view. Five tabs: Overview (dashboard), Hosts (per-host table with scan controls), Scan Results (drill into rules), History (chronological scan list), Settings (default mode, interval, SSG content).
 2. **Hosts → select a host → Compliance tab**: per-host drill-down with the same scan controls, latest scan summary, rule breakdown by status / severity / section, and a per-rule remediation action.
-3. **Dashboard → Compliance cards**: the main PatchMon dashboard includes a compliance summary card that deep-links into the Compliance page with the relevant filter applied. Hidden when the `compliance` module is disabled.
+3. **Dashboard → Compliance cards**: the main Patchhaven dashboard includes a compliance summary card that deep-links into the Compliance page with the relevant filter applied. Hidden when the `compliance` module is disabled.
 
 The top of every compliance view has five status cards: Total hosts, Compliant, Warning, Critical, Never scanned. Clicking "Never scanned" filters the Hosts tab to just the never-scanned subset so you can fix coverage gaps.
 
@@ -3428,7 +3476,7 @@ Scheduled scans go through the same `run_scan` → agent → `ReceiveScans` pipe
 
 ### Stuck Scans and Auto-Cleanup
 
-Compliance scans can take a long time: a full OpenSCAP L2 scan on a mid-size host can run 15–45 minutes, so PatchMon has an explicit stall detection threshold rather than a short timeout.
+Compliance scans can take a long time: a full OpenSCAP L2 scan on a mid-size host can run 15–45 minutes, so Patchhaven has an explicit stall detection threshold rather than a short timeout.
 
 A scan is considered **stalled** if it has been in `running` status for more than **3 hours** without completing. A recurring asynq job (`ComplianceScanCleanup`, at `POST /api/v1/compliance/scans/cleanup`) runs periodically and moves every stalled scan to a terminal state with the error message `Scan terminated automatically after running for more than 3 hours`. This guarantees the **Scans in Progress** widget doesn't accumulate ghost scans and frees up the per-host "currently scanning" flag.
 
@@ -3441,14 +3489,16 @@ The `GET /compliance/scans/stalled` endpoint lets you see which scans are about 
 - [Running Compliance Scans](#running-compliance-scans): triggering scans, bulk scan modal, cancelling, handling stuck scans.
 - [Results and Remediation](#results-and-remediation): reading the dashboard, drilling into host detail and rule detail, auto-remediation.
 - Docker Monitoring: Docker integration prerequisite for Docker Bench.
-- Managing the PatchMon Agent: Apply Pending Config flow used to push compliance toggles to agents.
+- Managing the Patchhaven Agent: Apply Pending Config flow used to push compliance toggles to agents.
 - Release Notes - 1.4.0: the release that introduced compliance scanning.
 - Release Notes - 1.4.2: per-host scanner toggles, scan cancel, 3h auto-cleanup.
 - Release Notes - 2.0.0: bundled SSG content and the rewrite.
 
 ---
 
-## Chapter 15: Running Compliance Scans {#running-compliance-scans}
+<a id="running-compliance-scans"></a>
+
+## Chapter 15: Running Compliance Scans
 
 This page covers how to trigger a compliance scan, watch it progress, cancel it if needed, and set up scheduled scans across the fleet. All actions are from the web UI; everything runs against a logged-in session with the `compliance` module enabled.
 
@@ -3479,7 +3529,7 @@ Bulk ad-hoc scans across a selected host set are also supported. See [Bulk Scans
 3. Click **Run Scan**. The UI calls `POST /api/v1/compliance/trigger/{hostId}` with `profile_type=all` (run every scanner enabled for this host).
 4. The button flips to a spinner with "Scanning…" and a toast confirms "Compliance scan triggered". The response includes a `jobId` you can correlate with server logs if needed.
 
-If the agent is disconnected, the button is disabled and the tooltip reads "Host is disconnected". Re-enable connectivity (see Managing the PatchMon Agent) before retrying.
+If the agent is disconnected, the button is disabled and the tooltip reads "Host is disconnected". Re-enable connectivity (see Managing the Patchhaven Agent) before retrying.
 
 You can also pick a specific profile instead of running all scanners:
 
@@ -3623,7 +3673,7 @@ After a successful bulk scan, the modal auto-closes after three seconds and each
 
 ### Installing the Scanner
 
-Compliance scanning on a host needs OpenSCAP (`oscap` binary) installed and the SSG content available locally. The first time you enable compliance on a host, the scanner usually isn't there yet. PatchMon handles this with an install job.
+Compliance scanning on a host needs OpenSCAP (`oscap` binary) installed and the SSG content available locally. The first time you enable compliance on a host, the scanner usually isn't there yet. Patchhaven handles this with an install job.
 
 Hosts in `Enabled` mode with OpenSCAP ticked, on Debian, Ubuntu, RHEL-family or SUSE, also get one automatic install attempt when the agent starts and reports that OpenSCAP is missing, provided no install has ever been run or cancelled for that host. This covers hosts added with compliance already enabled. `On-Demand` hosts, which includes auto-enrolled hosts by default, are never installed automatically; use the steps below.
 
@@ -3636,13 +3686,13 @@ Hosts in `Enabled` mode with OpenSCAP ticked, on Debian, Ubuntu, RHEL-family or 
 
 The scanner package name is not the same on every release, so the agent asks the archive which one it has rather than assuming. Debian 12 and newer, and Ubuntu 24.04 and newer, provide `openscap-scanner` plus `openscap-common`; Debian 10 and Ubuntu 22.04 provide `libopenscap8` instead. RHEL-family hosts use `openscap-scanner` and SUSE hosts use `openscap-utils`.
 
-Content is handled separately from the scanner, and a host that gets one without the other is not a failure. Ubuntu packages no SSG content at all, so on Ubuntu the datastream always comes from the PatchMon server. The install only fails outright when the host ends up with no working `oscap` binary.
+Content is handled separately from the scanner, and a host that gets one without the other is not a failure. Ubuntu packages no SSG content at all, so on Ubuntu the datastream always comes from the Patchhaven server. The install only fails outright when the host ends up with no working `oscap` binary.
 
 Install can be cancelled mid-flight from the same UI via `POST /api/v1/compliance/install-scanner/{hostId}/cancel`.
 
 #### Platforms where the scanner cannot be installed
 
-Some supported PatchMon hosts cannot run compliance scanning at all, because the platform publishes no OpenSCAP package, no SCAP content, or neither. On most of these the install reports the reason in plain terms. The exception is Amazon Linux 2, where the failure surfaces as raw `yum` output:
+Some supported Patchhaven hosts cannot run compliance scanning at all, because the platform publishes no OpenSCAP package, no SCAP content, or neither. On most of these the install reports the reason in plain terms. The exception is Amazon Linux 2, where the failure surfaces as raw `yum` output:
 
 | Platform | Reason |
 |----------|--------|
@@ -3657,13 +3707,13 @@ Everything else in the supported matrix can install the scanner: Debian 10, 12, 
 
 Ubuntu 26.04 also installs, but has no scannable profile until upstream publishes one (see the supported operating systems table above).
 
-On Debian 10 the install succeeds but the results are not useful. PatchMon ships no Debian 10 datastream, so the host falls back to the very old content in buster's own `ssg-debian` package, and every rule comes back as "not applicable" because the content targets an earlier Debian release. Treat compliance scanning on Debian 10 as unavailable in practice.
+On Debian 10 the install succeeds but the results are not useful. Patchhaven ships no Debian 10 datastream, so the host falls back to the very old content in buster's own `ssg-debian` package, and every rule comes back as "not applicable" because the content targets an earlier Debian release. Treat compliance scanning on Debian 10 as unavailable in practice.
 
 If the status panel shows **Partial Installation**, some scanners are present and others are not. A common case is a host running Docker, where Docker Bench is ready but OpenSCAP is missing, so scans return Docker Bench results only and the scanner panel reports "No SCAP content found". The same button appears in that state, labelled **Retry install**, and installs whatever is missing.
 
 #### Upgrading SSG content on a host
 
-When the server is upgraded to a newer PatchMon version with newer bundled SSG content, existing hosts may still have older content cached locally.
+When the server is upgraded to a newer Patchhaven version with newer bundled SSG content, existing hosts may still have older content cached locally.
 
 You do not normally need to do anything. A daily check compares each host's reported SSG version against the version bundled with the server and pushes an upgrade to any host that is behind, so the fleet converges on its own within a day of a server upgrade.
 
@@ -3719,11 +3769,13 @@ Server-side scan triggers are not individually rate-limited beyond the general-a
 - [Compliance Overview](#compliance-overview): module gate, permissions, scanner architecture, bundled SSG content.
 - [Results and Remediation](#results-and-remediation): what to do with scan results once they land.
 - Docker Monitoring: the Docker integration you need for Docker Bench scans.
-- Managing the PatchMon Agent: diagnostics and the Apply Pending Config flow used to push compliance settings.
+- Managing the Patchhaven Agent: diagnostics and the Apply Pending Config flow used to push compliance settings.
 
 ---
 
-## Chapter 16: Compliance Results and Remediation {#results-and-remediation}
+<a id="results-and-remediation"></a>
+
+## Chapter 16: Compliance Results and Remediation
 
 Once a compliance scan completes, results appear in three layers of the web UI: the fleet-wide **dashboard**, the per-host **Compliance tab**, and the per-rule **Rule Detail** page. This page walks through each layer in operator terms, then covers the optional auto-remediation paths and the compliance trends view.
 
@@ -3945,7 +3997,7 @@ A separate `compliance_scan_failed` event is emitted for each sub-scan that erro
 
 ### Practical Workflow
 
-A typical compliance cycle in PatchMon looks like:
+A typical compliance cycle in Patchhaven looks like:
 
 1. **Baseline**, turn compliance on across the fleet (`Default Compliance Mode = On-Demand`, then enable per host) and bulk-scan everything once to build the baseline. Expect a lot of failures; that's the starting point.
 2. **Triage**, open the Overview tab. Use **Failures by Severity** to find critical failures; click through to the Scan Results tab filtered to critical.
@@ -3966,11 +4018,13 @@ A typical compliance cycle in PatchMon looks like:
 
 ---
 
-## Chapter 17: Alerts Overview {#alerts-overview}
+<a id="alerts-overview"></a>
 
-### What alerts are in PatchMon
+## Chapter 17: Alerts Overview
 
-An **alert** is a record of a noteworthy condition detected by the server: a host that has stopped reporting, a security-updates threshold being crossed, a new PatchMon server version becoming available, and so on. Alerts appear in **Reporting** and can be routed to chat, email, or ntfy through the notifications pipeline. The same event that creates an alert can also be sent to external destinations. Alerts are the in-app representation of operational signals.
+### What alerts are in Patchhaven
+
+An **alert** is a record of a noteworthy condition detected by the server: a host that has stopped reporting, a security-updates threshold being crossed, a new Patchhaven server version becoming available, and so on. Alerts appear in **Reporting** and can be routed to chat, email, or ntfy through the notifications pipeline. The same event that creates an alert can also be sent to external destinations. Alerts are the in-app representation of operational signals.
 
 Alerts are grouped into categories in Settings and the UI: **host**, **patching**, **compliance**, **docker**, **security**, **remote_access**, and **system**.
 
@@ -3994,7 +4048,7 @@ The following alert types fire from the server code in 2.0. Each can be individu
 | `host_disk_usage_resolved` | host | No volume on the host is above the threshold any more. Displayed as **Disk Space Recovered** |
 | `host_services_down` | host | A service that ran before patching or a restart does not run afterwards (see [Service Check](#service-check)). On by default and shown in **Reporting**. Displayed as **Services Down** |
 | `host_services_recovered` | host | All those services run again. Displayed as **Services Recovered** |
-| `server_update` | system | A newer PatchMon server version is detected via the DNS version check |
+| `server_update` | system | A newer Patchhaven server version is detected via the DNS version check |
 | `agent_update` | system | A newer agent version is released |
 | `patch_run_started` | patching | A patch run begins |
 | `patch_run_completed` | patching | A patch run finishes |
@@ -4070,7 +4124,7 @@ Changing a filter, the search text, the sort, or the page size returns you to pa
 
 ### Alert lifecycle
 
-PatchMon tracks alerts with two concepts:
+Patchhaven tracks alerts with two concepts:
 
 - **`is_active`**: a boolean on the alert row. An alert is **active** when it is open or still being worked on, and **inactive** once it has been resolved.
 - **Current state**: a label derived from the most recent action recorded against the alert (e.g. `acknowledged`, `resolved`).
@@ -4173,11 +4227,13 @@ Admins and superadmins bypass these checks. Regular users without `can_manage_al
 
 ---
 
-## Chapter 18: Notification Destinations {#notification-destinations}
+<a id="notification-destinations"></a>
+
+## Chapter 18: Notification Destinations
 
 ### What a destination is
 
-A **destination** is an endpoint that outgoing notifications are sent to: an SMTP mailbox, an HTTP webhook URL, an ntfy topic, or the built-in **Internal Alerts** destination that records alerts inside PatchMon itself.
+A **destination** is an endpoint that outgoing notifications are sent to: an SMTP mailbox, an HTTP webhook URL, an ntfy topic, or the built-in **Internal Alerts** destination that records alerts inside Patchhaven itself.
 
 Destinations are the "where" half of the notifications pipeline. The "what goes there" half is handled by **event rules**, covered in [Notification Routes and Delivery Log](#notification-routes-and-delivery-log).
 
@@ -4185,7 +4241,7 @@ Destinations live under **Reporting → Destinations** in the web UI.
 
 ### Channel types
 
-PatchMon 2.0 ships four destination channel types. The list is fixed in the server code:
+Patchhaven 2.0 ships four destination channel types. The list is fixed in the server code:
 
 | Channel | Value | What it does |
 |---------|-------|--------------|
@@ -4221,11 +4277,11 @@ Pick this for **generic JSON webhooks, Discord, Slack, Mattermost or Rocket.Chat
 | **Webhook URL** | Yes | Full HTTPS URL. Discord: `https://discord.com/api/webhooks/...`. Slack: `https://hooks.slack.com/services/...`. Mattermost: `https://your-mattermost/hooks/...`. Generic: any endpoint that accepts `POST` with `Content-Type: application/json`. |
 | **Signing secret** | No | Optional HMAC secret. When set, each webhook is signed with SHA-256 over the payload; the signature is sent in a header so the receiver can verify authenticity. |
 
-> **Mattermost and Rocket.Chat.** Both are self-hosted on your own domain, so PatchMon cannot detect them by hostname. It detects them by the `/hooks/<token>` path that both use for incoming webhooks, and sends the Slack-compatible payload they expect. A URL such as `https://chat.example.com/hooks/xxxgeneratedkeyxxx` is matched, and so is one behind a subpath proxy, for example `https://example.com/mattermost/hooks/xxxgeneratedkeyxxx`. The match requires one or two long opaque tokens after `/hooks/`, so an automation platform that happens to use a `/hooks/` path for routing (a Zapier catch hook, for example) is not mistaken for a chat server and keeps the generic body. Jira and Confluence automation URLs on `automation.atlassian.com` are excluded by name, because they are shaped like a chat webhook but are consumed as structured data.
+> **Mattermost and Rocket.Chat.** Both are self-hosted on your own domain, so Patchhaven cannot detect them by hostname. It detects them by the `/hooks/<token>` path that both use for incoming webhooks, and sends the Slack-compatible payload they expect. A URL such as `https://chat.example.com/hooks/xxxgeneratedkeyxxx` is matched, and so is one behind a subpath proxy, for example `https://example.com/mattermost/hooks/xxxgeneratedkeyxxx`. The match requires one or two long opaque tokens after `/hooks/`, so an automation platform that happens to use a `/hooks/` path for routing (a Zapier catch hook, for example) is not mistaken for a chat server and keeps the generic body. Jira and Confluence automation URLs on `automation.atlassian.com` are excluded by name, because they are shaped like a chat webhook but are consumed as structured data.
 
-The generic JSON body also carries a top-level `text` key, alongside the structured `event_type`, `severity`, `title`, `message`, `reference` and `metadata` fields. Receivers that read the structured fields are unaffected, and any receiver that requires a `text` key works without extra configuration. Note that `text` is formatted in Slack-style markdown, so it contains `*bold*` markers and Slack link syntax such as `<https://…|View in PatchMon>`; a receiver that renders it as literal text will show that markup. On scheduled reports the `text` key is a short preview only, because the full report is already present in the `html` and `csv` fields.
+The generic JSON body also carries a top-level `text` key, alongside the structured `event_type`, `severity`, `title`, `message`, `reference` and `metadata` fields. Receivers that read the structured fields are unaffected, and any receiver that requires a `text` key works without extra configuration. Note that `text` is formatted in Slack-style markdown, so it contains `*bold*` markers and Slack link syntax such as `<https://…|View in Patchhaven>`; a receiver that renders it as literal text will show that markup. On scheduled reports the `text` key is a short preview only, because the full report is already present in the `html` and `csv` fields.
 
-> **Blocked destination addresses.** For security, PatchMon rejects webhook and ntfy server URLs that point at the server's own loopback interface (`127.0.0.1`, `::1`) or at cloud-metadata and link-local addresses (`169.254.169.254`, the rest of `169.254.0.0/16`, `fe80::/10`, and the name `metadata.google.internal`). The URL is checked when you save the destination and again at delivery, against the address the hostname actually resolves to. Private LAN addresses (for example `10.x`, `172.16.x`, `192.168.x`) stay allowed, so you can still send notifications to an internal ntfy, Gotify or webhook receiver.
+> **Blocked destination addresses.** For security, Patchhaven rejects webhook and ntfy server URLs that point at the server's own loopback interface (`127.0.0.1`, `::1`) or at cloud-metadata and link-local addresses (`169.254.169.254`, the rest of `169.254.0.0/16`, `fe80::/10`, and the name `metadata.google.internal`). The URL is checked when you save the destination and again at delivery, against the address the hostname actually resolves to. Private LAN addresses (for example `10.x`, `172.16.x`, `192.168.x`) stay allowed, so you can still send notifications to an internal ntfy, Gotify or webhook receiver.
 
 #### Email (SMTP)
 
@@ -4241,36 +4297,36 @@ The generic JSON body also carries a top-level `text` key, alongside the structu
 
 ##### Authentication mechanisms
 
-When a username or password is set, PatchMon reads the `AUTH` mechanisms the relay advertises and picks one:
+When a username or password is set, Patchhaven reads the `AUTH` mechanisms the relay advertises and picks one:
 
 - **PLAIN** whenever the relay offers it.
 - **LOGIN** when the relay offers LOGIN but not PLAIN. Microsoft 365 SMTP AUTH, for example, advertises LOGIN and XOAUTH2 but not PLAIN.
 
-Both mechanisms follow the same TLS rules: credentials are only sent once the connection is encrypted, or in **None (insecure)** mode with the cleartext opt-in described below. If the relay offers neither PLAIN nor LOGIN (for example only `CRAM-MD5` or `XOAUTH2`), PatchMon does not attempt to authenticate and the send fails at the `auth` stage with a message listing what the relay offered.
+Both mechanisms follow the same TLS rules: credentials are only sent once the connection is encrypted, or in **None (insecure)** mode with the cleartext opt-in described below. If the relay offers neither PLAIN nor LOGIN (for example only `CRAM-MD5` or `XOAUTH2`), Patchhaven does not attempt to authenticate and the send fails at the `auth` stage with a message listing what the relay offered.
 
-If the relay does not advertise `AUTH` at all, PatchMon skips authentication and sends the message unauthenticated, even when a username and password are set. The relay then decides whether to accept it.
+If the relay does not advertise `AUTH` at all, Patchhaven skips authentication and sends the message unauthenticated, even when a username and password are set. The relay then decides whether to accept it.
 
 ##### TLS modes
 
-PatchMon offers four TLS modes on every email destination. Pick the one your relay actually supports rather than leaving it on **Auto**, so a misconfigured server fails closed instead of silently downgrading to plaintext.
+Patchhaven offers four TLS modes on every email destination. Pick the one your relay actually supports rather than leaving it on **Auto**, so a misconfigured server fails closed instead of silently downgrading to plaintext.
 
-- **STARTTLS (recommended).** PatchMon connects in plaintext on the SMTP port (typically 587) and then requires the server to advertise `STARTTLS`. The connection is upgraded to TLS before any credentials or message body are sent. If the server does not advertise `STARTTLS`, PatchMon refuses to send and reports the failure. This is the right choice for the vast majority of modern relays (Microsoft 365, Google Workspace, SendGrid, Postmark, Mailgun, Amazon SES on port 587, and most on-prem mail servers).
-- **Implicit TLS / SSL.** PatchMon opens a TLS connection from the very first byte, with no plaintext handshake. The default port for this mode is 465. Use it when your relay only accepts TLS on a dedicated port and does not support `STARTTLS`. Some legacy or appliance-based servers only offer this mode.
-- **None (insecure).** Cleartext SMTP, no TLS at any stage. If a username or password is set on the destination, PatchMon refuses to send unless you also tick **Send credentials over an unencrypted connection**, because authenticating in cleartext puts the credentials on the wire. See **Authenticated relays without TLS** below. Use this mode only for trusted internal relays on a private network where TLS is genuinely unavailable.
-- **Auto.** Legacy opportunistic mode kept for backward compatibility. PatchMon tries `STARTTLS` first and falls back to implicit TLS on the same host and port if `STARTTLS` is not advertised. Existing destinations that were saved before the explicit modes were added load as **Auto** so they keep working unchanged. Open the destination, pick **STARTTLS** or **Implicit TLS / SSL** explicitly once you have confirmed which one your relay supports, and save. New destinations should not be configured as **Auto**.
+- **STARTTLS (recommended).** Patchhaven connects in plaintext on the SMTP port (typically 587) and then requires the server to advertise `STARTTLS`. The connection is upgraded to TLS before any credentials or message body are sent. If the server does not advertise `STARTTLS`, Patchhaven refuses to send and reports the failure. This is the right choice for the vast majority of modern relays (Microsoft 365, Google Workspace, SendGrid, Postmark, Mailgun, Amazon SES on port 587, and most on-prem mail servers).
+- **Implicit TLS / SSL.** Patchhaven opens a TLS connection from the very first byte, with no plaintext handshake. The default port for this mode is 465. Use it when your relay only accepts TLS on a dedicated port and does not support `STARTTLS`. Some legacy or appliance-based servers only offer this mode.
+- **None (insecure).** Cleartext SMTP, no TLS at any stage. If a username or password is set on the destination, Patchhaven refuses to send unless you also tick **Send credentials over an unencrypted connection**, because authenticating in cleartext puts the credentials on the wire. See **Authenticated relays without TLS** below. Use this mode only for trusted internal relays on a private network where TLS is genuinely unavailable.
+- **Auto.** Legacy opportunistic mode kept for backward compatibility. Patchhaven tries `STARTTLS` first and falls back to implicit TLS on the same host and port if `STARTTLS` is not advertised. Existing destinations that were saved before the explicit modes were added load as **Auto** so they keep working unchanged. Open the destination, pick **STARTTLS** or **Implicit TLS / SSL** explicitly once you have confirmed which one your relay supports, and save. New destinations should not be configured as **Auto**.
 
 ##### Authenticated relays without TLS
 
-Some internal relays require SMTP AUTH but do not offer TLS at all. By default PatchMon refuses that combination, because PLAIN or LOGIN authentication over cleartext puts the username and password on the wire in a form anyone on the network path can read.
+Some internal relays require SMTP AUTH but do not offer TLS at all. By default Patchhaven refuses that combination, because PLAIN or LOGIN authentication over cleartext puts the username and password on the wire in a form anyone on the network path can read.
 
-If the relay is on a network you trust and you accept that trade-off, set **TLS mode** to **None (insecure)** and tick **Send credentials over an unencrypted connection** on the destination. PatchMon then authenticates in cleartext for that destination only.
+If the relay is on a network you trust and you accept that trade-off, set **TLS mode** to **None (insecure)** and tick **Send credentials over an unencrypted connection** on the destination. Patchhaven then authenticates in cleartext for that destination only.
 
 Points worth knowing before you enable it:
 
 - The setting is per destination, not global. Other email destinations are unaffected.
 - It applies only in **None (insecure)** mode. In **STARTTLS**, **Implicit TLS / SSL**, and **Auto** it is ignored, so it can never weaken a mode that does use TLS.
 - It is off by default, including on every destination that already exists.
-- Anyone able to observe traffic between PatchMon and the relay can read the credentials. Use a dedicated relay account with no privileges beyond sending mail, and never reuse a password from elsewhere.
+- Anyone able to observe traffic between Patchhaven and the relay can read the credentials. Use a dedicated relay account with no privileges beyond sending mail, and never reuse a password from elsewhere.
 - The preferred fix remains enabling STARTTLS on the relay, even with a self-signed or internal CA certificate.
 
 > Port and mode are independent. The port field is just the TCP port to connect to; the TLS mode controls how the connection is secured. The defaults (587 for STARTTLS, 465 for implicit TLS) match the conventional ports, but you can override the port if your relay listens elsewhere.
@@ -4280,7 +4336,7 @@ Points worth knowing before you enable it:
 Saved email destinations have a **Send test email** button next to the standard **Test** action. Unlike **Test**, which enqueues a synthetic notification through the worker, **Send test email** performs a synchronous live SMTP probe directly from the API request and reports the result inline:
 
 - On success the toast confirms delivery and the recipients should receive a short test message.
-- On failure PatchMon reports which stage of the SMTP exchange failed: `validate` (the configuration is rejected before any network activity, for example a missing host, or a username set with TLS mode **None** without the cleartext credentials opt-in), `dial` (the TCP connection or implicit TLS handshake could not be established), `starttls` (the server did not advertise `STARTTLS` in the chosen mode), `auth` (the relay rejected the credentials, or offers neither PLAIN nor LOGIN), or `send` (the relay accepted the session but rejected the recipients or message). The toast includes the underlying error message returned by the relay.
+- On failure Patchhaven reports which stage of the SMTP exchange failed: `validate` (the configuration is rejected before any network activity, for example a missing host, or a username set with TLS mode **None** without the cleartext credentials opt-in), `dial` (the TCP connection or implicit TLS handshake could not be established), `starttls` (the server did not advertise `STARTTLS` in the chosen mode), `auth` (the relay rejected the credentials, or offers neither PLAIN nor LOGIN), or `send` (the relay accepted the session but rejected the recipients or message). The toast includes the underlying error message returned by the relay.
 
 This is the fastest way to diagnose a TLS or auth misconfiguration without trawling through server logs. The probe respects the same `can_manage_notifications` permission as editing the destination.
 
@@ -4310,14 +4366,14 @@ Click **Edit** in the destinations table. The modal re-loads the current configu
 
 The **enabled** switch is inline in the table; click it to toggle without opening the modal.
 
-Secrets are always encrypted at rest using PatchMon's `SESSION_SECRET`. When you re-enter a secret and save, the value is re-encrypted. The decrypted value is returned only to operators with `can_manage_notifications`.
+Secrets are always encrypted at rest using Patchhaven's `SESSION_SECRET`. When you re-enter a secret and save, the value is re-encrypted. The decrypted value is returned only to operators with `can_manage_notifications`.
 
 ### Testing a destination
 
 Use **Test** in the destinations row to verify the configuration without waiting for a real event:
 
 1. Click **Test** next to any enabled non-built-in destination.
-2. PatchMon enqueues a synthetic event with type `test`, severity `informational`, and the message *"This is a test message from PatchMon notification settings."*
+2. Patchhaven enqueues a synthetic event with type `test`, severity `informational`, and the message *"This is a test message from Patchhaven notification settings."*
 3. A toast confirms the test is **enqueued**. Actual delivery happens through the notifications worker and takes a second or two.
 4. The **Delivery Log** updates automatically after about three seconds; look there for the outcome.
 
@@ -4353,11 +4409,11 @@ The list endpoint never returns the raw config, only a `has_secret` flag. The de
 
 ### Discord sign-in vs Discord webhooks
 
-The two "Discord" areas in PatchMon are independent:
+The two "Discord" areas in Patchhaven are independent:
 
 | Area | Purpose | Where |
 |------|---------|-------|
-| **Discord Authentication** | OAuth2 sign-in, users log in to PatchMon with their Discord account, optionally requiring membership of a server and role. | Settings → Discord Authentication |
+| **Discord Authentication** | OAuth2 sign-in, users log in to Patchhaven with their Discord account, optionally requiring membership of a server and role. | Settings → Discord Authentication |
 | **Discord webhook destination** | Post alerts into a Discord channel via a channel webhook URL. | Reporting → Destinations → Add destination → Webhook |
 
 Configure them separately. The OAuth2 settings are not required to send alerts to Discord.
@@ -4370,11 +4426,13 @@ Configure them separately. The OAuth2 settings are not required to send alerts t
 
 ---
 
-## Chapter 19: Notification Routes and Delivery Log {#notification-routes-and-delivery-log}
+<a id="notification-routes-and-delivery-log"></a>
+
+## Chapter 19: Notification Routes and Delivery Log
 
 ### Overview
 
-In PatchMon, a **route** (labelled **Event Rule** in the UI) connects one or more event types, and optionally a severity floor, a host scope, or a match rule, to a **destination**. When an event fires, the notifications engine evaluates every enabled route; each matching route produces a delivery to its destination.
+In Patchhaven, a **route** (labelled **Event Rule** in the UI) connects one or more event types, and optionally a severity floor, a host scope, or a match rule, to a **destination**. When an event fires, the notifications engine evaluates every enabled route; each matching route produces a delivery to its destination.
 
 Routes handle fan-out: one `host_down` event can notify your on-call ntfy topic, post to a Discord #alerts channel, and write an internal alert record, all from a single emit.
 
@@ -4421,7 +4479,7 @@ Events without a host context (e.g. `server_update`, `user_created`) are filtere
 
 #### Severity, delay, and lifecycle
 
-Per-type **Alert delay** in **Alert Lifecycle** applies *before* the route fan-out: if the event has a configured `alert_delay_seconds`, PatchMon enqueues the delivery with that delay. If a counterpart event fires within the window (for example, `host_recovered` while a delayed `host_down` is queued), the delayed notification is cancelled. Counterpart mapping:
+Per-type **Alert delay** in **Alert Lifecycle** applies *before* the route fan-out: if the event has a configured `alert_delay_seconds`, Patchhaven enqueues the delivery with that delay. If a counterpart event fires within the window (for example, `host_recovered` while a delayed `host_down` is queued), the delayed notification is cancelled. Counterpart mapping:
 
 | Delayed event | Cancelled by |
 |---------------|--------------|
@@ -4486,7 +4544,7 @@ If all five retries fail, the delivery row stays at the last `failed` state. The
 
 | Error (excerpt) | Likely cause |
 |-----------------|--------------|
-| `connect: connection refused` / `i/o timeout` | Destination host is unreachable from the PatchMon server. Check firewall / network. |
+| `connect: connection refused` / `i/o timeout` | Destination host is unreachable from the Patchhaven server. Check firewall / network. |
 | `authentication failed` / `535 5.7.8` | Wrong SMTP credentials or token. Re-edit the destination and re-enter. |
 | `400 Bad Request` from Discord/Slack webhook | Webhook URL is wrong, revoked, or the rich payload is malformed for a customised Slack app. |
 | `webhook status 400` from Mattermost or Rocket.Chat | The webhook was deleted or the token is wrong, or the target channel no longer exists. Re-copy the URL from the integration page. Versions before 2.1.3 returned this for every delivery regardless of the URL; upgrade if you are on an older release. |
@@ -4525,7 +4583,7 @@ Debug level is verbose across the whole server, so turn it back to `info` once y
 
 ### App links in notifications
 
-Every notification includes an `app_link` in its metadata pointing back to the most relevant page in PatchMon:
+Every notification includes an `app_link` in its metadata pointing back to the most relevant page in Patchhaven:
 
 | Reference type | Link |
 |---------------|------|
@@ -4545,11 +4603,13 @@ Formatters for each channel render this as a clickable button (Discord/Slack ric
 
 ---
 
-## Chapter 20: Scheduled Reports {#scheduled-reports}
+<a id="scheduled-reports"></a>
+
+## Chapter 20: Scheduled Reports
 
 ### Overview
 
-A **scheduled report** is a periodic fleet summary that PatchMon renders to HTML (with a CSV attachment) and delivers through one or more notification destinations on a cron schedule. Use them to keep leadership and on-call teams informed about compliance posture, patching throughput, pending updates, and open alerts, without anyone needing to log into the UI.
+A **scheduled report** is a periodic fleet summary that Patchhaven renders to HTML (with a CSV attachment) and delivers through one or more notification destinations on a cron schedule. Use them to keep leadership and on-call teams informed about compliance posture, patching throughput, pending updates, and open alerts, without anyone needing to log into the UI.
 
 Scheduled reports are managed under **Reporting → Scheduled Reports**. They share the same destinations as event-driven notifications, so any email, webhook, or ntfy destination you have already set up can receive reports too.
 
@@ -4590,7 +4650,7 @@ The modal composes a standard five-field cron expression for you, so you rarely 
 | **Weekly** | `M H * * D,D,…` | The chosen days of the week. Pick one or more via the Mon/Tue/… toggle buttons. |
 | **Monthly** | `M H D * *` | The chosen day of the month (`1st`, `15th`, `Last day`, or a custom day `1–31`). |
 
-All schedules evaluate in the **server timezone** configured in PatchMon settings; the modal labels this next to the time picker. Changes to the server timezone after the report is saved do **not** automatically re-schedule existing reports. Edit the report and save again to re-evaluate.
+All schedules evaluate in the **server timezone** configured in Patchhaven settings; the modal labels this next to the time picker. Changes to the server timezone after the report is saved do **not** automatically re-schedule existing reports. Edit the report and save again to re-evaluate.
 
 The schedule is displayed on the table in plain English ("Daily at 08:00", "Weekdays at 09:30", "15th of month at 06:00"), computed from the underlying cron.
 
@@ -4612,7 +4672,7 @@ New reports default to **Executive summary + Compliance summary + Recent patch r
 
 ### Delivering a report
 
-Every tick in **Deliver to** adds a destination to the report's fan-out. At run-time, PatchMon:
+Every tick in **Deliver to** adds a destination to the report's fan-out. At run-time, Patchhaven:
 
 1. Resolves the destinations (skips disabled ones).
 2. Renders the HTML body and CSV attachment once.
@@ -4625,7 +4685,7 @@ For each channel type the payload adapts:
 | **Email** | HTML email rendered inline; CSV attached. Subject contains the report name and timestamp. |
 | **Webhook** | JSON POST with report metadata, a summary, and the HTML body in a field. Use this to fan reports into a downstream system (data warehouse, Google Sheets ingester, etc.). |
 | **ntfy** | Short push notification with a link back to the latest report in the UI. The full HTML does not fit ntfy, so it is summarised. |
-| **Internal Alerts** | A system record under the **Alerts** tab, useful when you want a run history inside PatchMon without email. |
+| **Internal Alerts** | A system record under the **Alerts** tab, useful when you want a run history inside Patchhaven without email. |
 
 A report's appearance in the **Delivery Log** uses `event_type: scheduled_report`. Filter the log by the report's destinations to audit deliveries.
 
@@ -4645,7 +4705,7 @@ Disabled reports show the play button greyed out. Enable the report (or edit and
 
 ### How scheduling works internally
 
-Scheduled reports are stored in the `scheduled_reports` table. On create or update, PatchMon computes the next run via the cron expression in the server's timezone and writes it to `next_run_at`. The scheduler enqueues the report task to asynq at exactly that time, with no background polling loop.
+Scheduled reports are stored in the `scheduled_reports` table. On create or update, Patchhaven computes the next run via the cron expression in the server's timezone and writes it to `next_run_at`. The scheduler enqueues the report task to asynq at exactly that time, with no background polling loop.
 
 When the task executes, the worker:
 
@@ -4671,20 +4731,22 @@ Because the schedule is stored as a cron string plus a timezone, daylight-saving
 
 ---
 
-## Chapter 21: Web SSH Terminal {#web-ssh-terminal}
+<a id="web-ssh-terminal"></a>
+
+## Chapter 21: Web SSH Terminal
 
 ### Overview
 
-PatchMon ships an in-browser SSH terminal that lets operators connect to any monitored Linux, FreeBSD or Windows host without leaving the web UI. Windows hosts need the OpenSSH Server feature enabled first; see [Windows hosts](#web-ssh-terminal-windows). The terminal is a full xterm with line editing, colours, scrollback, resize, and keyboard shortcuts, powered by a WebSocket between the browser and the PatchMon server.
+Patchhaven ships an in-browser SSH terminal that lets operators connect to any monitored Linux, FreeBSD or Windows host without leaving the web UI. Windows hosts need the OpenSSH Server feature enabled first; see [Windows hosts](#web-ssh-terminal-windows). The terminal is a full xterm with line editing, colours, scrollback, resize, and keyboard shortcuts, powered by a WebSocket between the browser and the Patchhaven server.
 
 Two connection modes are supported:
 
-- **Direct**: the PatchMon server dials the host's SSH port (22 by default) and bridges the session. Use this when your server has network reach to the hosts.
-- **Proxy**: the PatchMon server asks the host's own agent to open a local SSH connection (to `localhost:22` on the host) and tunnels it back through the agent's existing outbound WebSocket. **No inbound SSH port exposure required on the target host.**
+- **Direct**: the Patchhaven server dials the host's SSH port (22 by default) and bridges the session. Use this when your server has network reach to the hosts.
+- **Proxy**: the Patchhaven server asks the host's own agent to open a local SSH connection (to `localhost:22` on the host) and tunnels it back through the agent's existing outbound WebSocket. **No inbound SSH port exposure required on the target host.**
 
-Authentication to the host uses an SSH password or an SSH private key (with an optional passphrase). Authentication to PatchMon itself is handled by your existing session cookies plus a one-time **ticket** described below.
+Authentication to the host uses an SSH password or an SSH private key (with an optional passphrase). Authentication to Patchhaven itself is handled by your existing session cookies plus a one-time **ticket** described below.
 
-Web SSH is shipped in PatchMon from 1.4.0 onwards; in 2.0 it is provided under the **remote_access** capability module.
+Web SSH is shipped in Patchhaven from 1.4.0 onwards; in 2.0 it is provided under the **remote_access** capability module.
 
 ### Permissions
 
@@ -4716,23 +4778,23 @@ Your SSH credentials are **never stored** by the server or browser. They are sen
 
 ### Direct mode
 
-In Direct mode, the PatchMon server dials the host directly:
+In Direct mode, the Patchhaven server dials the host directly:
 
-1. Browser → `POST /api/v1/auth/ssh-ticket` with `{ "hostId": "<id>" }`. Requires your PatchMon session cookie. Returns a 30-second, single-use ticket.
+1. Browser → `POST /api/v1/auth/ssh-ticket` with `{ "hostId": "<id>" }`. Requires your Patchhaven session cookie. Returns a 30-second, single-use ticket.
 2. Browser opens `wss://<patchmon-host>/api/v1/ssh-terminal/<hostId>?ticket=<ticket>`.
 3. Server consumes the ticket (deleted from Redis on use), validates the user is active and has permission, and upgrades to WebSocket.
 4. Browser sends the `connect` message with auth credentials, terminal size, and connection mode.
 5. Server dials `host.ip` (falling back to `host.hostname`) on the chosen port, authenticates with password or private key, and starts an interactive shell.
 
-**Host key verification (trust on first use)**: host keys are now always verified against a PatchMon-managed `known_hosts` file. The first time a host is contacted its key is recorded and the connection is accepted; on later connections a key that no longer matches is rejected as a possible man-in-the-middle and the session fails. The insecure "accept any key" behaviour has been removed. In the stock Docker image this file is not on a persistent volume, so recorded keys reset when the container is recreated and the next connection re-records them. To keep keys across upgrades, set `PATCHMON_SSH_KNOWN_HOSTS` to a path on a mounted volume.
+**Host key verification (trust on first use)**: host keys are now always verified against a Patchhaven-managed `known_hosts` file. The first time a host is contacted its key is recorded and the connection is accepted; on later connections a key that no longer matches is rejected as a possible man-in-the-middle and the session fails. The insecure "accept any key" behaviour has been removed. In the stock Docker image this file is not on a persistent volume, so recorded keys reset when the container is recreated and the next connection re-records them. To keep keys across upgrades, set `PATCHMON_SSH_KNOWN_HOSTS` to a path on a mounted volume.
 
 **Use Direct mode when:**
-- The PatchMon server has network reach to the host on the SSH port.
+- The Patchhaven server has network reach to the host on the SSH port.
 - You accept bridging SSH via the server host rather than via the host's agent.
 
 ### Proxy mode
 
-Proxy mode routes the SSH session through the host's existing agent WebSocket, avoiding the need to expose an SSH port inbound to PatchMon.
+Proxy mode routes the SSH session through the host's existing agent WebSocket, avoiding the need to expose an SSH port inbound to Patchhaven.
 
 Flow:
 
@@ -4746,12 +4808,14 @@ Flow:
 
 **Use Proxy mode when:**
 - The host has no inbound SSH exposure (behind NAT, in a restricted VPC, behind a corporate firewall).
-- You already trust the agent's outbound connection to PatchMon and want to reuse it.
+- You already trust the agent's outbound connection to Patchhaven and want to reuse it.
 - You want to SSH to `localhost` through the agent without punching holes through the edge firewall.
 
-### Windows hosts {#web-ssh-terminal-windows}
+<a id="web-ssh-terminal-windows"></a>
 
-The Terminal tab works on Windows hosts through the OpenSSH Server that ships with Windows. PatchMon does not install or enable it for you. On Windows hosts the tab shows a short reminder of this above the connection form.
+### Windows hosts
+
+The Terminal tab works on Windows hosts through the OpenSSH Server that ships with Windows. Patchhaven does not install or enable it for you. On Windows hosts the tab shows a short reminder of this above the connection form.
 
 **Enable OpenSSH Server.** Run in an elevated PowerShell on the host:
 
@@ -4772,7 +4836,7 @@ if (-not (Get-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -ErrorAction Silentl
 }
 ```
 
-The firewall rule matters for **Direct** mode, where the PatchMon server dials the host. **Proxy** mode connects to `localhost:22` from the agent on the host itself, so it needs only the service running and `ssh-proxy-enabled: true` in `C:\ProgramData\PatchMon\config.yml`.
+The firewall rule matters for **Direct** mode, where the Patchhaven server dials the host. **Proxy** mode connects to `localhost:22` from the agent on the host itself, so it needs only the service running and `ssh-proxy-enabled: true` in `C:\ProgramData\PatchMon\config.yml`.
 
 **Username.** On Windows hosts the username defaults to `Administrator`. Any local administrator or domain account allowed to log on works; for a domain account use `DOMAIN\user` or `user@domain`. On Windows client editions (Windows 10 and 11) the built-in Administrator account is disabled by default, and on non-English installs it has a localised name (for example `Administrateur`), so sign in with your own administrator account instead. A username you have used before on that host is remembered and takes precedence.
 
@@ -4785,13 +4849,13 @@ icacls.exe C:\ProgramData\ssh\administrators_authorized_keys /inheritance:r /gra
 
 Accounts that are not administrators use `C:\Users\<user>\.ssh\authorized_keys` as usual. Paste the matching private key into the **SSH Key** field in the Terminal tab.
 
-**Shell.** The session opens in `cmd.exe`, the Windows OpenSSH default. Type `powershell` to switch for the rest of the session. To change the default for every SSH login on the host, set the `DefaultShell` value under `HKLM:\SOFTWARE\OpenSSH` on the host; PatchMon uses whatever shell sshd starts.
+**Shell.** The session opens in `cmd.exe`, the Windows OpenSSH default. Type `powershell` to switch for the rest of the session. To change the default for every SSH login on the host, set the `DefaultShell` value under `HKLM:\SOFTWARE\OpenSSH` on the host; Patchhaven uses whatever shell sshd starts.
 
 **Terminal or RDP?** The Terminal tab gives you a command line over SSH and works with password or key authentication. The [RDP tab](#rdp-via-guacamole) gives you the full Windows desktop through Guacamole and needs `rdp-proxy-enabled` on the agent instead. Use the terminal for quick commands and scripts, and RDP when you need the GUI.
 
 ### One-time tickets for WebSocket auth
 
-WebSocket upgrades cannot include the normal authentication cookies reliably across all browsers, and passing long-lived tokens via query parameters would expose them in server logs and browser history. PatchMon avoids both problems with **one-time tickets**:
+WebSocket upgrades cannot include the normal authentication cookies reliably across all browsers, and passing long-lived tokens via query parameters would expose them in server logs and browser history. Patchhaven avoids both problems with **one-time tickets**:
 
 - Tickets are 64 hex characters, generated from `crypto/rand` on the server.
 - Tickets live in Redis with a **30-second TTL**.
@@ -4813,7 +4877,7 @@ The embedded xterm supports the usual shortcuts:
 | Scrollback | Mouse wheel or trackpad |
 | Clear screen | Remote `clear` command |
 
-The terminal automatically resizes when the PatchMon browser window resizes, the AI Assistant panel opens/closes, or the sidebar collapses. The server is notified over the WebSocket so the remote TTY keeps `cols` and `rows` in sync. Resize events are honoured in Direct mode (when supported by the remote SSH server) and in Proxy mode via `ssh_proxy_resize` messages to the agent.
+The terminal automatically resizes when the Patchhaven browser window resizes, the AI Assistant panel opens/closes, or the sidebar collapses. The server is notified over the WebSocket so the remote TTY keeps `cols` and `rows` in sync. Resize events are honoured in Direct mode (when supported by the remote SSH server) and in Proxy mode via `ssh_proxy_resize` messages to the agent.
 
 Terminal output is also captured in a rolling 5 000-character buffer for the [AI Terminal Assistant](#ai-terminal-assistant), if enabled.
 
@@ -4845,34 +4909,36 @@ Server logs also record each upgrade and ticket consumption under `ssh-terminal 
 
 | Symptom | Likely cause and fix |
 |---------|---------------------|
-| *"Authentication required. Please log in again."* when clicking **Connect** | Your PatchMon session cookie is missing or expired. Refresh the page and sign in. |
-| *"Invalid or expired ticket"* on upgrade | More than 30 seconds elapsed between ticket mint and WebSocket open, or the ticket was already consumed. Retry; PatchMon mints a new ticket on the retry. |
+| *"Authentication required. Please log in again."* when clicking **Connect** | Your Patchhaven session cookie is missing or expired. Refresh the page and sign in. |
+| *"Invalid or expired ticket"* on upgrade | More than 30 seconds elapsed between ticket mint and WebSocket open, or the ticket was already consumed. Retry; Patchhaven mints a new ticket on the retry. |
 | *"Agent not connected."* in Proxy mode | Host's agent WebSocket is down. Verify from **Host Detail → Status**; restart the agent service on the host. |
 | Agent rejects with *"ssh-proxy-enabled must be true"* | Set `integrations.ssh-proxy-enabled: true` in the agent's `config.yml` and restart the agent service. |
 | *"Failed to parse private key"* | Key is encrypted: add the passphrase. Or the key format is unsupported; use OpenSSH or PEM PKCS#8. |
 | Windows host: *"connection refused"* or a timeout | OpenSSH Server is not installed or `sshd` is stopped, or (Direct mode) port 22 is blocked by the Windows firewall. See [Windows hosts](#web-ssh-terminal-windows). |
 | Windows host: key is rejected but the password works | The account is a local administrator, so sshd reads `C:\ProgramData\ssh\administrators_authorized_keys`, not the user's own file. Check that file and its permissions. |
-| *"host key verification failed … (possible man-in-the-middle)"* | The host presented a different SSH key than the one recorded on first use. If the host was legitimately rebuilt or its key rotated, remove its line from the PatchMon-managed `known_hosts` file and reconnect to record the new key. |
+| *"host key verification failed … (possible man-in-the-middle)"* | The host presented a different SSH key than the one recorded on first use. If the host was legitimately rebuilt or its key rotated, remove its line from the Patchhaven-managed `known_hosts` file and reconnect to record the new key. |
 | *"Proxy host must be the host's own address or localhost"* | In Proxy mode the agent will only connect to the host's own registered address or `localhost`. Connecting to an unrelated address through the agent is blocked by design. |
 
 ### Related pages
 
 - [AI Terminal Assistant](#ai-terminal-assistant)
 - [RDP via Guacamole](#rdp-via-guacamole)
-- Managing the PatchMon Agent
+- Managing the Patchhaven Agent
 - Agent Configuration Reference
 
 ---
 
-## Chapter 22: RDP via Guacamole {#rdp-via-guacamole}
+<a id="rdp-via-guacamole"></a>
+
+## Chapter 22: RDP via Guacamole
 
 ### Overview
 
-PatchMon 2.0 lets you open a full RDP session to a **Windows host** from your browser, with no RDP client installed locally and no inbound RDP port exposed to the outside world. The session travels:
+Patchhaven 2.0 lets you open a full RDP session to a **Windows host** from your browser, with no RDP client installed locally and no inbound RDP port exposed to the outside world. The session travels:
 
-- From the browser as a Guacamole WebSocket tunnel, into the PatchMon server.
-- From the PatchMon server into a `guacd` sidecar, which speaks the RDP protocol.
-- From `guacd` through a short-lived TCP proxy to the host's own PatchMon agent, which forwards to `localhost:3389` on the Windows host.
+- From the browser as a Guacamole WebSocket tunnel, into the Patchhaven server.
+- From the Patchhaven server into a `guacd` sidecar, which speaks the RDP protocol.
+- From `guacd` through a short-lived TCP proxy to the host's own Patchhaven agent, which forwards to `localhost:3389` on the Windows host.
 
 This is a one-time ticketed connection with keyboard, mouse, and clipboard support. The remote desktop follows the size of the RDP panel, and NLA/TLS/legacy RDP is auto-negotiated.
 
@@ -4894,12 +4960,12 @@ RDP is provided under the **remote_access** capability module.
 
 Key components:
 
-- **`guacd`**: Apache Guacamole's daemon, shipped as a sidecar container in PatchMon's Docker Compose (`guacamole/guacd:1.6.0`). It shares the server container's network namespace (`network_mode: "service:server"`) and listens on `4822/tcp` there. No public ports.
-- **PatchMon server**: acts as the Guacamole WebSocket tunnel endpoint and owns the RDP ticket store. It asks the host's agent to set up a local TCP proxy, then hands that proxy to `guacd`.
-- **Agent proxy**: on receiving `rdp_proxy` over its WebSocket, the agent opens a local TCP bridge and forwards bytes between PatchMon and `localhost:3389` on the Windows host. Requires `integrations.rdp-proxy-enabled: true` in the agent config.
+- **`guacd`**: Apache Guacamole's daemon, shipped as a sidecar container in Patchhaven's Docker Compose (`guacamole/guacd:1.6.0`). It shares the server container's network namespace (`network_mode: "service:server"`) and listens on `4822/tcp` there. No public ports.
+- **Patchhaven server**: acts as the Guacamole WebSocket tunnel endpoint and owns the RDP ticket store. It asks the host's agent to set up a local TCP proxy, then hands that proxy to `guacd`.
+- **Agent proxy**: on receiving `rdp_proxy` over its WebSocket, the agent opens a local TCP bridge and forwards bytes between Patchhaven and `localhost:3389` on the Windows host. Requires `integrations.rdp-proxy-enabled: true` in the agent config.
 - **Windows host**: runs the standard Windows RDP service on `127.0.0.1:3389` (bound to localhost via the agent; no inbound exposure needed).
 
-`guacd` must run on the same machine (or in the same network namespace) as the PatchMon server, because the server hands it a per-session port on `127.0.0.1`. See Installing PatchMon Server on Docker for the sidecar configuration as deployed by the standard compose file. Without Docker, install `guacd` on the server itself (`apt install guacd` / `yum install guacd`) and leave `GUACD_ADDRESS` at its default of `127.0.0.1:4822`; the server starts `guacd` for you.
+`guacd` must run on the same machine (or in the same network namespace) as the Patchhaven server, because the server hands it a per-session port on `127.0.0.1`. See Installing Patchhaven Server on Docker for the sidecar configuration as deployed by the standard compose file. Without Docker, install `guacd` on the server itself (`apt install guacd` / `yum install guacd`) and leave `GUACD_ADDRESS` at its default of `127.0.0.1:4822`; the server starts `guacd` for you.
 
 ### Permissions and module
 
@@ -4914,18 +4980,18 @@ The **RDP** tab on a Windows host is only shown to users whose role has `can_use
 
 Before you can open an RDP session to a host, all of these must be true:
 
-1. The host is identified as **Windows** in PatchMon (`os_type` or `expected_platform` contains "windows"). Non-Windows hosts are rejected with `400 RDP is only available for Windows hosts`.
-2. The host's **PatchMon agent is online** and connected via its WebSocket.
+1. The host is identified as **Windows** in Patchhaven (`os_type` or `expected_platform` contains "windows"). Non-Windows hosts are rejected with `400 RDP is only available for Windows hosts`.
+2. The host's **Patchhaven agent is online** and connected via its WebSocket.
 3. The agent's `config.yml` has `integrations.rdp-proxy-enabled: true`. This setting is **not** pushable from the server. You edit it on the host and restart the `PatchMonAgent` service.
-4. RDP is enabled on the Windows host, and the agent's user context can reach `localhost:3389`. (The default NLA mode is fine; PatchMon negotiates security automatically.)
-5. The PatchMon server is able to reach `guacd` at its configured address, `127.0.0.1:4822` by default and in the standard Docker Compose stack. If not, RDP ticket creation fails early with `503 guacd is not reachable on the PatchMon server`.
+4. RDP is enabled on the Windows host, and the agent's user context can reach `localhost:3389`. (The default NLA mode is fine; Patchhaven negotiates security automatically.)
+5. The Patchhaven server is able to reach `guacd` at its configured address, `127.0.0.1:4822` by default and in the standard Docker Compose stack. If not, RDP ticket creation fails early with `503 guacd is not reachable on the Patchhaven server`.
 
 ### Opening an RDP session
 
 1. Go to **Hosts** and click the Windows host.
 2. On **Host Detail**, open the **Remote Access** area and click **Open RDP** (or the RDP icon in the toolbar).
 3. Enter the Windows **username** and **password** for the account to sign in as.
-4. Check the **Keyboard layout**. It must match the keyboard layout of the Windows session (for example **English (UK)** for a UK-layout host). It defaults to the closest layout for your browser language, and PatchMon remembers your choice for each host in this browser.
+4. Check the **Keyboard layout**. It must match the keyboard layout of the Windows session (for example **English (UK)** for a UK-layout host). It defaults to the closest layout for your browser language, and Patchhaven remembers your choice for each host in this browser.
 5. Click **Connect**.
 
 There is no screen-size setting. The RDP panel fills about three quarters of the browser window's height (at least 540 pixels), and the session opens at the panel's size and follows it when you resize the browser window or go full-screen.
@@ -4943,7 +5009,7 @@ Once connected you see the Windows sign-in screen (or desktop, if NLA authentica
 ### Credentials handling
 
 - Username and password are sent once over HTTPS to `POST /auth/rdp-ticket` and stored **encrypted** in the RDP ticket record alongside the session ID, host ID, and screen dimensions.
-- The ticket is **single-use** and expires after **5 minutes** if it is not used. When the browser opens the tunnel, the server consumes the ticket and forwards the stored credentials to `guacd` and then to RDP. PatchMon itself does not keep them after the session starts.
+- The ticket is **single-use** and expires after **5 minutes** if it is not used. When the browser opens the tunnel, the server consumes the ticket and forwards the stored credentials to `guacd` and then to RDP. Patchhaven itself does not keep them after the session starts.
 - For environments where Windows asks for a certificate, the default guacd config uses `ignore-cert=true` to accept the self-signed certificate Windows generates out of the box, matching `mstsc.exe` behaviour. Hardened per-host overrides are a candidate for a future release.
 - Security mode is negotiated as `any`, which lets FreeRDP pick the strongest common mode (NLA → TLS → legacy RDP). Hardcoding NLA would break hosts with Negotiate/TLS-only security layers and refuses blank-credential sessions.
 - Empty username and password are allowed (some hosts accept blank-credential sessions) but `guacd` usually fails handshake in that case; the server logs `missing_username: true` when the username is empty so you can spot it in the audit trail.
@@ -4964,10 +5030,10 @@ You never see or handle the ticket directly; the UI requests it under the hood w
 
 - **Keyboard**: keys are translated using the **Keyboard layout** chosen on the connect form, which must match the layout of the Windows session. If it does not, symbols arrive wrong; for example, with English (US) selected on a UK-layout host, `\` arrives as `#` and `@` and `"` swap. Supported layouts: English (UK and US), Czech, Danish, French (France, Belgium, Canada, Switzerland), German (Germany, Switzerland), Hungarian, Italian, Japanese, Norwegian, Polish, Portuguese (Portugal, Brazil), Romanian, Spanish (Spain, Latin America), Swedish and Turkish.
 - **Clipboard**: text only, in both directions. Rich clipboard (images, file lists) is not supported.
-  - **Browser to Windows**: press `Ctrl+V` (`Cmd+V` on macOS) in the RDP panel. PatchMon copies your browser clipboard to Windows and then sends `Ctrl+V`, so Windows pastes the text you copied locally.
-  - **Windows to browser**: text you copy in Windows is placed on your browser clipboard automatically when PatchMon is served over HTTPS. Browsers block automatic clipboard writes on plain HTTP, so on an HTTP deployment the copied text appears in a **Remote clipboard** box above the desktop instead; select it and copy it from there.
+  - **Browser to Windows**: press `Ctrl+V` (`Cmd+V` on macOS) in the RDP panel. Patchhaven copies your browser clipboard to Windows and then sends `Ctrl+V`, so Windows pastes the text you copied locally.
+  - **Windows to browser**: text you copy in Windows is placed on your browser clipboard automatically when Patchhaven is served over HTTPS. Browsers block automatic clipboard writes on plain HTTP, so on an HTTP deployment the copied text appears in a **Remote clipboard** box above the desktop instead; select it and copy it from there.
 - **Mouse**: primary, secondary, and wheel. Mouse-wheel-click middle button is supported.
-- **Full-screen and resizing**: use the full-screen button in the RDP panel. When the panel changes size, PatchMon asks Windows to change the session resolution to match, about half a second after you stop resizing. Hosts that do not support dynamic resolution keep their original size, and the desktop is scaled to fit.
+- **Full-screen and resizing**: use the full-screen button in the RDP panel. When the panel changes size, Patchhaven asks Windows to change the session resolution to match, about half a second after you stop resizing. Hosts that do not support dynamic resolution keep their original size, and the desktop is scaled to fit.
 
 Printer redirection, audio, drive mapping, and USB forwarding are **not** enabled in 2.0.
 
@@ -4989,7 +5055,7 @@ Exceeding the concurrency cap returns `503 Too many concurrent RDP sessions on t
 - **Manual disconnect**: close the browser tab or click the disconnect control in the RDP panel. The server tears the session down and tells the agent to close its connection to `localhost:3389`, so Windows sees the client disconnect and moves the session to *Disconnected*. The ticket was already removed from Redis when the tunnel opened.
 - **Windows sign-out**: the RDP session closes normally; the tunnel stays open for a brief grace period before cleanup.
 - **Agent goes offline**: if the host's agent loses its connection to the server (agent restart, network drop, host reboot), every RDP session to that host ends with an error in the browser straight away, rather than leaving a frozen desktop. Connect again once the agent is back.
-- **Idle close**: after 30 minutes of no data flow the session is killed server-side. A browser tab left open keeps data flowing, so in practice an idle session ends when your PatchMon login session expires and the page signs you out.
+- **Idle close**: after 30 minutes of no data flow the session is killed server-side. A browser tab left open keeps data flowing, so in practice an idle session ends when your Patchhaven login session expires and the page signs you out.
 
 ### Auditing
 
@@ -4999,7 +5065,7 @@ Every successful RDP ticket creation fires an `rdp_session_started` event:
 - Metadata: `host_id`, `host_name`, `user_id`.
 - Reference: the host record.
 
-Route this event type in [Notification Routes and Delivery Log](#notification-routes-and-delivery-log) if you want a live audit trail of who is signing into Windows hosts from PatchMon.
+Route this event type in [Notification Routes and Delivery Log](#notification-routes-and-delivery-log) if you want a live audit trail of who is signing into Windows hosts from Patchhaven.
 
 Server logs include `rdp-ticket` and `rdp session opened` lines with the session ID, user ID, host ID, the requested security posture, and a `missing_username` field. When a session ends, an `rdp proxy session closed` line records the session ID, user ID, host ID, the reason (`guacd_closed`, `server_closed`, `agent_closed`, `agent_disconnected`, `idle_timeout`, `ticket_unused` or `agent_error`) and the duration in seconds. Use these to triage incidents; the session ID ties everything together.
 
@@ -5007,17 +5073,17 @@ Server logs include `rdp-ticket` and `rdp session opened` lines with the session
 
 | Symptom | Response from the server | Likely cause and fix |
 |---------|-------------------------|----------------------|
-| `guacd is not reachable on the PatchMon server.` | `503`, `code: guacd_unavailable` | The sidecar is not running, or `GUACD_ADDRESS` is not `127.0.0.1:4822`. Check `docker compose ps guacd`, or install `guacd` on the server itself. |
-| `The PatchMon agent on this host is not connected.` | `503`, `code: agent_disconnected` | Agent is offline. Start / restart the `PatchMonAgent` service on the host. |
-| `The PatchMon agent did not respond to the RDP proxy request in time.` | `504`, `code: agent_timeout` | The agent is connected but its handler is stuck, or blocked by firewall. Check agent logs for `rdp_proxy` entries. |
+| `guacd is not reachable on the Patchhaven server.` | `503`, `code: guacd_unavailable` | The sidecar is not running, or `GUACD_ADDRESS` is not `127.0.0.1:4822`. Check `docker compose ps guacd`, or install `guacd` on the server itself. |
+| `The Patchhaven agent on this host is not connected.` | `503`, `code: agent_disconnected` | Agent is offline. Start / restart the `PatchMonAgent` service on the host. |
+| `The Patchhaven agent did not respond to the RDP proxy request in time.` | `504`, `code: agent_timeout` | The agent is connected but its handler is stuck, or blocked by firewall. Check agent logs for `rdp_proxy` entries. |
 | *rdp proxy is not enabled* (via `rdp-proxy-enabled`) | `502`, `code: agent_rdp_disabled` | Set `integrations.rdp-proxy-enabled: true` in the agent `config.yml` and restart the agent. |
 | *invalid host* | `502`, `code: agent_invalid_host` | Proxy host format rejected (reserved for future per-target proxies). |
 | *connection refused* / *no route to host* on port 3389 | `502`, `code: rdp_port_unreachable` | RDP is not running on the Windows host, or a local firewall blocks `localhost:3389`. Enable RDP on the host. |
-| *guacd could not reach the RDP session* after **Connect** | Guacamole status `519` on the tunnel | The ticket was issued, but the session was refused or dropped before the desktop started. Usual causes: Remote Desktop is disabled on the host; `guacd` cannot connect back to the PatchMon server's session listener (deploy it as in the shipped Docker Compose file, or on the same host as the server); or `guacd` or the server restarted mid-session. |
+| *guacd could not reach the RDP session* after **Connect** | Guacamole status `519` on the tunnel | The ticket was issued, but the session was refused or dropped before the desktop started. Usual causes: Remote Desktop is disabled on the host; `guacd` cannot connect back to the Patchhaven server's session listener (deploy it as in the shipped Docker Compose file, or on the same host as the server); or `guacd` or the server restarted mid-session. |
 | `RDP is only available for Windows hosts` | `400` | Non-Windows host. Use the [Web SSH Terminal](#web-ssh-terminal) instead. |
 | `Too many requests. Try again later.` | `429` | More than 10 RDP connection attempts by one user in a minute. Wait for the time in the `Retry-After` header. |
 | *This RDP ticket is invalid, expired or already used.* | Tunnel closes with Guacamole status `516` | The ticket was over 5 minutes old, had already been used, or the user lost permission. Click **Connect** again. |
-| `Forbidden: origin not allowed` in WebSocket upgrade | `403` | Your browser's `Origin` header isn't in PatchMon's `CORS_ORIGIN` allow-list. Update `CORS_ORIGIN` (or the dynamic origin resolver) to include your PatchMon URL and restart. |
+| `Forbidden: origin not allowed` in WebSocket upgrade | `403` | Your browser's `Origin` header isn't in Patchhaven's `CORS_ORIGIN` allow-list. Update `CORS_ORIGIN` (or the dynamic origin resolver) to include your Patchhaven URL and restart. |
 | Every Docker session fails straight after **Connect** with *Server refused connection* or *Security negotiation failed*, whatever the credentials | | `guacd` is not sharing the server's network namespace, or cannot write its home directory. Compare your `docker-compose.yml` with the current one: the `guacd` service needs `network_mode: "service:server"` and a `/home/guacd` tmpfs, and the server needs `GUACD_ADDRESS=127.0.0.1:4822`. See the upgrade note in the operator guide. |
 | Guacamole handshake fails repeatedly with a valid user and password | | Check `rdp tunnel guacd handshake failed` in the server log and the `guacd` container log. |
 
@@ -5025,17 +5091,19 @@ Server logs include `rdp-ticket` and `rdp session opened` lines with the session
 
 - [Web SSH Terminal](#web-ssh-terminal)
 - [AI Terminal Assistant](#ai-terminal-assistant)
-- Installing PatchMon Server on Docker
+- Installing Patchhaven Server on Docker
 
 ---
 
-## Chapter 23: AI Terminal Assistant {#ai-terminal-assistant}
+<a id="ai-terminal-assistant"></a>
+
+## Chapter 23: AI Terminal Assistant
 
 ### Overview
 
-The **AI Terminal Assistant** is an optional chat panel inside PatchMon's [Web SSH Terminal](#web-ssh-terminal). Operators open it alongside the terminal to ask questions about what they are seeing ("why did `apt` fail?", "how do I restart this service?", "explain this stack trace") and get answers from an LLM of their choice. The assistant can also turn code snippets in its replies into paste-to-terminal actions, so you stay inside a single window.
+The **AI Terminal Assistant** is an optional chat panel inside Patchhaven's [Web SSH Terminal](#web-ssh-terminal). Operators open it alongside the terminal to ask questions about what they are seeing ("why did `apt` fail?", "how do I restart this service?", "explain this stack trace") and get answers from an LLM of their choice. The assistant can also turn code snippets in its replies into paste-to-terminal actions, so you stay inside a single window.
 
-The assistant uses PatchMon as a proxy to a supported third-party AI provider (OpenRouter, Anthropic, OpenAI, or Google Gemini) or to a model you host yourself (see [Local models](#ai-local-models)). The provider, model, and API key are configured once at the system level; individual operators don't have to set anything up.
+The assistant uses Patchhaven as a proxy to a supported third-party AI provider (OpenRouter, Anthropic, OpenAI, or Google Gemini) or to a model you host yourself (see [Local models](#ai-local-models)). The provider, model, and API key are configured once at the system level; individual operators don't have to set anything up.
 
 Web SSH shipped in 1.4.0, and the AI assistant in the same release.
 
@@ -5050,7 +5118,7 @@ Four cloud providers are supported, each with a curated list of models:
 | **OpenAI** | `gpt-4o-mini` | GPT-4o, GPT-5.6 Sol |
 | **Google Gemini** | `gemini-3.5-flash-lite` | Gemini 3.6 Flash, Gemini 3.8 Flash |
 
-If a saved model has since been retired by its provider, PatchMon uses that provider's default model instead, so the assistant keeps working without you re-saving the settings. A saved model that is no longer in the list but still served by its provider (for example Gemini 2.5, which Google now offers only to accounts that used it before) stays selected until you pick another.
+If a saved model has since been retired by its provider, Patchhaven uses that provider's default model instead, so the assistant keeps working without you re-saving the settings. A saved model that is no longer in the list but still served by its provider (for example Gemini 2.5, which Google now offers only to accounts that used it before) stays selected until you pick another.
 
 Two more options connect to models you host yourself. Their model list comes from your server:
 
@@ -5059,7 +5127,7 @@ Two more options connect to models you host yourself. Their model list comes fro
 | **Ollama (local)** | An [Ollama](https://ollama.com) server with any model it runs, such as Llama, Qwen, Mistral or Hermes |
 | **OpenAI-compatible server (local)** | LM Studio, vLLM, llama.cpp, Hermes Agent, and other servers that offer `/v1/chat/completions` |
 
-Pick one provider per PatchMon deployment. To change providers, edit the AI settings. The API key is cleared automatically when you switch, and you'll be asked to enter a new one for the new provider.
+Pick one provider per Patchhaven deployment. To change providers, edit the AI settings. The API key is cleared automatically when you switch, and you'll be asked to enter a new one for the new provider.
 
 ### Module gate
 
@@ -5093,22 +5161,24 @@ For a local model, follow [Local models](#ai-local-models) instead. Each cloud p
 | OpenAI | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
 | Gemini | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 
-Paste the key into the **API Key** field and click **Save**. PatchMon encrypts the key with your instance's `SESSION_SECRET` before writing it to the database. The key is never returned to the browser after saving; only a boolean "is set" flag is exposed via the API.
+Paste the key into the **API Key** field and click **Save**. Patchhaven encrypts the key with your instance's `SESSION_SECRET` before writing it to the database. The key is never returned to the browser after saving; only a boolean "is set" flag is exposed via the API.
 
-> **API Key Needs to be Re-entered.** If PatchMon later fails to decrypt the stored key (for example, because `SESSION_SECRET` was rotated or was inconsistent across restarts), the settings page shows a yellow banner. Re-enter the key to clear it.
+> **API Key Needs to be Re-entered.** If Patchhaven later fails to decrypt the stored key (for example, because `SESSION_SECRET` was rotated or was inconsistent across restarts), the settings page shows a yellow banner. Re-enter the key to clear it.
 
 #### 3. Test the connection
 
-Click **Test Connection**. The server sends a one-sentence round-trip to the configured provider and checks the response. A green check plus *"AI connection test successful"* confirms everything works; a red error means the key is wrong, the model is unavailable, or the provider is unreachable from the PatchMon server.
+Click **Test Connection**. The server sends a one-sentence round-trip to the configured provider and checks the response. A green check plus *"AI connection test successful"* confirms everything works; a red error means the key is wrong, the model is unavailable, or the provider is unreachable from the Patchhaven server.
 
 #### 4. Enable the assistant
 
 Flip the **Enable AI Assistant** toggle at the top of the page. Until this is on, the chat panel inside the SSH terminal is hidden for everyone.
 
-### Local models {#ai-local-models}
+<a id="ai-local-models"></a>
+
+### Local models
 
 1. Choose **Ollama (local)** or **OpenAI-compatible server (local)** as the provider.
-2. Enter the **Server URL** and click **Save**. PatchMon adds `/v1` when the address has no path.
+2. Enter the **Server URL** and click **Save**. Patchhaven adds `/v1` when the address has no path.
 
    | Server | Typical address |
    |--------|-----------------|
@@ -5118,24 +5188,24 @@ Flip the **Enable AI Assistant** toggle at the top of the page. Until this is on
    | llama.cpp (`llama-server`) | `http://192.168.1.50:8080` |
    | Hermes Agent | `http://192.168.1.50:8642` |
 
-3. Pick a **Model**. PatchMon loads the list from your server; if the server offers none, type the name.
+3. Pick a **Model**. Patchhaven loads the list from your server; if the server offers none, type the name.
 4. Enter an **API Key** only if your server asks for one.
 5. Click **Test Connection**, then turn on **Enable AI Assistant**.
 
-**The PatchMon server opens the connection, not your browser.** If PatchMon runs in Docker, `localhost` means the PatchMon container. Use the IP address of the machine that runs the model. If the model runs on the Docker host itself, `http://host.docker.internal:11434` also works; the supplied `docker-compose.yml` maps that name. In an older compose file, add this to the `server` service:
+**The Patchhaven server opens the connection, not your browser.** If Patchhaven runs in Docker, `localhost` means the Patchhaven container. Use the IP address of the machine that runs the model. If the model runs on the Docker host itself, `http://host.docker.internal:11434` also works; the supplied `docker-compose.yml` maps that name. In an older compose file, add this to the `server` service:
 
 ```yaml
     extra_hosts:
       - "host.docker.internal:host-gateway"
 ```
 
-**Ollama only listens on 127.0.0.1 by default.** Set `OLLAMA_HOST=0.0.0.0:11434` on its machine so PatchMon can reach it, and restrict the port with a firewall, because Ollama has no login of its own. The other servers have similar settings for the listening address.
+**Ollama only listens on 127.0.0.1 by default.** Set `OLLAMA_HOST=0.0.0.0:11434` on its machine so Patchhaven can reach it, and restrict the port with a firewall, because Ollama has no login of its own. The other servers have similar settings for the listening address.
 
 **Context window.** The assistant sends up to about 3 000 characters of terminal output plus the chat history. If answers ignore what is on the screen, raise Ollama's context window with `OLLAMA_CONTEXT_LENGTH=8192`.
 
-**Speed.** The first answer can take a while because the model has to be loaded. PatchMon waits up to 2 minutes. If a reverse proxy in front of PatchMon gives up earlier (nginx waits 60 seconds by default), raise its read timeout.
+**Speed.** The first answer can take a while because the model has to be loaded. Patchhaven waits up to 2 minutes. If a reverse proxy in front of Patchhaven gives up earlier (nginx waits 60 seconds by default), raise its read timeout.
 
-**Hermes models and Hermes Agent are different things.** The Hermes models from Nous Research run in Ollama like any other model. Hermes Agent is a separate program that needs its API server enabled and an API key. It can run commands on its own machine while it answers, and PatchMon sends it terminal output, so for the terminal assistant a plain model is the safer choice.
+**Hermes models and Hermes Agent are different things.** The Hermes models from Nous Research run in Ollama like any other model. Hermes Agent is a separate program that needs its API server enabled and an API key. It can run commands on its own machine while it answers, and Patchhaven sends it terminal output, so for the terminal assistant a plain model is the safer choice.
 
 Addresses in the link-local range (`169.254.0.0/16`), which includes cloud metadata services, are rejected, and redirects are not followed.
 
@@ -5155,12 +5225,12 @@ The panel is a normal chat. You can keep asking follow-ups and the assistant kee
 
 Each request to `/api/v1/ai/assist` includes:
 
-- The **system prompt**: hardcoded in PatchMon, positions the model as a terminal helper for Linux/Unix administration.
+- The **system prompt**: hardcoded in Patchhaven, positions the model as a terminal helper for Linux/Unix administration.
 - The **terminal context**: the last ~3 000 characters of terminal output captured from the browser buffer, wrapped in Markdown fences, so the model can read what you're seeing. The server caps the uploaded context at 10 000 characters as a safety net.
 - The **conversation history**: up to the last 10 messages (user + assistant) from the current chat session, each trimmed to 2 000 characters.
 - The **question**: your current message, 1–2 000 characters.
 
-The question is then proxied to the provider or local server you configured. PatchMon does not retain the request beyond the normal server access log.
+The question is then proxied to the provider or local server you configured. Patchhaven does not retain the request beyond the normal server access log.
 
 Command-completion requests (when you pause while typing into the terminal, if completion is enabled) send:
 
@@ -5174,7 +5244,7 @@ Command-completion requests (when you pause while typing into the terminal, if c
 - Your provider's terms of service govern what they may do with the request. Review the provider's data-processing policy before enabling on production hosts. OpenRouter, Anthropic, OpenAI, and Gemini all publish policies.
 - API key secrecy: keys are encrypted at rest and never echoed back over the API. Admins with database access could still read the encrypted value; rotate `SESSION_SECRET` carefully.
 - Traffic to a local model uses the address you entered. With `http://` it is not encrypted, so keep it inside a network you trust.
-- All cloud provider traffic leaves the PatchMon server over HTTPS directly to the provider's endpoint. PatchMon does not route it through any intermediate service.
+- All cloud provider traffic leaves the Patchhaven server over HTTPS directly to the provider's endpoint. Patchhaven does not route it through any intermediate service.
 
 If these trade-offs are not acceptable for a particular environment, leave the assistant disabled. The normal SSH terminal works fine without it.
 
@@ -5182,7 +5252,7 @@ If these trade-offs are not acceptable for a particular environment, leave the a
 
 Each user is limited to **30 AI requests per minute** across `assist` and `complete` combined. The limit is enforced in Redis with a 60-second window. Exceeding the limit returns `429 Rate limit exceeded. Please wait a moment.` The panel shows the error inline and you can retry after the window resets.
 
-Rate limiting is per PatchMon user, not per IP. It exists to protect your provider spend, not to throttle normal interactive use. 30/min is plenty of headroom for a single operator, while catching runaway scripts.
+Rate limiting is per Patchhaven user, not per IP. It exists to protect your provider spend, not to throttle normal interactive use. 30/min is plenty of headroom for a single operator, while catching runaway scripts.
 
 ### Input and response limits
 
@@ -5215,7 +5285,7 @@ These values match the product defaults in `internal/ai/service.go` and are not 
 | *"could not reach the AI server"* | Wrong address, a firewall, or the model server only listens on `127.0.0.1`. From Docker, do not use `localhost`. |
 | *"the AI server did not answer in time"* | The model is too large for the hardware. Try a smaller one. |
 | Test connection fails with `401` from provider | API key is wrong or revoked. Re-issue and re-enter. |
-| Test connection fails with `404 model not found` | The model listed in PatchMon is not available on your account. Switch to a different model in the dropdown. |
+| Test connection fails with `404 model not found` | The model listed in Patchhaven is not available on your account. Switch to a different model in the dropdown. |
 | Replies are truncated mid-sentence | Response hit the 1024-token cap. Ask a narrower follow-up or paste a smaller context. |
 
 ### Related pages
@@ -5225,20 +5295,22 @@ These values match the product defaults in `internal/ai/service.go` and are not 
 
 ---
 
-## Chapter 24: Users, Roles, and RBAC {#users-and-roles-rbac}
+<a id="users-and-roles-rbac"></a>
 
-PatchMon uses role-based access control (RBAC) to decide who can see and do what inside the application. Every user has exactly one role, and every role is a collection of permissions. This page covers the built-in roles, the full permission list, and how to manage users and roles from the Settings UI.
+## Chapter 24: Users, Roles, and RBAC
+
+Patchhaven uses role-based access control (RBAC) to decide who can see and do what inside the application. Every user has exactly one role, and every role is a collection of permissions. This page covers the built-in roles, the full permission list, and how to manage users and roles from the Settings UI.
 
 > **Related pages:**
 > - Setting Up OIDC / Single Sign-On: authenticate users against an external IdP
-> - Setting Up Microsoft Azure Entra ID (SSO) with PatchMon: Entra-specific walkthrough
+> - Setting Up Microsoft Azure Entra ID (SSO) with Patchhaven: Entra-specific walkthrough
 > - [Two-Factor Authentication](#two-factor-authentication): per-user TOTP and trusted devices
 
 ---
 
 ### The Built-In Roles
 
-PatchMon ships with five roles. You see these in **Settings → Users** (in the **Role** dropdown) and in **Settings → Roles** (as the matrix columns).
+Patchhaven ships with five roles. You see these in **Settings → Users** (in the **Role** dropdown) and in **Settings → Roles** (as the matrix columns).
 
 | Role | Default Permissions | Typical Use |
 |------|--------------------|-------------|
@@ -5253,7 +5325,7 @@ Two important rules about built-ins:
 - **Cannot be deleted.** `superadmin`, `admin`, `host_manager`, `user` and `readonly` are always present. The **Delete** button does not appear for them.
 - **The core three cannot have their permissions edited.** `superadmin`, `admin` and `user` are *locked*: their permission matrix is hardcoded and the **Edit** button is disabled. `host_manager` and `readonly` can still be edited if you want to tune them.
 
-> **First user is always Super Admin.** When PatchMon is first installed and has no users, the setup wizard creates the initial account as `superadmin`, regardless of what role you type. If OIDC is configured for auto-create before first boot, the very first OIDC login is also promoted to `superadmin` automatically so you cannot lock yourself out.
+> **First user is always Super Admin.** When Patchhaven is first installed and has no users, the setup wizard creates the initial account as `superadmin`, regardless of what role you type. If OIDC is configured for auto-create before first boot, the very first OIDC login is also promoted to `superadmin` automatically so you cannot lock yourself out.
 
 ---
 
@@ -5309,7 +5381,7 @@ Organisation-wide control.
 | `can_export_data` | Export Data | Download and export data and reports |
 | `can_run_scripts` | Run Scripts | Run PowerShell commands on Windows hosts, and scripts before and after patching on any host, with full rights on hosts that allow it, and read their output |
 
-> **Billing:** On PatchMon Cloud there is also a `can_manage_billing` permission that governs access to the Billing page. On self-hosted instances this permission exists in the schema but the Billing page is not enabled by default.
+> **Billing:** In admin mode (`ADMIN_MODE`) there is also a `can_manage_billing` permission that governs access to the Billing page. On self-hosted instances this permission exists in the schema but the Billing page is not enabled by default.
 
 ---
 
@@ -5327,7 +5399,7 @@ Each column header also shows an `n/N` counter showing the number of permissions
 
 Custom roles let you tailor the permission set beyond the built-in five.
 
-> **Availability:** The **Add Role** button is only shown when the `rbac_custom` module is enabled on your PatchMon deployment. On self-hosted installs this module is typically enabled by default; on PatchMon Cloud it depends on your plan. If you don't see **Add Role** and the URL `https://patchmon.example.com/settings/roles` shows a "Not Available" screen, the module isn't enabled on your plan.
+> **Availability:** The **Add Role** button is only shown when the `rbac_custom` module is enabled on your Patchhaven deployment. On self-hosted installs this module is typically enabled by default; in admin mode it depends on your plan. If you don't see **Add Role** and the URL `https://patchmon.example.com/settings/roles` shows a "Not Available" screen, the module isn't enabled on your plan.
 
 To create one:
 
@@ -5388,7 +5460,7 @@ Click **Add User**. The account is created immediately and can sign in straight 
 
 #### Self-Service Sign-Up
 
-PatchMon can also let users register themselves rather than having an admin invite them.
+Patchhaven can also let users register themselves rather than having an admin invite them.
 
 1. Go to **Settings → Users**.
 2. Scroll to **User Registration Settings**.
@@ -5398,7 +5470,7 @@ PatchMon can also let users register themselves rather than having an admin invi
 
 A sign-up link now appears on the login page. Anyone who can reach the login page can create an account.
 
-> **Security warning:** Only enable self-registration on internal or private-network deployments. If your PatchMon is internet-facing, leave it off and invite users manually, or front it with OIDC SSO (which lets your IdP decide who can log in).
+> **Security warning:** Only enable self-registration on internal or private-network deployments. If your Patchhaven is internet-facing, leave it off and invite users manually, or front it with OIDC SSO (which lets your IdP decide who can log in).
 
 ---
 
@@ -5427,7 +5499,7 @@ After a reset, all of that user's sessions and trusted-device records are revoke
 
 #### Unlinking a User's SSO Identity
 
-When a user signs in with OIDC / SSO, PatchMon binds their account to that identity at that provider. If the identity changes, for example because the user was deleted and re-created at the provider, or you moved to a different provider (including a different realm or application on the same server), their SSO login is refused with "Unable to sign in with this account". After a provider migration, unlink each existing SSO user so they can sign in through the new provider.
+When a user signs in with OIDC / SSO, Patchhaven binds their account to that identity at that provider. If the identity changes, for example because the user was deleted and re-created at the provider, or you moved to a different provider (including a different realm or application on the same server), their SSO login is refused with "Unable to sign in with this account". After a provider migration, unlink each existing SSO user so they can sign in through the new provider.
 
 1. Click the **Edit** (pencil) icon on the user's row.
 2. Under **SSO identity**, click **Unlink SSO identity** and confirm.
@@ -5492,14 +5564,14 @@ You can only assign, modify, delete, or reset the password of users whose role i
 
 ### When OIDC Role Sync Is Enabled
 
-If **Settings → OIDC / SSO → Sync roles from IdP** is on, PatchMon stops letting admins manage users and roles from the UI. Instead:
+If **Settings → OIDC / SSO → Sync roles from IdP** is on, Patchhaven stops letting admins manage users and roles from the UI. Instead:
 
 - The **Add User** and **Add Role** buttons disappear.
 - The Users tab shows a read-only list.
 - The Roles tab shows a banner reminding you that group membership in your IdP drives role assignment via environment variables: `OIDC_SUPERADMIN_GROUP`, `OIDC_ADMIN_GROUP`, `OIDC_HOST_MANAGER_GROUP`, `OIDC_USER_GROUP`, `OIDC_READONLY_GROUP`.
 - Users' roles are re-evaluated on every login based on their current IdP group membership.
 
-If you want to use OIDC for authentication but still manage roles locally in PatchMon, leave **Sync roles from IdP** off. See Setting Up OIDC / Single Sign-On for the full toggle reference.
+If you want to use OIDC for authentication but still manage roles locally in Patchhaven, leave **Sync roles from IdP** off. See Setting Up OIDC / Single Sign-On for the full toggle reference.
 
 ---
 
@@ -5535,23 +5607,25 @@ Three possible causes:
 
 ---
 
-## Chapter 25: Two-Factor Authentication {#two-factor-authentication}
+<a id="two-factor-authentication"></a>
 
-PatchMon supports time-based one-time password (TOTP) two-factor authentication (2FA, sometimes called MFA) on top of the normal username / password login. Once enabled on a user's account, every sign-in asks for a 6-digit code from an authenticator app, or a one-time backup code.
+## Chapter 25: Two-Factor Authentication
+
+Patchhaven supports time-based one-time password (TOTP) two-factor authentication (2FA, sometimes called MFA) on top of the normal username / password login. Once enabled on a user's account, every sign-in asks for a 6-digit code from an authenticator app, or a one-time backup code.
 
 This page covers enabling 2FA per user, using backup codes, the "Remember Me" trusted-device feature, and how admins recover an account if the user loses their authenticator.
 
 > **Related pages:**
 > - [Users, Roles and RBAC](#users-and-roles-rbac): manage user accounts
 > - Setting Up OIDC / Single Sign-On: delegate authentication to an external IdP
-> - PatchMon Environment Variables Reference: the full env-var list
+> - Patchhaven Environment Variables Reference: the full env-var list
 
 ---
 
 ### Scope and limitations
 
 - 2FA is **opt-in per user**. Each user decides whether to turn it on from their own profile.
-- 2FA is **not available for OIDC accounts.** If a user signs in via OIDC / SSO, their IdP is responsible for MFA. The PatchMon TFA tab is hidden on the profile page for OIDC-only accounts, and the setup endpoint refuses with *"MFA is managed by your OIDC provider"*.
+- 2FA is **not available for OIDC accounts.** If a user signs in via OIDC / SSO, their IdP is responsible for MFA. The Patchhaven TFA tab is hidden on the profile page for OIDC-only accounts, and the setup endpoint refuses with *"MFA is managed by your OIDC provider"*.
 - There is **no global "require 2FA for all users"** flag in the current release. Administrators cannot enforce 2FA for every account from the UI or an environment variable. If you need enforced 2FA, drive authentication through an OIDC provider that enforces MFA (e.g. Authentik, Entra ID) and set `OIDC_DISABLE_LOCAL_AUTH=true`.
 - The first-time setup wizard offers new admins the option to set up 2FA during initial account creation (Step 2 of the wizard). This is voluntary and can be skipped.
 
@@ -5561,7 +5635,7 @@ This page covers enabling 2FA per user, using backup codes, the "Remember Me" tr
 
 Each user enables 2FA themselves from their profile. Admins cannot enable it on behalf of another user.
 
-1. Sign in to PatchMon with your username and password.
+1. Sign in to Patchhaven with your username and password.
 2. Click your avatar (top-right) → **Profile**.
 3. Open the **Multi-Factor Authentication** tab.
 4. Click **Enable TFA**.
@@ -5583,10 +5657,10 @@ From now on, every password-based login will prompt for a 6-digit verification c
 
 #### Backup codes: save these
 
-After enabling 2FA, PatchMon generates a batch of single-use backup codes. These let you sign in if you lose access to your authenticator app (lost phone, wiped device, etc.).
+After enabling 2FA, Patchhaven generates a batch of single-use backup codes. These let you sign in if you lose access to your authenticator app (lost phone, wiped device, etc.).
 
 - **Each code can be used exactly once.** Once used, it is consumed and cannot be reused.
-- **They are shown only once**, in plaintext, immediately after setup or regeneration. PatchMon stores them as bcrypt hashes in the database; neither you nor an admin can recover the plaintext later.
+- **They are shown only once**, in plaintext, immediately after setup or regeneration. Patchhaven stores them as bcrypt hashes in the database; neither you nor an admin can recover the plaintext later.
 - **Treat them like a second password.** Store them in a password manager, or print them and lock them away.
 - Click **Download Codes** to save a plain-text file for offline storage.
 
@@ -5601,7 +5675,7 @@ If you think your backup codes have leaked, or you've used most of them:
 
 #### Using a backup code
 
-On the 2FA prompt at login, you enter backup codes in the **same field** as TOTP codes. There is no separate "use a backup code" button. PatchMon tries the code as a TOTP first; if that fails, it checks whether it matches one of the stored backup-code hashes. If it matches, that backup code is consumed (removed from the stored list) and you are logged in.
+On the 2FA prompt at login, you enter backup codes in the **same field** as TOTP codes. There is no separate "use a backup code" button. Patchhaven tries the code as a TOTP first; if that fails, it checks whether it matches one of the stored backup-code hashes. If it matches, that backup code is consumed (removed from the stored list) and you are logged in.
 
 Typical workflow if you've lost your phone:
 
@@ -5615,12 +5689,12 @@ The code is spent. Your next login cannot use the same backup code again.
 
 ### "Remember Me": Trusted Devices
 
-When you enter your 2FA code, there's a **Remember me on this computer (skip TFA for 30 days)** checkbox. If ticked, PatchMon plants a long-lived, HttpOnly `patchmon_device_trust` cookie on that browser and records a hashed trust token in the database.
+When you enter your 2FA code, there's a **Remember me on this computer (skip TFA for 30 days)** checkbox. If ticked, Patchhaven plants a long-lived, HttpOnly `patchmon_device_trust` cookie on that browser and records a hashed trust token in the database.
 
 On subsequent logins from the same browser:
 
 - You still enter your password.
-- PatchMon sees the trust cookie, matches it to the database record, confirms the record belongs to you and hasn't expired, and skips the 2FA prompt.
+- Patchhaven sees the trust cookie, matches it to the database record, confirms the record belongs to you and hasn't expired, and skips the 2FA prompt.
 - A `last_used_at` timestamp on the trust record is bumped each time it's used, so you can see when each remembered device last signed in.
 
 #### How the trust is keyed
@@ -5633,7 +5707,7 @@ The trust cookie is keyed only on **(user ID, cookie hash)**. It is deliberately
 
 #### Trust lifetime
 
-The default lifetime is **30 days**, configurable server-wide via the `TFA_REMEMBER_ME_EXPIRES_IN` environment variable. Accepts duration strings such as `7d`, `30d`, `90d`. See PatchMon Environment Variables Reference for the full list.
+The default lifetime is **30 days**, configurable server-wide via the `TFA_REMEMBER_ME_EXPIRES_IN` environment variable. Accepts duration strings such as `7d`, `30d`, `90d`. See Patchhaven Environment Variables Reference for the full list.
 
 There is a hard cap on how many trusted devices a single user can accumulate, controlled by `TFA_MAX_REMEMBER_SESSIONS` (default `5`). When a sixth device is trusted, the oldest existing trust is removed automatically.
 
@@ -5705,7 +5779,7 @@ Each failure also returns a `remainingAttempts` counter in the response, so the 
 
 ### First-Time Wizard: Optional 2FA Setup
 
-When you bring up a brand-new PatchMon instance and complete the setup wizard, **Step 2 (Multi-Factor Authentication)** offers two choices:
+When you bring up a brand-new Patchhaven instance and complete the setup wizard, **Step 2 (Multi-Factor Authentication)** offers two choices:
 
 - **Setup MFA now:** scan a QR code and register an authenticator for the brand-new admin account before finishing the wizard. You'll also capture your backup codes.
 - **Skip for now:** the admin account is created without 2FA. You can turn it on later from **Profile → Multi-Factor Authentication**.
@@ -5744,7 +5818,7 @@ On their next sign-in the user enters their password and is taken straight to a 
 
 If you set a temporary password, the user's old password stops working straight away. When they sign in with the temporary password they first see a **Choose a new password** screen, and must replace it before the 2FA setup screen appears. Neither the temporary password nor the password they had before the reset is accepted as the new one. Until then the server refuses every API call from that session except changing the password, reading their own profile and signing out. Only this checkbox forces a password change; the separate **Reset Password** action works as before.
 
-Forced re-enrolment only guarantees 2FA at that point: PatchMon has no setting that makes 2FA mandatory, so the user can still turn it off from their profile afterwards. Without the temporary password option, anyone who knows the user's current password can sign in and enrol their own authenticator, so tick it if that password may be known to someone else.
+Forced re-enrolment only guarantees 2FA at that point: Patchhaven has no setting that makes 2FA mandatory, so the user can still turn it off from their profile afterwards. Without the temporary password option, anyone who knows the user's current password can sign in and enrol their own authenticator, so tick it if that password may be known to someone else.
 
 Accounts linked to an OIDC / SSO provider, and accounts without a local password, are not forced to re-enrol, because their MFA is managed by the identity provider. The reset still clears any local 2FA they had. If an account is linked to an identity provider after a reset, the requirement lapses for the same reason.
 
@@ -5765,7 +5839,7 @@ Every reset is written to the server log and to the `audit_logs` table (event `u
 
 #### Direct database workaround (self-hosted only)
 
-You should only need this when no administrator with a local password can perform the reset above. On a self-hosted install a DBA can clear the user's `tfa_enabled`, `tfa_secret` and `tfa_backup_codes` columns directly in the `users` table, then force a password reset from the UI. This is a last resort. Make a backup first, and never do this on PatchMon Cloud (where direct database access is not available).
+You should only need this when no administrator with a local password can perform the reset above. On a self-hosted install a DBA can clear the user's `tfa_enabled`, `tfa_secret` and `tfa_backup_codes` columns directly in the `users` table, then force a password reset from the UI. This is a last resort. Make a backup first.
 
 ```sql
 -- Replace 'alice' with the affected username. Make a backup first.
@@ -5782,7 +5856,7 @@ After running this the user can sign in with just a password; they should immedi
 
 ### Environment Variables Reference
 
-All of these are read once at server start. Changes require a restart to take effect. The full table lives in PatchMon Environment Variables Reference; reproduced here for convenience:
+All of these are read once at server start. Changes require a restart to take effect. The full table lives in Patchhaven Environment Variables Reference; reproduced here for convenience:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -5797,7 +5871,7 @@ All of these are read once at server start. Changes require a restart to take ef
 
 #### "Invalid verification code" when I know the code is correct
 
-1. **Clock skew.** TOTP codes are time-based. If your phone's clock is more than ~30 seconds out of sync with the server, codes will be rejected. Enable automatic date/time on your phone. PatchMon already tolerates a small drift window server-side, but not more than that.
+1. **Clock skew.** TOTP codes are time-based. If your phone's clock is more than ~30 seconds out of sync with the server, codes will be rejected. Enable automatic date/time on your phone. Patchhaven already tolerates a small drift window server-side, but not more than that.
 2. **Using a used code.** TOTP codes roll every 30 seconds. If you paste a stale code from 60+ seconds ago it will fail. Wait for a fresh code.
 3. **Used backup code.** Backup codes are single-use. If you've already used one, try a different one.
 
@@ -5815,53 +5889,9 @@ Three likely causes:
 
 #### My MFA tab is missing on the profile page
 
-You signed in via OIDC. PatchMon defers MFA to your IdP in that case. Enable MFA in your IdP (Entra ID, Authentik, Keycloak, etc.) if you want it.
+You signed in via OIDC. Patchhaven defers MFA to your IdP in that case. Enable MFA in your IdP (Entra ID, Authentik, Keycloak, etc.) if you want it.
 
 #### I regenerated backup codes but the old ones still work
 
 The old codes are invalidated at the same moment the new batch is displayed. If a stale code still seems to work, make sure you're looking at the right account. Backup codes are not user-transferable.
 
----
-
-## Chapter 26: Metrics and Telemetry {#metrics-and-telemetry}
-
-### What we collect and why
-
-We collect three pieces of information about PatchMon instances in the field:
-
-1. Quantity of installations / live setups
-2. Quantity of hosts being monitored
-3. Version number of the instance
-
-This lets us produce a live statistic on [patchmon.net](https://patchmon.net) showing adoption across the community, and (more importantly) lets us know how many instances are running an older version if a security issue is found.
-
-This was discussed with the community on Discord; the original conversation is pinned in the **Security** channel.
-
----
-
-### What we do **not** collect
-
-- **IP addresses.** IPs are not written to any log or stored when your instance reaches out to us.
-- **Host, user, or package data.** Only the three fields above, plus a random instance UUID that identifies your install across reports.
-
----
-
-### How to opt out
-
-Go to **Settings → Metrics** in the web UI and toggle the schedule off. From that moment, your instance stops sending telemetry.
-
----
-
-### FAQ
-
-#### How do I delete the information you have about my instance?
-
-Email <support@patchmon.net> with your UUID and we will remove your entry from the database. This is the only time we can associate your UUID with your instance, so once it is deleted we have no further link back to you.
-
-#### What happens if I regenerate my instance ID?
-
-A new instance ID appears in our reports and is counted as a new instance. We have no way to know which instance it replaced. Our website metric counts only instances active in the last 7 days, so old UUIDs drop out after a week.
-
-#### Can I see the code for this?
-
-Yes, PatchMon is open source. You can inspect the metrics collector in the [PatchMon repository](https://github.com/PatchMon/PatchMon).

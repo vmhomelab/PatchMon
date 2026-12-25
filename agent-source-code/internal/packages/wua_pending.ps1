@@ -20,7 +20,7 @@ function Get-InProgressIds($session) {
     return $ids
 }
 
-# Hides an update whose KB was blocked in PatchMon and reports whether it was blocked.
+# Hides an update whose KB was blocked in Patchhaven and reports whether it was blocked.
 # Windows refuses to hide mandatory updates, so callers skip a blocked one either way.
 function Test-BlockedUpdate($u, $blocked) {
     foreach ($kb in @($u.KBArticleIDs)) {

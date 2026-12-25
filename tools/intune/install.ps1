@@ -10,7 +10,7 @@ $Secret = "xxxxxxxx"
 
 $Server     = $Server.TrimEnd("/")
 $svcName    = "PatchMonAgent"
-$dataDir    = Join-Path $env:ProgramData "PatchMon"
+$dataDir    = Join-Path $env:ProgramData "Patchhaven"
 $credsFile  = Join-Path $dataDir "credentials.yml"
 $configFile = Join-Path $dataDir "config.yml"
 $hostIdFile = Join-Path $dataDir "intune-host-id"
@@ -19,7 +19,7 @@ $logDir     = Join-Path $env:ProgramData "Microsoft\IntuneManagementExtension\Lo
 $retry      = 1618
 $failed     = 1
 
-if (Test-Path $logDir) { Start-Transcript -Path (Join-Path $logDir "PatchMonInstall.log") -Append | Out-Null }
+if (Test-Path $logDir) { Start-Transcript -Path (Join-Path $logDir "PatchhavenInstall.log") -Append | Out-Null }
 
 function Exit-Install($code) {
     if (Test-Path $logDir) { Stop-Transcript | Out-Null }
@@ -89,7 +89,7 @@ if (-not $haveInstaller) {
     } catch {
         $status = Get-StatusCode $_
         $detail = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { $_.Exception.Message }
-        Write-Host "PatchMon enrolment failed (HTTP $status): $detail"
+        Write-Host "Patchhaven enrolment failed (HTTP $status): $detail"
         if ($status -in 400, 401, 403, 409) { Exit-Install $failed }
         Exit-Install $retry
     }
@@ -106,7 +106,7 @@ $code = $LASTEXITCODE
 $ErrorActionPreference = "Stop"
 Remove-Item -Path $installer -Force -ErrorAction SilentlyContinue
 if ($code -ne 0) {
-    Write-Host "PatchMon installer exited with $code"
+    Write-Host "Patchhaven installer exited with $code"
     Exit-Install $retry
 }
 

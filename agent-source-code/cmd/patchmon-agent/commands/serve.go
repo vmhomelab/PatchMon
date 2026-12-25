@@ -59,7 +59,7 @@ func init() {
 
 var agentKnownHostsAppendMu sync.Mutex
 
-// agentKnownHostsPath returns the PatchMon-managed known_hosts path, kept beside
+// agentKnownHostsPath returns the Patchhaven-managed known_hosts path, kept beside
 // the agent config file so pinned keys persist with the rest of the agent state.
 func agentKnownHostsPath() string {
 	return filepath.Join(filepath.Dir(cfgManager.GetConfigFile()), "known_hosts")
@@ -777,7 +777,7 @@ func (a *ssgClientAdapter) DownloadSSGContent(ctx context.Context, filename, des
 	return a.c.DownloadSSGContent(ctx, filename, destPath)
 }
 
-// upgradeSSGContent upgrades the SCAP Security Guide content from the PatchMon
+// upgradeSSGContent upgrades the SCAP Security Guide content from the Patchhaven
 // server, which is the agent's only source for it. SSG content is baked into
 // the server image at build time; the agent never fetches it from the internet.
 // A server with no content is reported as a failure rather than worked around,
@@ -788,7 +788,7 @@ func upgradeSSGContent(targetVersion string) error {
 
 	downloader := &ssgClientAdapter{c: httpClient}
 	if err := complianceInteg.UpgradeSSGContentFromServer(downloader, targetVersion); err != nil {
-		logger.WithError(err).Warn("SSG content upgrade from the PatchMon server failed")
+		logger.WithError(err).Warn("SSG content upgrade from the Patchhaven server failed")
 		sendComplianceSetupStatus(httpClient, "failed", fmt.Sprintf("SSG content upgrade failed: %v", err))
 		return fmt.Errorf("server upgrade: %w", err)
 	}
@@ -1038,7 +1038,7 @@ func runInstallScanner() error {
 		Timestamp: events[len(events)-1].Timestamp,
 	}
 
-	// Step 3b: Sync SSG content from PatchMon server (server is single source of truth).
+	// Step 3b: Sync SSG content from Patchhaven server (server is single source of truth).
 	// This ensures the agent has the same SSG version the server was built with,
 	// regardless of what the OS package manager provided.
 	//
@@ -1047,7 +1047,7 @@ func runInstallScanner() error {
 	// file at all. A host with the *wrong* content, Debian 13 carrying only
 	// ssg-debian11-ds.xml, returns nil from EnsureInstalled and would silently
 	// skip the one step that replaces it.
-	addEvent("sync_ssg", "in_progress", "Syncing SSG content from PatchMon server...")
+	addEvent("sync_ssg", "in_progress", "Syncing SSG content from Patchhaven server...")
 	sendStatus("installing", "Syncing SSG content from server...", nil)
 
 	downloader := &ssgClientAdapter{c: httpClient}
@@ -2633,7 +2633,7 @@ func ucsUpgradeArgs(release string) []string {
 // ucsUpgradeRefusal returns why Patch all cannot run univention-upgrade on this host, or "".
 func ucsUpgradeRefusal(release string) string {
 	if release == "" {
-		return "cannot read the installed UCS release from /etc/univention/base.conf, so PatchMon cannot limit univention-upgrade to it. Nothing was changed"
+		return "cannot read the installed UCS release from /etc/univention/base.conf, so Patchhaven cannot limit univention-upgrade to it. Nothing was changed"
 	}
 	if _, err := exec.LookPath("univention-upgrade"); err != nil {
 		return "univention-upgrade not found on this Univention Corporate Server host. Nothing was changed"
@@ -2655,7 +2655,7 @@ func aptOnlyUpgradeArgs(dryRun, disableRetries bool, packageNames []string) []st
 }
 
 // pacmanSelectedPatchUnsupported must match the server's message for the same refusal.
-const pacmanSelectedPatchUnsupported = "Arch Linux does not support partial upgrades, so PatchMon cannot patch selected packages on this host. Use Patch all."
+const pacmanSelectedPatchUnsupported = "Arch Linux does not support partial upgrades, so Patchhaven cannot patch selected packages on this host. Use Patch all."
 
 // pacmanDryRunUnsupported: pacman -Syu -p still syncs the databases, leaving a partial upgrade behind.
 const pacmanDryRunUnsupported = "Arch Linux patch runs cannot be dry-run, because pacman would sync the package databases without upgrading. Use Patch all."
@@ -2902,7 +2902,7 @@ func runPatch(patchRunID, patchType string, packageNames, excludePatterns []stri
 				// internal/packages/apt.go), whose upgrade allows new packages;
 				// bare `apt-get upgrade` does not, and keeps back anything
 				// needing one. A kernel ABI bump needs new packages, so without
-				// this flag PatchMon reports the meta-packages as outdated,
+				// this flag Patchhaven reports the meta-packages as outdated,
 				// applies the patch, installs nothing, and reports them as
 				// outdated again forever.
 				if dryRun {

@@ -1,14 +1,14 @@
-# PatchMon Go Server
+# Patchhaven Go Server
 
 > **Note:** This README is for development and informational purposes only.
-> The recommended and supported way to deploy PatchMon is via Docker.
+> The recommended and supported way to deploy Patchhaven is via Docker.
 > See [`docker/README.md`](../docker/README.md) for production deployment instructions.
 
-Go backend for PatchMon — a patch management monitoring and management system.
+Go backend for Patchhaven — a patch management monitoring and management system.
 
 ## Overview
 
-The PatchMon server is a single Go binary that serves both the REST API and the frontend. At build time, the compiled frontend (`frontend/dist/`) is embedded directly into the binary using Go's `embed` package. This means there is no separate web server, reverse proxy, or static file directory required — one binary handles everything and listens on port `3000` by default.
+The Patchhaven server is a single Go binary that serves both the REST API and the frontend. At build time, the compiled frontend (`frontend/dist/`) is embedded directly into the binary using Go's `embed` package. This means there is no separate web server, reverse proxy, or static file directory required — one binary handles everything and listens on port `3000` by default.
 
 The server also:
 - Runs database migrations automatically on startup
@@ -67,7 +67,7 @@ See [`docker/README.md`](../docker/README.md).
 
 ### As a binary (advanced)
 
-It is possible to run PatchMon directly as a binary without Docker, provided you have a PostgreSQL database and Redis server available. The binary is self-contained — no separate frontend server or static file directory is needed.
+It is possible to run Patchhaven directly as a binary without Docker, provided you have a PostgreSQL database and Redis server available. The binary is self-contained — no separate frontend server or static file directory is needed.
 
 1. Build the binary (see [Building](#building) above).
 
@@ -89,7 +89,7 @@ It is possible to run PatchMon directly as a binary without Docker, provided you
    - Connect to PostgreSQL and Redis
    - Serve the API and embedded frontend on port `3000`
 
-   Access PatchMon at `http://localhost:3000` (or the host/port you configured).
+   Access Patchhaven at `http://localhost:3000` (or the host/port you configured).
 
 ## Environment Variables
 
@@ -105,7 +105,7 @@ The server reads configuration from a `.env` file in the working directory, or f
 | `JWT_SECRET` | JWT signing secret — generate with `openssl rand -hex 64` |
 | `SESSION_SECRET` | Session encryption secret — generate with `openssl rand -hex 64` |
 | `AI_ENCRYPTION_KEY` | Encryption key for AI features — generate with `openssl rand -hex 64` |
-| `CORS_ORIGIN` | Full URL(s) used to access PatchMon in the browser (comma-separated for multiple) |
+| `CORS_ORIGIN` | Full URL(s) used to access Patchhaven in the browser (comma-separated for multiple) |
 
 ### Key Optional Variables
 

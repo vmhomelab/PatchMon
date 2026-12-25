@@ -415,7 +415,7 @@ func sendScheduledNtfy(ctx context.Context, plain, subject, html, csv string) er
 
 	title := strings.TrimSpace(subject)
 	if title == "" {
-		title = "PatchMon scheduled report"
+		title = "Patchhaven scheduled report"
 	}
 
 	// Build a plain-text excerpt from the HTML for ntfy

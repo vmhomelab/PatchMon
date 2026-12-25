@@ -1124,7 +1124,7 @@ func (r *windowsPatchRun) run(runCtx, stopCtx context.Context) WindowsPatchResul
 		}
 	}
 	if r.req.DryRun {
-		r.out("[PatchMon] Dry run: nothing will be downloaded or installed\n")
+		r.out("[Patchhaven] Dry run: nothing will be downloaded or installed\n")
 	}
 
 	if (r.req.PatchAll && r.req.IncludeUpdates) || len(wuaIDs) > 0 {
@@ -1156,7 +1156,7 @@ func (r *windowsPatchRun) run(runCtx, stopCtx context.Context) WindowsPatchResul
 		r.out("Nothing to install\n")
 	}
 	if res.RebootRequired {
-		r.out("\n[Restart required] A restart is required to finish installing updates. PatchMon does not restart the host.\n")
+		r.out("\n[Restart required] A restart is required to finish installing updates. Patchhaven does not restart the host.\n")
 	}
 	res.Stage, res.ErrorMessage = finalWindowsStage(res.Items, r.runErrors, r.stopped(), r.req.DryRun)
 	r.post(r.items...)

@@ -587,7 +587,7 @@ describe("SshTerminal Component", () => {
 				screen.getByRole("link", { name: /enable openssh server/i }),
 			).toHaveAttribute(
 				"href",
-				"https://patchmon.net/docs/patchmon-admin-guide#web-ssh-terminal-windows",
+				"https://github.com/vmhomelab/PatchMon/blob/main/docs/admin-guide.md#web-ssh-terminal-windows",
 			);
 		});
 

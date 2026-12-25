@@ -9,7 +9,7 @@ import "strings"
 // email builders interpolate through this helper into HTML ATTRIBUTE contexts,
 // not just text ones: report_render.go puts values inside href="..." and
 // src="..." (host and package links, the branding logo URL, the dashboard
-// button), and notification_worker.go does the same for the "View in PatchMon"
+// button), and notification_worker.go does the same for the "View in Patchhaven"
 // link. Escaping only & < > would leave a value containing a double quote free
 // to close the attribute early and inject a new one, for example
 // onmouseover=..., which is an XSS vector in any mail client that renders

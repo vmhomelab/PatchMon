@@ -179,7 +179,7 @@ const BrandingTab = () => {
 					</h2>
 				</div>
 				<p className="text-sm text-secondary-500 dark:text-white mb-6">
-					Customize your PatchMon installation with custom logos and favicon.
+					Customize your Patchhaven installation with custom logos and favicon.
 					These will be displayed throughout the application.
 				</p>
 			</div>

@@ -33,7 +33,7 @@ func TestRenderMessageWrapsLongBodyLines(t *testing.T) {
 	}
 
 	out := string(renderMessage(
-		Config{From: "alerts@example.com", FromName: "PatchMon"},
+		Config{From: "alerts@example.com", FromName: "Patchhaven"},
 		Message{To: "ops@example.com", Subject: "host down", HTMLBody: body},
 	))
 
@@ -113,7 +113,7 @@ func TestRenderMessageEncodesNonASCIIFromName(t *testing.T) {
 	t.Parallel()
 
 	out := string(renderMessage(
-		Config{From: "alerts@example.com", FromName: "PatchMon Alertes Systèmes"},
+		Config{From: "alerts@example.com", FromName: "Patchhaven Alertes Systèmes"},
 		Message{To: "ops@example.com", Subject: "s", HTMLBody: "<p>short</p>"},
 	))
 

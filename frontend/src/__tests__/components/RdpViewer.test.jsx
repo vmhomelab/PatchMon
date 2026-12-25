@@ -96,9 +96,9 @@ describe("RdpViewer error classification", () => {
 	it.each([
 		[
 			0x0203,
-			"agent_disconnected: The PatchMon agent on this host disconnected. Connect again once it is back online.",
+			"agent_disconnected: The Patchhaven agent on this host disconnected. Connect again once it is back online.",
 			"agent_disconnected",
-			"The PatchMon agent on this host disconnected. Connect again once it is back online.",
+			"The Patchhaven agent on this host disconnected. Connect again once it is back online.",
 		],
 		[
 			0x0203,
@@ -114,9 +114,9 @@ describe("RdpViewer error classification", () => {
 		],
 		[
 			0x0200,
-			"server_error: The RDP session could not be started on the PatchMon server. Check the server logs.",
+			"server_error: The RDP session could not be started on the Patchhaven server. Check the server logs.",
 			"server_error",
-			"The RDP session could not be started on the PatchMon server. Check the server logs.",
+			"The RDP session could not be started on the Patchhaven server. Check the server logs.",
 		],
 	])(
 		"uses the server's code prefix for status %i",

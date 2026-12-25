@@ -32,9 +32,6 @@ type UsersHandler struct {
 	db             database.DBProvider
 	notify         *notifications.Emitter
 	log            *slog.Logger
-	// adminMode mirrors cfg.AdminMode at construction time. Used to drive
-	// auto-newsletter-subscription for SaaS-hosted users on creation.
-	adminMode bool
 	// Resolves the calling context's own settings; `resolved` is startup-only.
 	cfgResolver          *hostctx.ConfigResolver
 	cfg                  *config.Config
@@ -59,8 +56,7 @@ func (h *UsersHandler) resolvedFor(ctx context.Context) *config.ResolvedConfig {
 
 // NewUsersHandler creates a new users handler.
 func NewUsersHandler(users *store.UsersStore, sessions *store.SessionsStore, trustedDevices *store.TrustedDevicesStore, permissions *store.PermissionsStore, settings *store.SettingsStore, resolved *config.ResolvedConfig, cfg *config.Config, db database.DBProvider, notify *notifications.Emitter, log *slog.Logger) *UsersHandler {
-	adminMode := cfg != nil && cfg.AdminMode
-	return &UsersHandler{users: users, sessions: sessions, trustedDevices: trustedDevices, permissions: permissions, settings: settings, resolved: resolved, db: db, notify: notify, log: log, adminMode: adminMode, cfg: cfg}
+	return &UsersHandler{users: users, sessions: sessions, trustedDevices: trustedDevices, permissions: permissions, settings: settings, resolved: resolved, db: db, notify: notify, log: log, cfg: cfg}
 }
 
 // canAssignRole checks whether the calling user is allowed to assign the target role.
@@ -227,7 +223,6 @@ func (h *UsersHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Error(w, http.StatusInternalServerError, "Failed to create user")
 		return
 	}
-	AutoSubscribeIfHosted(r.Context(), h.adminMode, h.users, h.log, u)
 
 	// Emit user_created event
 	if h.notify != nil {

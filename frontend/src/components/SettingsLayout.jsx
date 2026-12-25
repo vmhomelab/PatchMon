@@ -1,5 +1,4 @@
 import {
-	BarChart3,
 	Bot,
 	ChevronDown,
 	ChevronLeft,
@@ -149,7 +148,7 @@ const SettingsLayout = ({ children }) => {
 				});
 			}
 			// Environment exposes process-level configuration. Hidden in managed
-			// deployments, matching Server URL, Server Version and Metrics. The
+			// deployments, matching Server URL and Server Version. The
 			// endpoint already filters to TIMEZONE server-side when AdminMode is
 			// on; this keeps the navigation consistent with that.
 			if (!isAdminMode) {
@@ -176,14 +175,6 @@ const SettingsLayout = ({ children }) => {
 					name: "Server Version",
 					href: "/settings/server-version",
 					icon: Code,
-				});
-			}
-			// Metrics is hidden in managed/multi-context deployments.
-			if (!isAdminMode) {
-				serverItems.push({
-					name: "Metrics",
-					href: "/settings/metrics",
-					icon: BarChart3,
 				});
 			}
 			nav.push({

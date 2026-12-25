@@ -75,7 +75,7 @@ func runPatchZypper(ctx context.Context, sink *streamSink, env []string, patchTy
 
 func runZypperPatch(io zypperPatchIO, patchType string, packageNames []string, dryRun bool) error {
 	if io.transactional {
-		return errors.New("this host has a read-only root filesystem and is updated with transactional-update, which PatchMon does not run yet. Nothing was changed. Update it with transactional-update on the host")
+		return errors.New("this host has a read-only root filesystem and is updated with transactional-update, which Patchhaven does not run yet. Nothing was changed. Update it with transactional-update on the host")
 	}
 	if patchType != "patch_all" && len(packageNames) == 0 {
 		return errors.New("package_names required for patch_package")
@@ -152,13 +152,13 @@ func runZypperPatch(io zypperPatchIO, patchType string, packageNames []string, d
 			return err
 		}
 		if parseErr != nil {
-			return fmt.Errorf("zypper --dry-run printed no plan PatchMon could read, so nothing was changed: %w", parseErr)
+			return fmt.Errorf("zypper --dry-run printed no plan Patchhaven could read, so nothing was changed: %w", parseErr)
 		}
 		for _, w := range plan.Warnings {
 			io.note("zypper warning: " + w)
 		}
 		if refused := plan.Refused(); len(refused) > 0 {
-			return fmt.Errorf("zypper plans changes PatchMon does not apply automatically (%s), so the plan was not applied. Review it with zypper on the host", strings.Join(refused, "; "))
+			return fmt.Errorf("zypper plans changes Patchhaven does not apply automatically (%s), so the plan was not applied. Review it with zypper on the host", strings.Join(refused, "; "))
 		}
 		zypperNotePlan(io, plan, dryRun)
 		stackFirst := code == packages.ZypperExitRestartNeeded
@@ -220,7 +220,7 @@ func zypperPlanError(plan packages.ZypperPlan, err error) error {
 		if len(problem) > 2000 {
 			problem = problem[:2000] + "..."
 		}
-		return fmt.Errorf("zypper cannot resolve the dependencies of this update without a choice PatchMon does not make for you, so it was not applied. Resolve it on the host with zypper, then retry. zypper says:\n%s", problem)
+		return fmt.Errorf("zypper cannot resolve the dependencies of this update without a choice Patchhaven does not make for you, so it was not applied. Resolve it on the host with zypper, then retry. zypper says:\n%s", problem)
 	}
 	if len(plan.Errors) > 0 {
 		return zypperStepError("zypper --dry-run", strings.Join(plan.Errors, "; "), err)

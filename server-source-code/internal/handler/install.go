@@ -250,7 +250,7 @@ fetch_credentials() {
     if [ -z "$CREDS" ] || echo "$CREDS" | grep -q '"error"'; then
         CORS_CODE=$(echo "$CREDS" | grep -oE '"code":"(cors|host)_mismatch"' | cut -d'"' -f4)
         if [ -n "$CORS_CODE" ]; then
-            echo "ERROR: The PatchMon server rejected the URL this host used (${CORS_CODE}). The hostname in Settings > Server URL must be listed in CORS_ORIGIN."
+            echo "ERROR: The Patchhaven server rejected the URL this host used (${CORS_CODE}). The hostname in Settings > Server URL must be listed in CORS_ORIGIN."
             echo "Server response: $CREDS"
         else
             echo "ERROR: Failed to fetch credentials. Bootstrap token may have expired."
@@ -780,7 +780,7 @@ func (h *InstallHandler) ServeUpdate(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &tooLarge) {
 			slog.Warn("update: body exceeded AGENT_UPDATE_BODY_LIMIT", "host_id", host.ID, "limit_bytes", tooLarge.Limit)
 			h.rejectUpdate(w, r, host.ID, "full", nil, http.StatusRequestEntityTooLarge,
-				fmt.Sprintf("Report exceeds the %s AGENT_UPDATE_BODY_LIMIT. Raise it in Settings then Environment, and raise the body size limit on any reverse proxy in front of PatchMon.", formatBytesEnv(tooLarge.Limit)),
+				fmt.Sprintf("Report exceeds the %s AGENT_UPDATE_BODY_LIMIT. Raise it in Settings then Environment, and raise the body size limit on any reverse proxy in front of Patchhaven.", formatBytesEnv(tooLarge.Limit)),
 				updateStart)
 			return
 		}
@@ -1104,7 +1104,7 @@ func (h *InstallHandler) ServeAgentVersion(w http.ResponseWriter, r *http.Reques
 		"autoUpdateDisabled":       autoUpdateDisabled,
 		"autoUpdateDisabledReason": autoUpdateDisabledReason,
 		"downloadUrl":              downloadURL,
-		"releaseNotes":             fmt.Sprintf("PatchMon Agent v%s", serverVersionNorm),
+		"releaseNotes":             fmt.Sprintf("Patchhaven Agent v%s", serverVersionNorm),
 		"minServerVersion":         nil,
 		"architecture":             architecture,
 		"agentType":                "go",

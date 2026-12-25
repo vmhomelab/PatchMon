@@ -62,7 +62,7 @@ func (s *Server) Fingerprint() string {
 	return hex.EncodeToString(sum[:])
 }
 
-// Handler serves the part of the API that PatchMon uses.
+// Handler serves the part of the API that Patchhaven uses.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	if s.tasks == nil {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/PatchMon/PatchMon/server-source-code/internal/database"
@@ -14,9 +13,7 @@ import (
 	"github.com/PatchMon/PatchMon/server-source-code/internal/util"
 )
 
-const serverVersionDNS = "server.vcheck.patchmon.net"
-
-// ProcessServerUpdate runs the server version check: DNS lookup, settings update, and alert create/resolve.
+// ProcessServerUpdate runs the server version check: release lookup, settings update, and alert create/resolve.
 // Called by the version-update-check queue job.
 func ProcessServerUpdate(ctx context.Context, db *database.DB, serverVersion string, tenantHost string, emit *notifications.Emitter, log *slog.Logger) error {
 	enabled, err := IsAlertsEnabled(ctx, db)
@@ -25,15 +22,9 @@ func ProcessServerUpdate(ctx context.Context, db *database.DB, serverVersion str
 		return nil
 	}
 
-	// DNS lookup for latest version
-	latest, dnsErr := util.LookupVersionFromDNS(serverVersionDNS)
-	if dnsErr != nil {
-		log.Warn("server_update: DNS lookup failed", "error", dnsErr)
-	} else if latest != "" {
-		latest = strings.TrimSpace(strings.Trim(latest, "\"'"))
-		if !util.HasVersionPrefix(latest) {
-			latest = ""
-		}
+	latest, lookupErr := util.LatestReleaseVersion(ctx)
+	if lookupErr != nil {
+		log.Warn("server_update: release lookup failed", "error", lookupErr)
 	}
 
 	// Persist to settings (so /version/current shows fresh data)

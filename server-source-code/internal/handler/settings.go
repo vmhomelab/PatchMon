@@ -177,10 +177,8 @@ func (h *SettingsHandler) VersionCurrent(version string) http.HandlerFunc {
 	}
 }
 
-const serverVersionDNS = "server.vcheck.patchmon.net"
-
 // VersionCheckUpdates handles GET /version/check-updates (matches Node backend).
-// Fetches latest server version from DNS (server.vcheck.patchmon.net) and returns update info.
+// Looks up the newest released version and returns update info.
 func (h *SettingsHandler) VersionCheckUpdates(currentVersion string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -190,24 +188,13 @@ func (h *SettingsHandler) VersionCheckUpdates(currentVersion string) http.Handle
 			return
 		}
 
-		// Fetch fresh version from DNS (same as Node and agent version detection)
-		latestVersion, err := util.LookupVersionFromDNS(serverVersionDNS)
+		latestVersion, err := util.LatestReleaseVersion(ctx)
 		if err != nil {
 			// Fall back to cached data from settings
 			if s.LatestVersion != nil && *s.LatestVersion != "" {
 				latestVersion = *s.LatestVersion
 			} else {
 				latestVersion = currentVersion
-			}
-		} else {
-			latestVersion = strings.TrimSpace(strings.Trim(latestVersion, "\"'"))
-			if !util.HasVersionPrefix(latestVersion) {
-				latestVersion = ""
-				if s.LatestVersion != nil {
-					latestVersion = *s.LatestVersion
-				} else {
-					latestVersion = currentVersion
-				}
 			}
 		}
 
@@ -226,7 +213,7 @@ func (h *SettingsHandler) VersionCheckUpdates(currentVersion string) http.Handle
 				"version":     latestVersion,
 				"tagName":     "v" + latestVersion,
 				"publishedAt": nil,
-				"htmlUrl":     "https://github.com/PatchMon/PatchMon/releases/tag/v" + latestVersion,
+				"htmlUrl":     util.ReleasesPageURL,
 			}
 
 			// Persist to settings so /version/current shows fresh data (like Node versionUpdateCheck job)
@@ -331,13 +318,11 @@ func (h *SettingsHandler) GetLoginSettings(w http.ResponseWriter, r *http.Reques
 			showGithubVersionFallback = false
 		}
 		currentVersion := h.loginPageVersion(showGithubVersionFallback)
-		showNewsletter := h.cfg == nil || !h.cfg.AdminMode
 		adminMode := h.cfg != nil && h.cfg.AdminMode
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"signup_enabled":               false,
 			"show_github_version_on_login": showGithubVersionFallback,
 			"current_version":              currentVersion,
-			"show_newsletter":              showNewsletter,
 			"admin_mode":                   adminMode,
 			"discord": map[string]interface{}{
 				"enabled":    false,
@@ -376,7 +361,6 @@ func (h *SettingsHandler) GetLoginSettings(w http.ResponseWriter, r *http.Reques
 	}
 	currentVersion := h.loginPageVersion(showGithubVersion)
 
-	showNewsletter := h.cfg == nil || !h.cfg.AdminMode
 	adminMode := h.cfg != nil && h.cfg.AdminMode
 	signupEnabled := s.SignupEnabled
 	if h.cfg != nil && h.cfg.AdminMode {
@@ -386,7 +370,6 @@ func (h *SettingsHandler) GetLoginSettings(w http.ResponseWriter, r *http.Reques
 		"signup_enabled":               signupEnabled,
 		"show_github_version_on_login": showGithubVersion,
 		"current_version":              currentVersion,
-		"show_newsletter":              showNewsletter,
 		"admin_mode":                   adminMode,
 		"discord": map[string]interface{}{
 			"enabled":    h.isDiscordProperlyConfigured(s),
@@ -530,10 +513,10 @@ func buildEnvironmentVariables(cfg *config.Config, resolved *config.ResolvedConf
 		{Category: "Database", Key: "DB_CONNECT_TIMEOUT", EffectiveValue: strconv.Itoa(cfg.DBConnectTimeout), EffectiveSource: source(env("DB_CONNECT_TIMEOUT"), "", "10"), EnvValue: env("DB_CONNECT_TIMEOUT"), DBValue: "", DefaultValue: "10", Editable: false, Conflict: false, Description: "Connect timeout (seconds); startup only - configure via .env"},
 		{Category: "Database", Key: "PM_DB_CONN_MAX_ATTEMPTS", EffectiveValue: strconv.Itoa(cfg.DBConnMaxAttempts), EffectiveSource: source(env("PM_DB_CONN_MAX_ATTEMPTS"), "", "30"), EnvValue: env("PM_DB_CONN_MAX_ATTEMPTS"), DBValue: "", DefaultValue: "30", Editable: false, Conflict: false, Description: "Retry attempts at startup; configure via .env"},
 		{Category: "Database", Key: "PM_DB_CONN_WAIT_INTERVAL", EffectiveValue: strconv.Itoa(cfg.DBConnWaitInterval), EffectiveSource: source(env("PM_DB_CONN_WAIT_INTERVAL"), "", "2"), EnvValue: env("PM_DB_CONN_WAIT_INTERVAL"), DBValue: "", DefaultValue: "2", Editable: false, Conflict: false, Description: "Seconds between connection retries; configure via .env"},
-		{Category: "Server", Key: "CORS_ORIGIN", EffectiveValue: corsEffective, EffectiveSource: corsSource, EnvValue: env("CORS_ORIGIN"), DBValue: dbStr(s.CorsOrigin), DefaultValue: "http://localhost:3000", Editable: true, Conflict: env("CORS_ORIGIN") != "" && s.CorsOrigin != nil && *s.CorsOrigin != "", Description: "Browser origin(s) allowed to use PatchMon, e.g. https://patchmon.example.com. Comma-separated for multiple origins. Requires a server restart to take effect."},
+		{Category: "Server", Key: "CORS_ORIGIN", EffectiveValue: corsEffective, EffectiveSource: corsSource, EnvValue: env("CORS_ORIGIN"), DBValue: dbStr(s.CorsOrigin), DefaultValue: "http://localhost:3000", Editable: true, Conflict: env("CORS_ORIGIN") != "" && s.CorsOrigin != nil && *s.CorsOrigin != "", Description: "Browser origin(s) allowed to use Patchhaven, e.g. https://patchmon.example.com. Comma-separated for multiple origins. Requires a server restart to take effect."},
 		{Category: "Server", Key: "ENABLE_HSTS", EffectiveValue: boolStr(resolved.EnableHSTS), EffectiveSource: source(env("ENABLE_HSTS"), dbBool(s.EnableHSTS), "false"), EnvValue: env("ENABLE_HSTS"), DBValue: dbBool(s.EnableHSTS), DefaultValue: "false", Editable: true, Conflict: env("ENABLE_HSTS") != "" && s.EnableHSTS != nil, Description: "Enable HSTS header for HTTPS"},
-		{Category: "Server", Key: "TRUST_PROXY", EffectiveValue: trustProxyStr, EffectiveSource: source(env("TRUST_PROXY"), dbBool(s.TrustProxy), "true"), EnvValue: env("TRUST_PROXY"), DBValue: dbBool(s.TrustProxy), DefaultValue: "true", Editable: false, Conflict: env("TRUST_PROXY") != "" && s.TrustProxy != nil, Description: "Trust proxy headers (X-Forwarded-Proto / X-Forwarded-For) from a reverse proxy. Read once at startup and applied process-wide, so it describes the deployment rather than a single context; configure via .env. Default true; set to false only if PatchMon is exposed directly to the internet without a proxy."},
-		{Category: "Server", Key: "TRUSTED_PROXY_RANGES", EffectiveValue: strings.Join(cfg.TrustedProxyRanges, ", "), EffectiveSource: source(env("TRUSTED_PROXY_RANGES"), "", ""), EnvValue: env("TRUSTED_PROXY_RANGES"), DBValue: "", DefaultValue: "(empty)", Editable: false, Conflict: false, Description: "Comma-separated CIDRs or IPs of reverse proxies in front of PatchMon, used to resolve the real client IP from X-Forwarded-For. When empty, X-Forwarded-For is read from loopback, private, link-local and CGNAT peers; when set, only from the peers listed, so include your own proxy. Leave empty for a single proxy on a private network; set it when the proxy has a public address or proxies are chained (e.g. Cloudflare in front of NPM). Env only, and deliberately not editable here: widening it would allow X-Forwarded-For spoofing."},
+		{Category: "Server", Key: "TRUST_PROXY", EffectiveValue: trustProxyStr, EffectiveSource: source(env("TRUST_PROXY"), dbBool(s.TrustProxy), "true"), EnvValue: env("TRUST_PROXY"), DBValue: dbBool(s.TrustProxy), DefaultValue: "true", Editable: false, Conflict: env("TRUST_PROXY") != "" && s.TrustProxy != nil, Description: "Trust proxy headers (X-Forwarded-Proto / X-Forwarded-For) from a reverse proxy. Read once at startup and applied process-wide, so it describes the deployment rather than a single context; configure via .env. Default true; set to false only if Patchhaven is exposed directly to the internet without a proxy."},
+		{Category: "Server", Key: "TRUSTED_PROXY_RANGES", EffectiveValue: strings.Join(cfg.TrustedProxyRanges, ", "), EffectiveSource: source(env("TRUSTED_PROXY_RANGES"), "", ""), EnvValue: env("TRUSTED_PROXY_RANGES"), DBValue: "", DefaultValue: "(empty)", Editable: false, Conflict: false, Description: "Comma-separated CIDRs or IPs of reverse proxies in front of Patchhaven, used to resolve the real client IP from X-Forwarded-For. When empty, X-Forwarded-For is read from loopback, private, link-local and CGNAT peers; when set, only from the peers listed, so include your own proxy. Leave empty for a single proxy on a private network; set it when the proxy has a public address or proxies are chained (e.g. Cloudflare in front of NPM). Env only, and deliberately not editable here: widening it would allow X-Forwarded-For spoofing."},
 		{Category: "Server", Key: "PORT", EffectiveValue: strconv.Itoa(cfg.Port), EffectiveSource: source(env("PORT"), "", "3001"), EnvValue: env("PORT"), DBValue: "", DefaultValue: "3001", Editable: false, Conflict: false, Description: "Backend API port; configure via .env"},
 		{Category: "Server", Key: "APP_ENV", EffectiveValue: cfg.Env, EffectiveSource: source(env("APP_ENV"), "", envDefault("NODE_ENV", "production")), EnvValue: env("APP_ENV"), DBValue: "", DefaultValue: "production", Editable: false, Conflict: false, Description: "Environment mode (production/development)"},
 		{Category: "Server", Key: "TIMEZONE", EffectiveValue: resolved.Timezone, EffectiveSource: source(envTzOrTimezone(), dbStr(s.Timezone), "UTC"), EnvValue: envTzOrTimezone(), DBValue: dbStr(s.Timezone), DefaultValue: "UTC", Editable: true, Conflict: envTzOrTimezone() != "" && s.Timezone != nil && *s.Timezone != "", Description: "IANA timezone (e.g. America/New_York, Europe/London)"},

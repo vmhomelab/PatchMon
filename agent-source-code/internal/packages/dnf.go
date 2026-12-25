@@ -168,7 +168,7 @@ func (m *DNFManager) GetPackages() ([]models.Package, error) {
 	}).Info("Package collection completed")
 
 	if len(packages) == 0 {
-		m.logger.Error("WARNING: Returning 0 packages - this will show as empty in PatchMon UI")
+		m.logger.Error("WARNING: Returning 0 packages - this will show as empty in Patchhaven UI")
 	}
 
 	return packages, nil

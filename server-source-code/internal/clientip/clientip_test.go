@@ -28,7 +28,7 @@ func mustTrusted(t *testing.T, entries ...string) []netip.Prefix {
 
 // TestResolve_SpoofedLeftmostIgnored is the regression guard for the bug this
 // package exists to fix. A client that sends its own X-Forwarded-For must not be
-// able to choose the address PatchMon keys rate limiting and login lockout on.
+// able to choose the address Patchhaven keys rate limiting and login lockout on.
 // chi's RealIP returned the leftmost entry, which is exactly the forged value.
 func TestResolve_SpoofedLeftmostIgnored(t *testing.T) {
 	t.Parallel()

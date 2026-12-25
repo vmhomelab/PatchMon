@@ -46,7 +46,7 @@ const (
 	forgetMissingVM  = 7 * 24 * time.Hour
 	maxDeletes       = 3 // at a time on one hypervisor, because deleting causes disk load
 	maxErrorLength   = 500
-	description      = "Created by PatchMon before patching. PatchMon deletes it automatically."
+	description      = "Created by Patchhaven before patching. Patchhaven deletes it automatically."
 	notFinishedInMin = "The snapshot was not finished within 30 minutes"
 )
 
@@ -309,7 +309,7 @@ func (s *Service) begin(ctx context.Context, d *database.DB, run *db.GetPatchRun
 	// Proxmox allows 40 characters, letters, digits, - and _.
 	p.Name = "patchmon-" + now.UTC().Format("20060102-1504") + "-" + strings.ReplaceAll(run.ID, "-", "")[:6]
 	p.Status, p.DeleteAfter = StatusCreating, pgtime.From(now.Add(keep))
-	// Saved first, so that no snapshot exists that PatchMon does not know of.
+	// Saved first, so that no snapshot exists that Patchhaven does not know of.
 	snap, err := d.Queries.InsertVMSnapshot(ctx, p)
 	if err != nil {
 		return snap, err

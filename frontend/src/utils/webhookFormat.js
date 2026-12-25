@@ -43,12 +43,12 @@ const LABELS = {
 	},
 	[WEBHOOK_FORMATS.GENERIC]: {
 		label: "Generic JSON",
-		detail: "Structured PatchMon fields, plus a top-level text",
+		detail: "Structured Patchhaven fields, plus a top-level text",
 	},
 };
 
 /**
- * Returns the payload format PatchMon will send to this URL, or null when the
+ * Returns the payload format Patchhaven will send to this URL, or null when the
  * URL is not yet parseable (so a half-typed URL shows no hint at all).
  *
  * Note: unlike Go's url.Parse, the URL constructor rejects a scheme-less string.

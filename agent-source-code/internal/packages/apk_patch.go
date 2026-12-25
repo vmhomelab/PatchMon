@@ -58,7 +58,7 @@ func ParseAPKPlan(output string) APKPlan {
 	return plan
 }
 
-// Refused returns the steps PatchMon does not apply: downgrades, same-version replaces,
+// Refused returns the steps Patchhaven does not apply: downgrades, same-version replaces,
 // unknown verbs, and purges of packages /etc/apk/world names.
 func (p APKPlan) Refused(worldNames map[string]bool) []APKPlanStep {
 	var out []APKPlanStep

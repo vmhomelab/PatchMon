@@ -86,7 +86,7 @@ func (x *tfaResetHarness) mkUser(ctx context.Context, role string, withTfa bool)
 	}
 	out := &tfaTestUser{User: u}
 	if withTfa {
-		secret, _, err := util.GenerateTOTPSecret("PatchMon", u.Username)
+		secret, _, err := util.GenerateTOTPSecret("Patchhaven", u.Username)
 		if err != nil {
 			x.t.Fatal(err)
 		}

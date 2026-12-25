@@ -251,7 +251,7 @@ func (h *AutomationHandler) Overview(w http.ResponseWriter, r *http.Request) {
 		description string
 		schedule    string
 	}{
-		{"Version Update Check", queue.QueueVersionUpdateCheck, "Checks for new PatchMon server and agent releases via DNS", "Daily at midnight"},
+		{"Version Update Check", queue.QueueVersionUpdateCheck, "Checks for new Patchhaven releases", "Daily at midnight"},
 		{"Session Cleanup", queue.QueueSessionCleanup, "Cleans up expired user sessions", "Every hour"},
 		{"Orphaned Repo Cleanup", queue.QueueOrphanedRepoCleanup, "Removes repositories with no associated hosts", "Daily at 2 AM"},
 		{"Orphaned Package Cleanup", queue.QueueOrphanedPkgCleanup, "Removes packages with no associated hosts", "Daily at 3 AM"},

@@ -1,41 +1,41 @@
 ---
-title: "PatchMon Operator Guide"
-description: "Install, configure, and maintain PatchMon on Docker, Kubernetes, or behind a reverse proxy. Includes OIDC SSO and agent lifecycle."
+title: "Patchhaven Operator Guide"
+description: "Install, configure, and maintain Patchhaven on Docker, Kubernetes, or behind a reverse proxy. Includes OIDC SSO and agent lifecycle."
 ---
 
-# PatchMon Operator Guide
+# Patchhaven Operator Guide
 
-This is the deployment, configuration, and maintenance guide for PatchMon operators running the platform. For day-to-day app usage in the web UI, see the **Admin Guide**. For integrations and the REST API, see the **API & Integrations Guide**.
+This is the deployment, configuration, and maintenance guide for Patchhaven operators running the platform. For day-to-day app usage in the web UI, see the **Admin Guide**. For integrations and the REST API, see the **API & Integrations Guide**.
 
 ## Table of Contents
 
-- [Chapter 1: Installing PatchMon Server on Docker](#installing-patchmon-server-on-docker)
-- [Chapter 2: Installing PatchMon on Kubernetes](#installing-patchmon-on-kubernetes-helm)
+- [Chapter 1: Installing Patchhaven Server on Docker](#installing-patchmon-server-on-docker)
+- [Chapter 2: Installing Patchhaven on Kubernetes](#installing-patchmon-on-kubernetes-helm)
 - [Chapter 3: Reverse Proxy Examples](#reverse-proxy-examples)
 - [Chapter 4: First-Time Admin Setup](#first-time-admin-setup)
-- [Chapter 5: PatchMon Environment Variables Reference](#patchmon-environment-variables-reference)
+- [Chapter 5: Patchhaven Environment Variables Reference](#patchmon-environment-variables-reference)
 - [Chapter 6: Setting Up OIDC SSO](#setting-up-oidc-sso)
 - [Chapter 7: Setting Up Azure Entra ID SSO](#setting-up-azure-entra-id-sso)
-- [Chapter 8: Installing the PatchMon Agent](#installing-the-patchmon-agent)
-- [Chapter 9: Managing the PatchMon Agent](#managing-the-patchmon-agent)
-- [Chapter 10: Uninstalling the PatchMon Agent](#uninstalling-the-patchmon-agent)
+- [Chapter 8: Installing the Patchhaven Agent](#installing-the-patchmon-agent)
+- [Chapter 9: Managing the Patchhaven Agent](#managing-the-patchmon-agent)
+- [Chapter 10: Uninstalling the Patchhaven Agent](#uninstalling-the-patchmon-agent)
 - [Chapter 11: Agent config.yml Reference](#agent-config-yml-reference)
 - [Chapter 12: Server Troubleshooting](#server-troubleshooting)
 - [Chapter 13: Agent Troubleshooting](#agent-troubleshooting)
-- [Chapter 14: Errors on Dashboard After Proxmox Community Update](#errors-on-dashboard-after-proxmox-community-update)
-- [Chapter 15: Verifying Release Artefacts (SBOM and Provenance)](#verifying-release-artefacts)
 
 ---
 
-## Chapter 1: Installing PatchMon Server on Docker {#installing-patchmon-server-on-docker}
+<a id="installing-patchmon-server-on-docker"></a>
+
+## Chapter 1: Installing Patchhaven Server on Docker
 
 ### Overview
 
-PatchMon runs as a single container backed by three supporting services. The PatchMon server binary serves both the API and the embedded React frontend. There is no separate frontend container.
+Patchhaven runs as a single container backed by three supporting services. The Patchhaven server binary serves both the API and the embedded React frontend. There is no separate frontend container.
 
 | Service | Image | Purpose |
 |---------|-------|---------|
-| `server` | `ghcr.io/patchmon/patchmon-server` | PatchMon application (API + frontend + migrations) |
+| `server` | `vmhomelabde/patchhaven-server` | Patchhaven application (API + frontend + migrations) |
 | `database` | `postgres:17-alpine` | Primary data store |
 | `redis` | `redis:7-alpine` | Background job queues (asynq) |
 | `guacd` | `guacamole/guacd:1.6.0` | RDP gateway (required for in-browser RDP) |
@@ -60,7 +60,7 @@ The fastest way to get started is the official setup script. It downloads the co
 
 ```bash
 mkdir patchmon && cd patchmon
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/setup-env.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/setup-env.sh)"
 ```
 
 If a `.env` already exists, the script keeps it and its secrets. It generates secrets only for keys that are missing or empty, and runs on Linux and macOS.
@@ -75,8 +75,8 @@ If you prefer to set things up yourself:
 mkdir patchmon && cd patchmon
 
 # Download the compose file and example env
-curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/docker-compose.yml
-curl -fsSL -o env.example https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/env.example
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/docker-compose.yml
+curl -fsSL -o env.example https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/env.example
 
 # Create your .env and generate the three required secrets
 cp env.example .env
@@ -87,7 +87,7 @@ sed -i "s/^JWT_SECRET=$/JWT_SECRET=$(openssl rand -hex 64)/" .env
 
 #### 3. Configure your access URL
 
-Open `.env` and set `CORS_ORIGIN` to the full URL that PatchMon will be reachable at in a browser. This is the only URL-related env var the server reads from `.env`:
+Open `.env` and set `CORS_ORIGIN` to the full URL that Patchhaven will be reachable at in a browser. This is the only URL-related env var the server reads from `.env`:
 
 ```env
 CORS_ORIGIN=https://patchmon.example.com
@@ -99,19 +99,19 @@ For a local test without a reverse proxy:
 CORS_ORIGIN=http://localhost:3000
 ```
 
-If users reach PatchMon on more than one URL (for example an external domain and an internal LAN address), comma-separate the values with no spaces:
+If users reach Patchhaven on more than one URL (for example an external domain and an internal LAN address), comma-separate the values with no spaces:
 
 ```env
 CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan
 ```
 
-After first login, go to **Settings** in the PatchMon UI to configure the server URL that agents use to connect back (protocol, host, port). These are stored in the database, not in `.env`. The Settings page is also where you configure update intervals, auto-update behaviour, and other server-level options.
+After first login, go to **Settings** in the Patchhaven UI to configure the server URL that agents use to connect back (protocol, host, port). These are stored in the database, not in `.env`. The Settings page is also where you configure update intervals, auto-update behaviour, and other server-level options.
 
 > **Tip:** Do not edit the `docker-compose.yml` file to add env vars. The compose file uses `env_file: .env` to pass your entire `.env` into each container. All configuration lives in `.env`.
 
-For the full list of available environment variables (rate limiting, logging, OIDC SSO, TOTP, database pool tuning, session timeouts, and more), see the [PatchMon Environment Variables Reference](#patchmon-environment-variables-reference).
+For the full list of available environment variables (rate limiting, logging, OIDC SSO, TOTP, database pool tuning, session timeouts, and more), see the [Patchhaven Environment Variables Reference](#patchmon-environment-variables-reference).
 
-#### 4. Start PatchMon
+#### 4. Start Patchhaven
 
 ```bash
 docker compose up -d
@@ -133,10 +133,10 @@ docker compose logs -f server
 
 ### Container Image
 
-The PatchMon server image is published at:
+The Patchhaven server image is published at:
 
 ```
-ghcr.io/patchmon/patchmon-server
+vmhomelabde/patchhaven-server
 ```
 
 #### Available Tags
@@ -145,15 +145,13 @@ ghcr.io/patchmon/patchmon-server
 |-----|-------------|
 | `latest` | Latest stable release |
 | `x.y.z` | Exact version pin (e.g. `1.5.0`) |
-| `x.y` | Latest patch in a minor series (e.g. `1.5`) |
-| `x` | Latest minor and patch in a major series (e.g. `1`) |
-| `edge` | Latest development build from the main branch. Unstable, for testing only. |
+| `dev` | Development build from the `dev` branch. Unstable, for testing only. |
 
 ---
 
 ### Compose File Reference
 
-This is the production `docker-compose.yml` used by PatchMon. You do not need to edit it; all configuration is controlled via your `.env` file.
+This is the production `docker-compose.yml` used by Patchhaven. You do not need to edit it; all configuration is controlled via your `.env` file.
 
 ```yaml
 name: patchmon
@@ -161,7 +159,7 @@ name: patchmon
 services:
 
   server:
-    image: ghcr.io/patchmon/patchmon-server:latest
+    image: vmhomelabde/patchhaven-server:latest
     restart: unless-stopped
     env_file: .env
     environment:
@@ -266,7 +264,7 @@ volumes:
 
 ---
 
-### Updating PatchMon
+### Updating Patchhaven
 
 By default the compose file uses the `latest` tag. To update to the newest release:
 
@@ -284,7 +282,7 @@ If you prefer to control when you update, pin the image tag in your `docker-comp
 ```yaml
 services:
   server:
-    image: ghcr.io/patchmon/patchmon-server:1.5.0
+    image: vmhomelabde/patchhaven-server:X.Y.Z
 ```
 
 Then pull and restart when you are ready to upgrade:
@@ -294,9 +292,11 @@ docker compose pull
 docker compose up -d
 ```
 
-Check the [GitHub releases page](https://github.com/PatchMon/PatchMon/releases) for version-specific changes and migration notes before upgrading.
+Check the [commits on `main`](https://github.com/vmhomelab/PatchMon/commits/main) for version-specific changes and migration notes before upgrading.
 
-#### Upgrading to 2.1.4: guacd compose change for in-browser RDP {#upgrading-to-2-1-4-guacd}
+<a id="upgrading-to-2-1-4-guacd"></a>
+
+#### Upgrading to 2.1.4: guacd compose change for in-browser RDP
 
 Up to 2.1.3, the `guacd` service in the shipped `docker-compose.yml` could not open any RDP session. It ran on its own network address, so it could not reach the per-session port the server opens on `127.0.0.1`, and its read-only filesystem left FreeRDP no writable home directory. Every connection failed straight after **Connect**, typically with *Server refused connection* or *Security negotiation failed*.
 
@@ -351,9 +351,11 @@ Alternatively, download the current `docker/docker-compose.yml` from the reposit
 
 To check it worked, run `docker compose exec server sh -c 'nc -z 127.0.0.1 4822 && echo guacd reachable'`, then open an RDP session from a Windows host's **RDP** tab.
 
-#### Migrating from 1.4.2 to 2.0.0 {#migrating-from-1-4-2-to-2-0-0}
+<a id="migrating-from-1-4-2-to-2-0-0"></a>
 
-PatchMon 2.0.0 replaced the separate `backend` and `frontend` containers with a single `server` container, so a 1.4.2 stack cannot be upgraded with `docker compose pull` alone. The migration script `tools/migrate1-4-2_to_2-0-0.sh` in the PatchMon repository converts your compose directory to the new layout.
+#### Migrating from 1.4.2 to 2.0.0
+
+Patchhaven 2.0.0 replaced the separate `backend` and `frontend` containers with a single `server` container, so a 1.4.2 stack cannot be upgraded with `docker compose pull` alone. The migration script `tools/migrate1-4-2_to_2-0-0.sh` in the Patchhaven repository converts your compose directory to the new layout.
 
 **What the script does**
 
@@ -380,10 +382,10 @@ The script does **not** start the new stack, and it does **not** back up your da
 
 **Run the migration**
 
-From your PatchMon compose directory (the one containing `docker-compose.yml` and `.env`):
+From your Patchhaven compose directory (the one containing `docker-compose.yml` and `.env`):
 
 ```bash
-curl -fsSL -o migrate1-4-2_to_2-0-0.sh https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/tools/migrate1-4-2_to_2-0-0.sh
+curl -fsSL -o migrate1-4-2_to_2-0-0.sh https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/tools/migrate1-4-2_to_2-0-0.sh
 less migrate1-4-2_to_2-0-0.sh
 bash migrate1-4-2_to_2-0-0.sh
 ```
@@ -427,7 +429,7 @@ The `agent_files` and `branding_assets` volumes from 1.4.2 are no longer used. O
 
 Publishing a release and announcing it to running instances are two separate steps.
 
-Your instance checks for a newer server version once a day, and that check reads a value we only update after a release has been through our phased rollout. So for roughly the first 24 hours after a new version appears on GitHub, it is normal for PatchMon to keep showing an older version as the latest available, and for the `server_update` alert not to have fired yet. Nothing is wrong with your install. It will pick the new version up on a following daily check.
+Your instance checks for a newer server version once a day, and that check reads a value we only update after a release has been through our phased rollout. So for roughly the first 24 hours after a new version appears on GitHub, it is normal for Patchhaven to keep showing an older version as the latest available, and for the `server_update` alert not to have fired yet. Nothing is wrong with your install. It will pick the new version up on a following daily check.
 
 The delay is deliberate. Releasing in phases means a version is running in the wild for a while before every instance is told about it, so any problem is caught before the whole community is prompted to upgrade.
 
@@ -437,12 +439,12 @@ If you would rather not wait, pull the new image whenever you like. The version 
 
 ### Reverse Proxy Setup
 
-PatchMon listens on port `3000` inside the container, mapped to port `3000` on the host by default. Point your reverse proxy at `http://<host>:3000`.
+Patchhaven listens on port `3000` inside the container, mapped to port `3000` on the host by default. Point your reverse proxy at `http://<host>:3000`.
 
 When deploying behind a reverse proxy, ensure:
 
-- WebSocket connections are proxied correctly. PatchMon uses WebSockets for agent communication, SSH terminal, and RDP sessions.
-- The `X-Forwarded-For`, `X-Forwarded-Proto`, and `Host` headers are forwarded so PatchMon can construct correct URLs
+- WebSocket connections are proxied correctly. Patchhaven uses WebSockets for agent communication, SSH terminal, and RDP sessions.
+- The `X-Forwarded-For`, `X-Forwarded-Proto`, and `Host` headers are forwarded so Patchhaven can construct correct URLs
 
 If you use Nginx Proxy Manager, enable "Websockets Support" on the proxy host entry.
 
@@ -500,7 +502,7 @@ docker compose logs --tail=100 server
 
 #### Resetting to a clean state
 
-> **Warning:** This deletes all PatchMon data. Only do this on a fresh install where you want to start over.
+> **Warning:** This deletes all Patchhaven data. Only do this on a fresh install where you want to start over.
 
 ```bash
 docker compose down -v
@@ -520,27 +522,29 @@ Update `SERVER_PORT` in your `.env` to match if agents need to reach the server 
 
 ---
 
-## Chapter 2: Installing PatchMon on Kubernetes {#installing-patchmon-on-kubernetes-helm}
+<a id="installing-patchmon-on-kubernetes-helm"></a>
+
+## Chapter 2: Installing Patchhaven on Kubernetes
 
 ### Overview
 
-There are two ways to run PatchMon on Kubernetes:
+There are two ways to run Patchhaven on Kubernetes:
 
 - **The community Helm chart**, covered by most of this chapter. Best if you want values-driven configuration and upgrades handled for you.
 - **Plain manifests**, covered by [Deploying with plain manifests](#deploying-with-plain-manifests). Best if you deploy with Argo CD or Flux, or you simply want to see and own every object. This is also the route to follow on k3s.
 
-Either way, read the "Important: PatchMon 2.0 architecture" note below first, because it explains what changed from the 1.4.x Node.js stack.
+Either way, read the "Important: Patchhaven 2.0 architecture" note below first, because it explains what changed from the 1.4.x Node.js stack.
 
-The community Helm chart for PatchMon deploys the server on any Kubernetes 1.19+ cluster. It is maintained in a separate repository:
+The community Helm chart was written for [PatchMon](https://github.com/PatchMon/PatchMon), the project Patchhaven is based on. It deploys the PatchMon image unless you set the server image to `docker.io/vmhomelabde/patchhaven-server`, and it has not been tested with Patchhaven. It runs on any Kubernetes 1.19+ cluster and is maintained in a separate repository:
 
 - Chart repository: [github.com/RuTHlessBEat200/PatchMon-helm](https://github.com/RuTHlessBEat200/PatchMon-helm)
-- Application repository: [github.com/PatchMon/PatchMon](https://github.com/PatchMon/PatchMon)
+- Application repository: [github.com/vmhomelab/PatchMon](https://github.com/vmhomelab/PatchMon)
 
-> **Verify against the latest chart.** This page describes the chart values shape. The chart is community-maintained and may be a version or two behind the latest PatchMon release. Always check the [chart's own README](https://github.com/RuTHlessBEat200/PatchMon-helm) for the current value names and defaults before upgrading.
+> **Verify against the latest chart.** This page describes the chart values shape. The chart is community-maintained and may be a version or two behind the latest Patchhaven release. Always check the [chart's own README](https://github.com/RuTHlessBEat200/PatchMon-helm) for the current value names and defaults before upgrading.
 
-#### Important: PatchMon 2.0 architecture
+#### Important: Patchhaven 2.0 architecture
 
-The Helm chart was originally written against the 1.4.x Node.js stack, which shipped a separate `patchmon-backend` and `patchmon-frontend` image and used BullMQ for background jobs. **PatchMon 2.0 consolidates everything into a single Go binary**: the React frontend is embedded, `chi` serves both `/api/*` and the SPA, background jobs run on [Asynq](https://github.com/hibiken/asynq), and schema migrations are applied automatically at boot by [golang-migrate](https://github.com/golang-migrate/migrate).
+The Helm chart was originally written against the 1.4.x Node.js stack, which shipped a separate `patchmon-backend` and `patchmon-frontend` image and used BullMQ for background jobs. **Patchhaven 2.0 consolidates everything into a single Go binary**: the React frontend is embedded, `chi` serves both `/api/*` and the SPA, background jobs run on [Asynq](https://github.com/hibiken/asynq), and schema migrations are applied automatically at boot by [golang-migrate](https://github.com/golang-migrate/migrate).
 
 Practical implications for the chart:
 
@@ -552,7 +556,7 @@ Practical implications for the chart:
 | Listen port | backend 3001, frontend 3000 | server 3000 (both `/api/*` and SPA) |
 | RDP sidecar | n/a | `guacamole/guacd` (optional, required for in-browser RDP) |
 
-If your version of the chart still ships with separate backend and frontend deployments, set the frontend deployment to `enabled: false` and point your Ingress exclusively at the backend image tagged `ghcr.io/patchmon/patchmon-server:2.0.0` or later, exposed on port 3000. Where the chart's values file uses `backend.env.*` keys, those now map to the single `patchmon-server` container's environment.
+If your version of the chart still ships with separate backend and frontend deployments, set the frontend deployment to `enabled: false` and point your Ingress exclusively at the backend image tagged `vmhomelabde/patchhaven-server:X.Y.Z` or later, exposed on port 3000. Where the chart's values file uses `backend.env.*` keys, those now map to the single `patchmon-server` container's environment.
 
 ---
 
@@ -571,7 +575,7 @@ If your version of the chart still ships with separate backend and frontend depl
 
 | Component | Image | Default Tag |
 |-----------|-------|-------------|
-| Server | `ghcr.io/patchmon/patchmon-server` | `2.0.0` |
+| Server | `vmhomelabde/patchhaven-server` | `latest` |
 | Database | `docker.io/postgres` | `17-alpine` |
 | Redis | `docker.io/redis` | `7-alpine` |
 | guacd (RDP sidecar, optional) | `docker.io/guacamole/guacd` | `1.6.0` |
@@ -582,15 +586,13 @@ If your version of the chart still ships with separate backend and frontend depl
 |-----|-------------|
 | `latest` | Latest stable release |
 | `x.y.z` | Exact version pin (e.g. `2.0.0`) |
-| `x.y` | Latest patch in a minor series (e.g. `2.0`) |
-| `x` | Latest minor and patch in a major series (e.g. `2`) |
-| `edge` | Latest development build from the main branch. Unstable, for testing only. |
+| `dev` | Development build from the `dev` branch. Unstable, for testing only. |
 
 ---
 
 ### Quick Start
 
-The quickest way to try PatchMon on Kubernetes is the provided `values-quick-start.yaml`. It contains placeholder secrets and sensible defaults for a single-command install.
+The quickest way to try Patchhaven on Kubernetes is the provided `values-quick-start.yaml`. It contains placeholder secrets and sensible defaults for a single-command install.
 
 > **Warning:** `values-quick-start.yaml` ships with placeholder secrets and is intended for evaluation only. Never use it in production without replacing all secret values.
 
@@ -617,7 +619,7 @@ The server pod runs embedded migrations on first boot. Follow the logs to watch 
 kubectl logs -n patchmon deploy/patchmon-server -f
 ```
 
-#### 3. Access PatchMon
+#### 3. Access Patchhaven
 
 If an Ingress is configured, open the host you set (e.g. `https://patchmon.example.com`).
 
@@ -637,13 +639,13 @@ For production, start from `values-prod.yaml` in the chart repository. The examp
 
 - Use an external Kubernetes Secret (managed by SOPS, Sealed Secrets, or External Secrets Operator) instead of inline passwords
 - Configure HTTPS with cert-manager
-- Set the `CORS_ORIGIN` to the external URL your users access (comma-separate multiple URLs with no spaces if PatchMon is reached from more than one origin)
+- Set the `CORS_ORIGIN` to the external URL your users access (comma-separate multiple URLs with no spaces if Patchhaven is reached from more than one origin)
 
 #### 1. Create your secrets
 
 The chart does **not** auto-generate secrets. You must supply them yourself.
 
-Required secrets for a PatchMon 2.0 deployment:
+Required secrets for a Patchhaven 2.0 deployment:
 
 | Key | Description |
 |-----|-------------|
@@ -751,7 +753,7 @@ helm install patchmon oci://ghcr.io/ruthlessbeat200/charts/patchmon \
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `global.imageRegistry` | Override the image registry for all components | `""` |
-| `global.imageTag` | Override the image tag for the PatchMon image (takes priority over individual tags) | `""` |
+| `global.imageTag` | Override the image tag for the Patchhaven image (takes priority over individual tags) | `""` |
 | `global.imagePullSecrets` | Image pull secrets applied to all pods | `[]` |
 | `global.storageClass` | Default storage class for all PVCs | `""` |
 | `nameOverride` | Override the chart name used in resource names | `""` |
@@ -794,13 +796,13 @@ helm install patchmon oci://ghcr.io/ruthlessbeat200/charts/patchmon \
 | `redis.resources.limits.memory` | Memory limit | `512Mi` |
 | `redis.service.port` | Service port | `6379` |
 
-#### Server (PatchMon 2.0)
+#### Server (Patchhaven 2.0)
 
 In 2.0 the server is a single Go binary that serves `/api/*` and the embedded React SPA on port 3000. In chart versions that have not yet been updated for 2.0, the equivalent values live under `backend.*` and `frontend.enabled` should be set to `false`.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `server.enabled` | Deploy the PatchMon server | `true` |
+| `server.enabled` | Deploy the Patchhaven server | `true` |
 | `server.image.registry` | Image registry | `ghcr.io` |
 | `server.image.repository` | Image repository | `patchmon/patchmon-server` |
 | `server.image.tag` | Image tag (overridden by `global.imageTag` if set) | `2.0.0` |
@@ -816,15 +818,15 @@ In 2.0 the server is a single Go binary that serves `/api/*` and the embedded Re
 | `server.service.port` | Service port | `3000` |
 | `server.autoscaling.enabled` | Enable HPA | `false` |
 
-> **Migrations:** The PatchMon server runs migrations automatically at boot via embedded `golang-migrate`. You do **not** need a dedicated migration Job; remove it from the chart if one is present.
+> **Migrations:** The Patchhaven server runs migrations automatically at boot via embedded `golang-migrate`. You do **not** need a dedicated migration Job; remove it from the chart if one is present.
 
 ##### Server environment variables
 
-The `server.env.*` keys map directly to the environment variables the PatchMon binary reads. See the [Environment Variables Reference](#patchmon-environment-variables-reference) for the full list.
+The `server.env.*` keys map directly to the environment variables the Patchhaven binary reads. See the [Environment Variables Reference](#patchmon-environment-variables-reference) for the full list.
 
 | Key | Description | Default |
 |-----|-------------|---------|
-| `CORS_ORIGIN` | Browser origin(s) allowed to use PatchMon; must match the URL users type in their browser. Comma-separate to allow more than one, e.g. `https://patchmon.example.com,https://patchmon.internal.lan` | `http://localhost:3000` |
+| `CORS_ORIGIN` | Browser origin(s) allowed to use Patchhaven; must match the URL users type in their browser. Comma-separate to allow more than one, e.g. `https://patchmon.example.com,https://patchmon.internal.lan` | `http://localhost:3000` |
 | `ENABLE_HSTS` | Enable HSTS header for HTTPS | `false` |
 | `TRUST_PROXY` | Trust proxy headers when behind an Ingress controller | `true` |
 | `ENABLE_LOGGING` | Enable structured logging to stdout | `true` |
@@ -856,7 +858,7 @@ Full OIDC configuration and group-to-role mapping variables are documented in th
 
 #### guacd sidecar (optional, for RDP)
 
-PatchMon 2.0 can proxy Windows RDP through the [Apache Guacamole daemon](https://guacamole.apache.org/). `guacd` must run as a second container **in the same pod as the server**, because the server hands it a per-session port on `127.0.0.1`, and `GUACD_ADDRESS` must be `127.0.0.1:4822` (the default). A `guacd` in its own Deployment and Service, reached by a Service name such as `guacd:4822`, cannot open any RDP session. `guacd` also needs a writable `/home/guacd`, for example an in-memory `emptyDir`, and should be started with `-b 127.0.0.1` so it listens on the pod's loopback only.
+Patchhaven 2.0 can proxy Windows RDP through the [Apache Guacamole daemon](https://guacamole.apache.org/). `guacd` must run as a second container **in the same pod as the server**, because the server hands it a per-session port on `127.0.0.1`, and `GUACD_ADDRESS` must be `127.0.0.1:4822` (the default). A `guacd` in its own Deployment and Service, reached by a Service name such as `guacd:4822`, cannot open any RDP session. `guacd` also needs a writable `/home/guacd`, for example an in-memory `emptyDir`, and should be started with `-b 127.0.0.1` so it listens on the pod's loopback only.
 
 > **Verify against the latest chart.** Check whether your chart version can add a sidecar container to the server pod. If it cannot, deploy with the [plain manifests](#deploying-with-plain-manifests), whose **Optional: in-browser RDP** section shows the sidecar.
 
@@ -895,7 +897,7 @@ For detailed reverse proxy configuration (Nginx, Caddy, Traefik), see [Reverse p
 
 ---
 
-### Updating PatchMon
+### Updating Patchhaven
 
 #### Using `global.imageTag`
 
@@ -925,9 +927,9 @@ helm upgrade patchmon oci://ghcr.io/ruthlessbeat200/charts/patchmon \
   --wait --timeout 10m
 ```
 
-Check the [chart releases page](https://github.com/RuTHlessBEat200/PatchMon-helm/releases) and the [PatchMon releases page](https://github.com/PatchMon/PatchMon/releases) before upgrading.
+Check the [chart releases page](https://github.com/RuTHlessBEat200/PatchMon-helm/releases) and the [Patchhaven commits](https://github.com/vmhomelab/PatchMon/commits/main) before upgrading.
 
-> **Note:** For about the first 24 hours after a release is published, PatchMon may still report an older version as the latest available. That is expected and is part of our phased rollout. See [Why the newest version can take a day to appear](#why-the-newest-version-can-take-a-day-to-appear) in the Docker chapter.
+> **Note:** For about the first 24 hours after a release is published, Patchhaven may still report an older version as the latest available. That is expected and is part of our phased rollout. See [Why the newest version can take a day to appear](#why-the-newest-version-can-take-a-day-to-appear) in the Docker chapter.
 
 ---
 
@@ -1005,9 +1007,11 @@ The client secret should live in a Kubernetes Secret and be mounted as `OIDC_CLI
 
 ---
 
-### Deploying with plain manifests {#deploying-with-plain-manifests}
+<a id="deploying-with-plain-manifests"></a>
 
-If you deploy through Argo CD or Flux, or you would rather own every object yourself, you can skip Helm entirely. The manifests below are a complete, working stack: PostgreSQL, Redis, the PatchMon server, a Service, and an Ingress.
+### Deploying with plain manifests
+
+If you deploy through Argo CD or Flux, or you would rather own every object yourself, you can skip Helm entirely. The manifests below are a complete, working stack: PostgreSQL, Redis, the Patchhaven server, a Service, and an Ingress.
 
 They are written for k3s with [Longhorn](https://longhorn.io/) storage and the built-in Traefik Ingress controller, because that is a common self-hosted combination, but they work on any cluster once you change `storageClassName` and `ingressClassName` to suit.
 
@@ -1040,7 +1044,7 @@ metadata:
   name: patchmon-config
   namespace: patchmon
 data:
-  # Must match exactly the URL your users open PatchMon on.
+  # Must match exactly the URL your users open Patchhaven on.
   CORS_ORIGIN: "https://patchmon.example.com"
   POSTGRES_HOST: "patchmon-db"
   POSTGRES_USER: "patchmon_user"
@@ -1257,7 +1261,7 @@ spec:
       hostname: patchmon-server
       containers:
         - name: server
-          image: ghcr.io/patchmon/patchmon-server:latest
+          image: vmhomelabde/patchhaven-server:latest
           ports:
             - name: http
               containerPort: 3000
@@ -1346,7 +1350,9 @@ kubectl logs -n patchmon deploy/patchmon-server -f
 
 Then open your hostname and complete the [first-time admin setup](#first-time-admin-setup).
 
-#### The PostgreSQL data directory {#the-postgresql-data-directory}
+<a id="the-postgresql-data-directory"></a>
+
+#### The PostgreSQL data directory
 
 This is the detail worth getting right, and it is the reason a hand-written PostgreSQL manifest can appear to work perfectly and still lose its data on the next deploy.
 
@@ -1396,7 +1402,7 @@ One line means the volume is mounted correctly. Two lines means a scratch direct
 
 #### Optional: in-browser RDP
 
-The server reaches Windows hosts over RDP through `guacd`. It is only needed for that feature. `guacd` must run as a second container in the `patchmon-server` pod, because the server hands it a per-session port on `127.0.0.1`; a separate `guacd` Deployment and Service cannot work. The `args` bind `guacd` to the pod's loopback, so other pods cannot reach it on the pod IP. There is deliberately no readiness probe on `guacd`: a pod is only Ready when all its containers are, so a guacd readiness failure would take the whole PatchMon server out of its Service. The liveness probe restarts only the `guacd` container. Leave `GUACD_ADDRESS` unset (it defaults to `127.0.0.1:4822`).
+The server reaches Windows hosts over RDP through `guacd`. It is only needed for that feature. `guacd` must run as a second container in the `patchmon-server` pod, because the server hands it a per-session port on `127.0.0.1`; a separate `guacd` Deployment and Service cannot work. The `args` bind `guacd` to the pod's loopback, so other pods cannot reach it on the pod IP. There is deliberately no readiness probe on `guacd`: a pod is only Ready when all its containers are, so a guacd readiness failure would take the whole Patchhaven server out of its Service. The liveness probe restarts only the `guacd` container. Leave `GUACD_ADDRESS` unset (it defaults to `127.0.0.1:4822`).
 
 Add this container to the `containers:` list of the `patchmon-server` Deployment, after the `server` container:
 
@@ -1515,26 +1521,27 @@ Response is `healthy` (plain text) or a JSON structure when the `Accept: applica
 ### Support
 
 - Chart issues: [github.com/RuTHlessBEat200/PatchMon-helm/issues](https://github.com/RuTHlessBEat200/PatchMon-helm/issues)
-- Application issues: [github.com/PatchMon/PatchMon](https://github.com/PatchMon/PatchMon)
-- Community: [Discord](https://patchmon.net/discord)
+- Application issues: [github.com/vmhomelab/PatchMon](https://github.com/vmhomelab/PatchMon)
 
 ---
 
 ### See also
 
-- [Installing PatchMon Server on Docker](#installing-patchmon-server-on-docker): the officially supported deployment method
+- [Installing Patchhaven Server on Docker](#installing-patchmon-server-on-docker): the officially supported deployment method
 - [Deploying with plain manifests](#deploying-with-plain-manifests): the full YAML stack for k3s, Argo CD, and Flux
 - [Reverse proxy examples](#reverse-proxy-examples): Nginx, Caddy, Traefik snippets
-- [PatchMon Environment Variables Reference](#patchmon-environment-variables-reference): every variable the server reads
+- [Patchhaven Environment Variables Reference](#patchmon-environment-variables-reference): every variable the server reads
 - [First-time admin setup](#first-time-admin-setup): what to do once the pod is running
 
 ---
 
-## Chapter 3: Reverse Proxy Examples {#reverse-proxy-examples}
+<a id="reverse-proxy-examples"></a>
+
+## Chapter 3: Reverse Proxy Examples
 
 ### Overview
 
-PatchMon 2.0 runs as a single Docker container that listens on **port 3000** inside the container. The REST API, the embedded React frontend, and all WebSocket endpoints are all served from that one port. In front of it you put a reverse proxy for TLS termination, HTTP/2, and a stable public hostname.
+Patchhaven 2.0 runs as a single Docker container that listens on **port 3000** inside the container. The REST API, the embedded React frontend, and all WebSocket endpoints are all served from that one port. In front of it you put a reverse proxy for TLS termination, HTTP/2, and a stable public hostname.
 
 This page has ready-to-use snippets for the most common self-hosted reverse proxies:
 
@@ -1543,16 +1550,16 @@ This page has ready-to-use snippets for the most common self-hosted reverse prox
 - [Traefik](#traefik)
 - [Nginx Proxy Manager](#nginx-proxy-manager)
 
-All snippets assume the PatchMon container is reachable at `http://patchmon:3000` (Docker service name) or `http://<host>:3000` (bare-metal / VM). Substitute as appropriate.
+All snippets assume the Patchhaven container is reachable at `http://patchmon:3000` (Docker service name) or `http://<host>:3000` (bare-metal / VM). Substitute as appropriate.
 
 ---
 
 ### What Your Proxy Must Do
 
-Every PatchMon reverse proxy, regardless of flavour, must handle four things correctly:
+Every Patchhaven reverse proxy, regardless of flavour, must handle four things correctly:
 
 1. **Terminate TLS** on the public hostname (`patchmon.example.com`) and forward to the server on plain HTTP.
-2. **Upgrade WebSocket connections.** PatchMon uses long-lived WebSockets for:
+2. **Upgrade WebSocket connections.** Patchhaven uses long-lived WebSockets for:
    - Agent control channel: `/api/v1/agents/ws`
    - Browser SSH terminal: `/api/v1/ssh-terminal/{hostId}`
    - Browser RDP tunnel: `/api/v1/rdp/websocket-tunnel`
@@ -1560,20 +1567,20 @@ Every PatchMon reverse proxy, regardless of flavour, must handle four things cor
 3. **Forward the original protocol** via `X-Forwarded-Proto: https`. The server reads this header to know the connection is secure and to construct correct `wss://` URLs for agents.
 4. **Use a long read timeout (86400 seconds / 24 hours).** The agent control channel is an idle-tolerant connection that sends pings every 30 seconds; most proxies default to a 60-second idle timeout and will drop the connection before the agent can detect the disconnect.
 
-#### Real client IP: which proxies PatchMon trusts
+#### Real client IP: which proxies Patchhaven trusts
 
-PatchMon uses the client IP for rate limiting, login lockout and audit logs. With `TRUST_PROXY=true` (the default) it reads `X-Forwarded-For`, but only when the connection comes from a proxy it trusts:
+Patchhaven uses the client IP for rate limiting, login lockout and audit logs. With `TRUST_PROXY=true` (the default) it reads `X-Forwarded-For`, but only when the connection comes from a proxy it trusts:
 
 - **`TRUSTED_PROXY_RANGES` empty (default):** the header is trusted from loopback (`127.0.0.0/8`, `::1`), private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link-local and CGNAT (`100.64.0.0/10`, which includes Tailscale addresses) peers. This covers Nginx Proxy Manager, Traefik or Caddy in Docker, and a proxy on the same host or LAN, with no configuration.
 - **`TRUSTED_PROXY_RANGES` set:** the header is trusted only from peers in that list. The built-in private ranges no longer apply, so list your own reverse proxy's address as well as any proxies in front of it.
 
-A client that connects to PatchMon directly from any other address cannot change its IP by sending its own `X-Forwarded-For`; PatchMon uses the connecting address and logs a warning, once for each such address (up to 10): `ignoring X-Forwarded-For from an untrusted peer`.
+A client that connects to Patchhaven directly from any other address cannot change its IP by sending its own `X-Forwarded-For`; Patchhaven uses the connecting address and logs a warning, once for each such address (up to 10): `ignoring X-Forwarded-For from an untrusted peer`.
 
-> **When the default is not enough:** with `TRUSTED_PROXY_RANGES` empty, anything that reaches PatchMon from a private address is trusted to send `X-Forwarded-For`. Some setups make every client look private, so a client could still set its own IP: rootless Podman (slirp4netns or pasta), Docker's userland proxy for IPv6 published ports, Kubernetes Services that SNAT traffic, and users on the same LAN reaching PatchMon's port directly without going through the proxy. In those setups, set `TRUSTED_PROXY_RANGES` to your reverse proxy's exact address (for example `172.18.0.5/32`), or only publish PatchMon's port to the proxy.
+> **When the default is not enough:** with `TRUSTED_PROXY_RANGES` empty, anything that reaches Patchhaven from a private address is trusted to send `X-Forwarded-For`. Some setups make every client look private, so a client could still set its own IP: rootless Podman (slirp4netns or pasta), Docker's userland proxy for IPv6 published ports, Kubernetes Services that SNAT traffic, and users on the same LAN reaching Patchhaven's port directly without going through the proxy. In those setups, set `TRUSTED_PROXY_RANGES` to your reverse proxy's exact address (for example `172.18.0.5/32`), or only publish Patchhaven's port to the proxy.
 
-**Proxy on a public IP, or a CDN connecting directly to PatchMon.** If the proxy that connects to PatchMon has a public address (for example Cloudflare or another CDN pointing straight at your server's port, or a proxy on a different public host), its header is ignored until you list it. Set `TRUSTED_PROXY_RANGES` to that proxy's addresses, for example your CDN's published IP ranges. If you see the warning above naming your proxy's address, this is the fix.
+**Proxy on a public IP, or a CDN connecting directly to Patchhaven.** If the proxy that connects to Patchhaven has a public address (for example Cloudflare or another CDN pointing straight at your server's port, or a proxy on a different public host), its header is ignored until you list it. Set `TRUSTED_PROXY_RANGES` to that proxy's addresses, for example your CDN's published IP ranges. If you see the warning above naming your proxy's address, this is the fix.
 
-**Chained proxies (CDN in front of Nginx Proxy Manager).** List every hop, including Nginx Proxy Manager's own address on the Docker network, for example `TRUSTED_PROXY_RANGES=172.16.0.0/12,<your CDN's ranges>`. PatchMon then walks past the trusted hops to the original client.
+**Chained proxies (CDN in front of Nginx Proxy Manager).** List every hop, including Nginx Proxy Manager's own address on the Docker network, for example `TRUSTED_PROXY_RANGES=172.16.0.0/12,<your CDN's ranges>`. Patchhaven then walks past the trusted hops to the original client.
 
 `X-Forwarded-Proto` handling is not affected by these settings. See the [Environment Variables Reference](#patchmon-environment-variables-reference) for `TRUST_PROXY` and `TRUSTED_PROXY_RANGES`.
 
@@ -1585,7 +1592,7 @@ When you first wire up a proxy, test these four endpoints from a browser or agen
 
 | Endpoint | Used by | Auth |
 |---|---|---|
-| `/api/v1/agents/ws` | PatchMon agent | `X-API-ID` + `X-API-KEY` headers |
+| `/api/v1/agents/ws` | Patchhaven agent | `X-API-ID` + `X-API-KEY` headers |
 | `/api/v1/ssh-terminal/{hostId}` | Browser SSH terminal | Short-lived ticket in `?ticket=...` |
 | `/api/v1/rdp/websocket-tunnel` | Browser RDP (Guacamole) | Short-lived ticket |
 | `/api/v1/patching/runs/{id}/stream` | Patch-run live log UI | JWT cookie / bearer |
@@ -1596,7 +1603,7 @@ If your agents show as "connecting" and then drop every few minutes, the read ti
 
 ### Nginx
 
-A minimal production block for a single PatchMon instance behind Nginx with TLS from Let's Encrypt:
+A minimal production block for a single Patchhaven instance behind Nginx with TLS from Let's Encrypt:
 
 ```nginx
 # /etc/nginx/sites-available/patchmon.conf
@@ -1651,7 +1658,7 @@ server {
         proxy_set_header X-Forwarded-Host  $host;
 
         # Long-lived WebSockets — 24h idle timeout so agent connections
-        # aren't dropped by the proxy. PatchMon sends its own keepalive pings.
+        # aren't dropped by the proxy. Patchhaven sends its own keepalive pings.
         proxy_read_timeout  86400s;
         proxy_send_timeout  86400s;
         proxy_connect_timeout 60s;
@@ -1671,7 +1678,7 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-> **Tip:** If PatchMon is on a different host from Nginx, replace `127.0.0.1:3000` with the container's reachable address. Put the PatchMon container and Nginx on the same Docker network and use the service name for the cleanest setup.
+> **Tip:** If Patchhaven is on a different host from Nginx, replace `127.0.0.1:3000` with the container's reachable address. Put the Patchhaven container and Nginx on the same Docker network and use the service name for the cleanest setup.
 
 ---
 
@@ -1685,7 +1692,7 @@ Caddy handles TLS certificates, HTTP/2, and WebSocket upgrades automatically. Th
 patchmon.example.com {
     reverse_proxy 127.0.0.1:3000 {
         # 24h timeout for long-lived agent WebSockets.
-        # PatchMon sends its own pings; this just keeps Caddy from dropping
+        # Patchhaven sends its own pings; this just keeps Caddy from dropping
         # an otherwise-healthy idle connection.
         transport http {
             read_timeout 86400s
@@ -1709,7 +1716,7 @@ sudo systemctl reload caddy
 
 #### Docker Compose snippet
 
-If you run Caddy in Docker alongside PatchMon:
+If you run Caddy in Docker alongside Patchhaven:
 
 ```yaml
 services:
@@ -1782,7 +1789,7 @@ services:
       - patchmon-internal
 
   server:
-    image: ghcr.io/patchmon/patchmon-server:latest
+    image: vmhomelabde/patchhaven-server:latest
     restart: unless-stopped
     env_file: .env
     labels:
@@ -1846,11 +1853,11 @@ Traefik automatically:
 
 ### Nginx Proxy Manager
 
-[Nginx Proxy Manager](https://nginxproxymanager.com/) (NPM) is a popular self-hosted web UI for managing Nginx reverse-proxy entries. It handles most of PatchMon's needs in two toggles, but the default read timeout is too short for long-lived agent WebSockets.
+[Nginx Proxy Manager](https://nginxproxymanager.com/) (NPM) is a popular self-hosted web UI for managing Nginx reverse-proxy entries. It handles most of Patchhaven's needs in two toggles, but the default read timeout is too short for long-lived agent WebSockets.
 
 #### Step-by-step
 
-1. In NPM, create a new **Proxy Host** pointing at the PatchMon container (scheme `http`, hostname `patchmon` or the host IP, port `3000`).
+1. In NPM, create a new **Proxy Host** pointing at the Patchhaven container (scheme `http`, hostname `patchmon` or the host IP, port `3000`).
 2. On the **Details** tab, enable:
    - **Block Common Exploits**
    - **Websockets Support**
@@ -1858,7 +1865,7 @@ Traefik automatically:
 4. On the **Advanced** tab, paste the following snippet to extend the read timeout for agent WebSockets and for live patch log streaming:
 
 ```nginx
-# PatchMon — extend read timeout for long-lived WebSockets
+# Patchhaven — extend read timeout for long-lived WebSockets
 # (agent control channel, SSH terminal, RDP tunnel, patch stream)
 proxy_read_timeout  86400s;
 proxy_send_timeout  86400s;
@@ -1882,7 +1889,7 @@ Once the proxy is live, verify all four WebSocket endpoints in turn.
 
 #### 1. Browser UI loads over HTTPS
 
-Open `https://patchmon.example.com`. You should see the PatchMon login page served with a valid certificate and no mixed-content warnings.
+Open `https://patchmon.example.com`. You should see the Patchhaven login page served with a valid certificate and no mixed-content warnings.
 
 #### 2. Agent control channel
 
@@ -1922,17 +1929,19 @@ Open **Hosts → <a host> → SSH Terminal**. The terminal should connect and ec
 
 ### See Also
 
-- [Installing PatchMon Server on Docker](#installing-patchmon-server-on-docker): the upstream compose file this page sits in front of
-- [PatchMon Environment Variables Reference](#patchmon-environment-variables-reference): details on `CORS_ORIGIN`, `TRUST_PROXY`, `ENABLE_HSTS`
-- WebSockets architecture: how PatchMon uses WebSockets under the hood
+- [Installing Patchhaven Server on Docker](#installing-patchmon-server-on-docker): the upstream compose file this page sits in front of
+- [Patchhaven Environment Variables Reference](#patchmon-environment-variables-reference): details on `CORS_ORIGIN`, `TRUST_PROXY`, `ENABLE_HSTS`
+- WebSockets architecture: how Patchhaven uses WebSockets under the hood
 
 ---
 
-## Chapter 4: First-Time Admin Setup {#first-time-admin-setup}
+<a id="first-time-admin-setup"></a>
+
+## Chapter 4: First-Time Admin Setup
 
 ### Overview
 
-The first time you open a fresh PatchMon install in a browser, you see the **first-time setup wizard** instead of the login page. The wizard creates your superadmin account, optionally sets up multi-factor authentication, confirms the URL agents will use to connect back to the server, and redirects you to the dashboard.
+The first time you open a fresh Patchhaven install in a browser, you see the **first-time setup wizard** instead of the login page. The wizard creates your superadmin account, optionally sets up multi-factor authentication, confirms the URL agents will use to connect back to the server, and redirects you to the dashboard.
 
 The wizard only runs while no admin user exists in the database. Once the superadmin account is created, the wizard disappears forever and the login page takes over.
 
@@ -1940,27 +1949,26 @@ This page walks through every step so you know what to expect.
 
 #### Prerequisites
 
-Before starting the wizard, PatchMon must already be running. You should be able to open `http://localhost:3000` (or your configured URL) in a browser and see the wizard's welcome screen. If you don't, check:
+Before starting the wizard, Patchhaven must already be running. You should be able to open `http://localhost:3000` (or your configured URL) in a browser and see the wizard's welcome screen. If you don't, check:
 
-- [Installing PatchMon Server on Docker](#installing-patchmon-server-on-docker): for Docker deployments
-- [Installing PatchMon on Kubernetes](#installing-patchmon-on-kubernetes-helm): for Kubernetes deployments, with Helm or plain manifests
+- [Installing Patchhaven Server on Docker](#installing-patchmon-server-on-docker): for Docker deployments
+- [Installing Patchhaven on Kubernetes](#installing-patchmon-on-kubernetes-helm): for Kubernetes deployments, with Helm or plain manifests
 - [Reverse proxy examples](#reverse-proxy-examples): if you're behind Nginx, Caddy, Traefik, or NPM
 
 ---
 
 ### Wizard Steps at a Glance
 
-The wizard has up to five steps. Some are skipped depending on your deployment mode:
+The wizard has up to four steps. Some are skipped depending on your deployment mode:
 
 | Step | Name | Always shown? |
 |---|---|---|
 | 1 | Create Admin Account | Yes |
 | 2 | Multi-Factor Authentication | Yes |
 | 3 | Confirm Server URL | Only shown on self-hosted |
-| 4 | Stay Updated (newsletter opt-in) | Hidden when newsletter is disabled |
-| 5 | Get in Touch (community links) | Yes |
+| 4 | Get Help (project links) | Yes |
 
-Self-hosted users see all five steps. PatchMon Cloud users skip step 3 (the server URL is set for you) and may see fewer of the others depending on branding.
+Instances in admin mode skip step 3, because the server URL is set for them.
 
 ---
 
@@ -2001,15 +2009,17 @@ The admin user is created with role **`superadmin`**, which has every permission
 
 Keep at least one `superadmin`: only a `superadmin` can make someone an `admin`, and only a `superadmin` can use the **Admin** preset when creating a role. An `admin` can create roles and assign them only with permissions the `admin` role itself holds. See the admin guide's roles chapter for the full rules.
 
-In **Settings → Users**, and through the matching user-management API calls, PatchMon refuses to let you deactivate your own account. It also refuses to deactivate, demote or delete an active `superadmin` when no other active `superadmin` would remain, or an active `admin` when that would leave no active `admin` or `superadmin`.
+In **Settings → Users**, and through the matching user-management API calls, Patchhaven refuses to let you deactivate your own account. It also refuses to deactivate, demote or delete an active `superadmin` when no other active `superadmin` would remain, or an active `admin` when that would leave no active `admin` or `superadmin`.
 
 With `OIDC_SYNC_ROLES=true`, SSO sign-in sets each user's role from their identity provider groups, and that change is not subject to these checks. If `OIDC_SUPERADMIN_GROUP` is not set, SSO sign-in never demotes an existing `superadmin`; if it is set, a `superadmin` who is no longer in that group is demoted at their next SSO sign-in. Keep at least one `superadmin` who signs in with a local password rather than through SSO.
 
-#### Recovering administrator access {#recovering-administrator-access}
+<a id="recovering-administrator-access"></a>
+
+#### Recovering administrator access
 
 If every administrator account has been lost (for example, all are deactivated, or nobody knows a superadmin password), recover access from the database. The commands below use the stock Docker Compose service name and credentials; adjust them for your deployment.
 
-1. Open a `psql` session on the PatchMon database:
+1. Open a `psql` session on the Patchhaven database:
 
    ```bash
    docker compose exec database psql -v ON_ERROR_STOP=1 -U patchmon_user -d patchmon_db
@@ -2061,7 +2071,7 @@ Follow the in-page instructions:
 
 1. **Scan the QR code** with an authenticator app (Google Authenticator, Authy, 1Password, Bitwarden, Proton Authenticator, etc.). Most standards-compliant TOTP apps work.
 2. **Enter the 6-digit code** the app shows you.
-3. **Save the backup codes.** PatchMon issues a set of one-time backup codes when MFA verification succeeds. Download them as a text file and store them somewhere that is **not** your authenticator app (a password manager is ideal). Each code can be used exactly once if you lose your authenticator; once you run out, you'll need to reset MFA by signing in with another admin account.
+3. **Save the backup codes.** Patchhaven issues a set of one-time backup codes when MFA verification succeeds. Download them as a text file and store them somewhere that is **not** your authenticator app (a password manager is ideal). Each code can be used exactly once if you lose your authenticator; once you run out, you'll need to reset MFA by signing in with another admin account.
 4. Click **Continue** to return to the wizard.
 
 > **Important:** The backup codes are displayed **once only**. If you close the tab before copying them, you'll need to disable and re-enable MFA from your profile page to generate a new set.
@@ -2074,11 +2084,11 @@ The admin account has full control over your entire fleet: it can trigger patch 
 
 ### Step 3: Confirm Server URL
 
-This step only appears in self-hosted deployments. On PatchMon Cloud, the server URL is set for you and this step is skipped.
+Instances in admin mode skip this step, because the server URL is set for them.
 
 #### What the "server URL" means
 
-This is the URL **agents** will use to connect back to the PatchMon server (not the URL users open in their browser, although it is usually the same). It is stored in the database and baked into every agent install command the UI generates. Change it later and every new agent will use the new value; existing agents keep using whatever URL they were installed with until you rerun their install script.
+This is the URL **agents** will use to connect back to the Patchhaven server (not the URL users open in their browser, although it is usually the same). It is stored in the database and baked into every agent install command the UI generates. Change it later and every new agent will use the new value; existing agents keep using whatever URL they were installed with until you rerun their install script.
 
 #### Fields
 
@@ -2100,28 +2110,17 @@ You can change all of these values later from **Settings → Server URL**.
 
 ---
 
-### Step 4: Stay Updated (optional)
+### Step 4: Get Help
 
-The newsletter opt-in step offers to sign you up for PatchMon's security and product update newsletter. Toggle it on to subscribe with the name and email from step 1, or leave it off to skip.
-
-No tracking happens. The only network call is a single subscribe request to the upstream marketing endpoint when you click through, and only when the toggle is on. Your email is never sent anywhere without your explicit opt-in.
-
-This step is hidden if the server's login-settings response includes `show_newsletter: false` (for example, on self-hosted installs that have disabled marketing).
-
----
-
-### Step 5: Get in Touch
-
-The final screen lists community and support links: Discord, GitHub, documentation, the feature roadmap, and bug reporting. Feature requests go to the feedback portal; bugs go to GitHub Issues. Click **Access Dashboard** to finish setup.
+The final screen links to the documentation, the source code and the bug tracker. Click **Access Dashboard** to finish setup.
 
 #### What happens when you finish
 
 1. If you didn't choose "Setup MFA now" earlier, the admin account is created now via `POST /api/v1/auth/setup-admin`.
 2. The server URL settings are saved via `PATCH /api/v1/settings` (self-hosted only).
-3. If you opted in to the newsletter, one subscribe call goes out.
-4. Cookies are set for your admin session and you're redirected to `/` (the dashboard).
+3. Cookies are set for your admin session and you're redirected to `/` (the dashboard).
 
-The first-time wizard is complete. The next time you open PatchMon, you'll see the normal login page.
+The first-time wizard is complete. The next time you open Patchhaven, you'll see the normal login page.
 
 ---
 
@@ -2135,7 +2134,7 @@ The server already has at least one admin account. The wizard only runs while th
 
 One or more of the password rules isn't satisfied. Re-read the checklist under the password field. Every box that isn't ticked is a failing rule.
 
-#### "Setting up PatchMon" stuck on a step
+#### "Setting up Patchhaven" stuck on a step
 
 If the setup spinner sits on "Creating admin account..." or "Saving server URL..." for more than 10 seconds, something is wrong between the browser and the server. A red error bar appears with two buttons:
 
@@ -2150,7 +2149,7 @@ docker compose logs -f server
 
 #### Browser says "CORS policy" after clicking Next
 
-Your `CORS_ORIGIN` doesn't match the URL in your browser's address bar. Fix it in `.env`, restart the `server` container, and reload the page. If users access PatchMon from more than one URL, comma-separate the values with no spaces, e.g. `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`. See [Environment Variables Reference: `CORS_ORIGIN`](#section_2_server_configuration).
+Your `CORS_ORIGIN` doesn't match the URL in your browser's address bar. Fix it in `.env`, restart the `server` container, and reload the page. If users access Patchhaven from more than one URL, comma-separate the values with no spaces, e.g. `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`. See [Environment Variables Reference: `CORS_ORIGIN`](#2-server-configuration).
 
 ---
 
@@ -2159,7 +2158,7 @@ Your `CORS_ORIGIN` doesn't match the URL in your browser's address bar. Fix it i
 With the wizard complete, the usual next steps are:
 
 1. **Enrol your first host.** Go to **Hosts → Add Host**, pick the target OS, and copy the generated one-line install command to run on the server.
-2. **Confirm the agent reports in.** Within a minute, the host should appear on the Hosts page with a green "online" indicator. If it doesn't, see [Managing the PatchMon Agent](#managing-the-patchmon-agent).
+2. **Confirm the agent reports in.** Within a minute, the host should appear on the Hosts page with a green "online" indicator. If it doesn't, see [Managing the Patchhaven Agent](#managing-the-patchmon-agent).
 3. **Review your settings.** The Settings in the web UI page walks through every settings area, including where to configure OIDC SSO, branding, notifications, and alerts.
 4. **Secure the deployment.** Enable HTTPS via a reverse proxy ([Reverse proxy examples](#reverse-proxy-examples)), set `ENABLE_HSTS=true`, set `TRUST_PROXY=true`, and consider enabling OIDC SSO or `OIDC_DISABLE_LOCAL_AUTH` for production.
 
@@ -2167,24 +2166,26 @@ With the wizard complete, the usual next steps are:
 
 ### See Also
 
-- [Installing PatchMon Server on Docker](#installing-patchmon-server-on-docker)
+- [Installing Patchhaven Server on Docker](#installing-patchmon-server-on-docker)
 - Settings in the web UI
-- [PatchMon Environment Variables Reference](#patchmon-environment-variables-reference)
+- [Patchhaven Environment Variables Reference](#patchmon-environment-variables-reference)
 - [Reverse proxy examples](#reverse-proxy-examples)
 
 ---
 
-## Chapter 5: PatchMon Environment Variables Reference {#patchmon-environment-variables-reference}
+<a id="patchmon-environment-variables-reference"></a>
 
-**Applies to: PatchMon 2.0+ (Go server)**
+## Chapter 5: Patchhaven Environment Variables Reference
 
-This document is the authoritative reference for all environment variables supported by the PatchMon server. Configure these in your `.env` file, which Docker reads and passes into the `server` container via `env_file:`.
+**Applies to: Patchhaven 2.0+ (Go server)**
+
+This document is the authoritative reference for all environment variables supported by the Patchhaven server. Configure these in your `.env` file, which Docker reads and passes into the `server` container via `env_file:`.
 
 Variables are loaded from `.env` in the working directory by default. To use a different file, set the `ENV_FILE` variable to the path you want the server to read at startup.
 
 ### How values are resolved
 
-PatchMon resolves configuration in this order, highest to lowest priority:
+Patchhaven resolves configuration in this order, highest to lowest priority:
 
 1. **Environment variable** (set in `.env` or in your container/Pod spec)
 2. **Database value** (set via the Settings UI; only for values marked _Editable in UI_ below)
@@ -2211,8 +2212,7 @@ This means: if a variable is set in `.env`, editing it in **Settings → Environ
 13. [Timezone](#13-timezone)
 14. [Encryption Keys](#14-encryption-keys)
 15. [Agent Binary Overrides](#15-agent-binary-overrides)
-16. [Telemetry](#16-telemetry)
-17. [File Loading](#17-file-loading)
+16. [File Loading](#16-file-loading)
 
 ---
 
@@ -2244,10 +2244,10 @@ General HTTP server and network settings.
 |----------|---------|----------|-------------|
 | `PORT` | `3000` | No | TCP port the server listens on. In the Docker Compose stack the published port mapping follows this value, so you only need to update `CORS_ORIGIN` to match. |
 | `APP_ENV` | `production` | No | Runtime environment. Accepted values: `production`, `development`. `NODE_ENV` is also read as a backward-compatibility alias; `APP_ENV` takes precedence when both are set. |
-| `CORS_ORIGIN` | `http://localhost:3000` | No | Browser origin(s) allowed to use PatchMon. Each entry is the URL users type in their browser (protocol, hostname and port; no path). Separate multiple origins with commas, e.g. `https://patchmon.example.com,https://patchmon.internal.lan`. Spaces around commas, a trailing slash and upper-case letters are tolerated. Agents and the install script are checked too, so the hostname in your Server URL must also appear here. |
-| `ENABLE_HSTS` | `false` | No | When `true`, the server adds an `HTTP Strict Transport Security` header to responses. Enable this only when PatchMon is served over HTTPS. |
-| `TRUST_PROXY` | `true` | No | When `true`, the server trusts `X-Forwarded-For` / `X-Forwarded-Proto` and related headers from a reverse proxy (Traefik, Caddy, nginx, NPM, etc.). Required for accurate client IP detection, correct rate limiting, and OIDC's HTTPS check when TLS is terminated at the proxy. Default is `true` because the officially supported deployment is Docker behind a reverse proxy; set to `false` explicitly only if PatchMon is exposed directly to the internet without a proxy. |
-| `TRUSTED_PROXY_RANGES` | (empty) | No | Comma-separated CIDRs or bare IPs of the reverse proxies in front of PatchMon, for example `10.0.0.0/8,172.16.0.0/12`. Used together with `TRUST_PROXY` to work out the real client IP from `X-Forwarded-For`, which drives rate limiting, login lockout, and audit logging. `X-Forwarded-For` is only read from a trusted peer: with this list empty, any loopback, private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link-local or CGNAT (`100.64.0.0/10`) address; with it set, only the addresses listed, so include your own reverse proxy. A client connecting to PatchMon directly therefore cannot forge its own IP. Leave it empty when there is a single reverse proxy on the same host or private network, which is the usual setup: PatchMon then uses the address your proxy appended to the header, which a client cannot forge. Set it when your reverse proxy reaches PatchMon from a public IP address (PatchMon logs a warning naming that address when it ignores the header), or when proxies are chained (for example Cloudflare in front of Nginx Proxy Manager), listing the intermediate hops so the original client IP is resolved rather than your CDN's egress address. Configured via environment only, and shown read-only in the settings UI, because widening it would allow clients to spoof their own IP. |
+| `CORS_ORIGIN` | `http://localhost:3000` | No | Browser origin(s) allowed to use Patchhaven. Each entry is the URL users type in their browser (protocol, hostname and port; no path). Separate multiple origins with commas, e.g. `https://patchmon.example.com,https://patchmon.internal.lan`. Spaces around commas, a trailing slash and upper-case letters are tolerated. Agents and the install script are checked too, so the hostname in your Server URL must also appear here. |
+| `ENABLE_HSTS` | `false` | No | When `true`, the server adds an `HTTP Strict Transport Security` header to responses. Enable this only when Patchhaven is served over HTTPS. |
+| `TRUST_PROXY` | `true` | No | When `true`, the server trusts `X-Forwarded-For` / `X-Forwarded-Proto` and related headers from a reverse proxy (Traefik, Caddy, nginx, NPM, etc.). Required for accurate client IP detection, correct rate limiting, and OIDC's HTTPS check when TLS is terminated at the proxy. Default is `true` because the officially supported deployment is Docker behind a reverse proxy; set to `false` explicitly only if Patchhaven is exposed directly to the internet without a proxy. |
+| `TRUSTED_PROXY_RANGES` | (empty) | No | Comma-separated CIDRs or bare IPs of the reverse proxies in front of Patchhaven, for example `10.0.0.0/8,172.16.0.0/12`. Used together with `TRUST_PROXY` to work out the real client IP from `X-Forwarded-For`, which drives rate limiting, login lockout, and audit logging. `X-Forwarded-For` is only read from a trusted peer: with this list empty, any loopback, private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`), link-local or CGNAT (`100.64.0.0/10`) address; with it set, only the addresses listed, so include your own reverse proxy. A client connecting to Patchhaven directly therefore cannot forge its own IP. Leave it empty when there is a single reverse proxy on the same host or private network, which is the usual setup: Patchhaven then uses the address your proxy appended to the header, which a client cannot forge. Set it when your reverse proxy reaches Patchhaven from a public IP address (Patchhaven logs a warning naming that address when it ignores the header), or when proxies are chained (for example Cloudflare in front of Nginx Proxy Manager), listing the intermediate hops so the original client IP is resolved rather than your CDN's egress address. Configured via environment only, and shown read-only in the settings UI, because widening it would allow clients to spoof their own IP. |
 
 **Production example:**
 
@@ -2259,7 +2259,7 @@ ENABLE_HSTS=true
 TRUST_PROXY=true
 ```
 
-> Set `CORS_ORIGIN` to the full URL your users type in their browser. A mismatch here is the most common cause of CORS errors after a fresh deployment. If PatchMon is accessed from multiple URLs (e.g. an external domain and an internal LAN address), list them comma-separated with no spaces: `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`.
+> Set `CORS_ORIGIN` to the full URL your users type in their browser. A mismatch here is the most common cause of CORS errors after a fresh deployment. If Patchhaven is accessed from multiple URLs (e.g. an external domain and an internal LAN address), list them comma-separated with no spaces: `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`.
 
 ---
 
@@ -2489,7 +2489,7 @@ The `reason` field distinguishes the failure:
 | `tfa_ticket_invalid` | The two-factor step was reached without a valid, unexpired ticket from the password step |
 | `tfa_user_ineligible` | The ticket resolved to an account that is inactive or has no two-factor enrolled |
 
-The client never sees these reasons. An unknown username, an SSO-only account, a wrong password and a deactivated account all return the same `Invalid credentials` message and are designed to take about the same time to answer, so the response does not reveal which accounts exist. The exception is an account whose password was stored by an older PatchMon release with a cheaper hash: it answers faster until that user next signs in successfully, when PatchMon upgrades the stored hash automatically. Only a caller who supplies the correct password for a deactivated account is told `Account is disabled`.
+The client never sees these reasons. An unknown username, an SSO-only account, a wrong password and a deactivated account all return the same `Invalid credentials` message and are designed to take about the same time to answer, so the response does not reveal which accounts exist. The exception is an account whose password was stored by an older Patchhaven release with a cheaper hash: it answers faster until that user next signs in successfully, when Patchhaven upgrades the stored hash automatically. Only a caller who supplies the correct password for a deactivated account is told `Account is disabled`.
 
 A failed lookup caused by the database being unreachable is **not** reported as `user_not_found`. It is logged separately at `error` level as `auth login lookup failed`, and it does not consume a lockout attempt, so a database problem cannot lock out the people retrying a correct password.
 
@@ -2520,13 +2520,13 @@ OpenID Connect configuration for Single Sign-On. When `OIDC_ENABLED=true`, the f
 | `OIDC_REDIRECT_URI` | _(none)_ | If OIDC enabled | The callback URL registered in your identity provider. Must be: `https://your-patchmon-url/api/v1/auth/oidc/callback` |
 | `OIDC_SCOPES` | `openid email profile groups` | No | Space-separated list of OAuth scopes to request. The `groups` scope is required for group-to-role mapping to work. |
 | `OIDC_ENFORCE_HTTPS` | `true` | No | When `true` (the default), the server rejects OIDC configurations using a non-HTTPS issuer URL. Set to `false` only in a local development environment with a non-TLS identity provider. |
-| `OIDC_TRUST_UNVERIFIED_EMAIL` | `false` | No | When `true`, PatchMon links and creates accounts even if the identity provider does not confirm the email address is verified. This reduces account-takeover protection, so only enable it if your provider cannot assert verification. See [The verified email requirement](#the-verified-email-requirement). Also settable in **Settings > OIDC**, but only when OIDC itself is configured in the UI rather than through environment variables. |
+| `OIDC_TRUST_UNVERIFIED_EMAIL` | `false` | No | When `true`, Patchhaven links and creates accounts even if the identity provider does not confirm the email address is verified. This reduces account-takeover protection, so only enable it if your provider cannot assert verification. See [The verified email requirement](#the-verified-email-requirement). Also settable in **Settings > OIDC**, but only when OIDC itself is configured in the UI rather than through environment variables. |
 
 #### User Provisioning
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `OIDC_AUTO_CREATE_USERS` | `false` | No | When `true`, a PatchMon account is automatically created the first time an OIDC user logs in. When `false`, an administrator must create the account first. |
+| `OIDC_AUTO_CREATE_USERS` | `false` | No | When `true`, a Patchhaven account is automatically created the first time an OIDC user logs in. When `false`, an administrator must create the account first. |
 | `OIDC_DEFAULT_ROLE` | `user` | No | Role assigned to automatically created OIDC users when no group mapping matches. Accepted values: `superadmin`, `admin`, `host_manager`, `user`, `readonly`. |
 | `OIDC_DISABLE_LOCAL_AUTH` | `false` | No | When `true`, local username/password authentication is disabled. Only OIDC login is accepted. Useful when enforcing SSO organisation-wide. The server refuses password sign-in, the two-factor step and self-service signup with `403`. The **Disable local auth** toggle in **Settings → OIDC / SSO** is enforced the same way when OIDC is configured in the UI. |
 
@@ -2534,8 +2534,8 @@ OpenID Connect configuration for Single Sign-On. When `OIDC_ENABLED=true`, the f
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `OIDC_BUTTON_TEXT` | `Login with SSO` | No | Text displayed on the SSO login button on the PatchMon login page. |
-| `OIDC_POST_LOGOUT_URI` | Derived from `FRONTEND_URL`, then `CORS_ORIGIN` | No | URL the user is redirected to after logging out of the identity provider. Defaults to the login page of your PatchMon instance. |
+| `OIDC_BUTTON_TEXT` | `Login with SSO` | No | Text displayed on the SSO login button on the Patchhaven login page. |
+| `OIDC_POST_LOGOUT_URI` | Derived from `FRONTEND_URL`, then `CORS_ORIGIN` | No | URL the user is redirected to after logging out of the identity provider. Defaults to the login page of your Patchhaven instance. |
 
 #### Session
 
@@ -2545,11 +2545,11 @@ OpenID Connect configuration for Single Sign-On. When `OIDC_ENABLED=true`, the f
 
 #### Group-to-Role Mapping
 
-Map groups from your identity provider directly to PatchMon roles. Set `OIDC_SYNC_ROLES=true` to keep role assignments in sync with group membership on every login.
+Map groups from your identity provider directly to Patchhaven roles. Set `OIDC_SYNC_ROLES=true` to keep role assignments in sync with group membership on every login.
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
-| `OIDC_SYNC_ROLES` | `false` | No | When `true`, the user's PatchMon role is updated on every login to match their current IdP group membership. When `false`, roles are managed locally in PatchMon and OIDC login does not change them. |
+| `OIDC_SYNC_ROLES` | `false` | No | When `true`, the user's Patchhaven role is updated on every login to match their current IdP group membership. When `false`, roles are managed locally in Patchhaven and OIDC login does not change them. |
 | `OIDC_ADMIN_GROUP` | _(none)_ | No | Name of the IdP group whose members are granted the `admin` role. |
 | `OIDC_SUPERADMIN_GROUP` | _(none)_ | No | Name of the IdP group whose members are granted the `superadmin` role. |
 | `OIDC_HOST_MANAGER_GROUP` | _(none)_ | No | Name of the IdP group whose members are granted the `host_manager` role. |
@@ -2571,8 +2571,8 @@ OIDC_AUTO_CREATE_USERS=true
 OIDC_DEFAULT_ROLE=user
 OIDC_BUTTON_TEXT=Login with Authentik
 OIDC_SYNC_ROLES=true
-OIDC_ADMIN_GROUP=PatchMon Admins
-OIDC_USER_GROUP=PatchMon Users
+OIDC_ADMIN_GROUP=Patchhaven Admins
+OIDC_USER_GROUP=Patchhaven Users
 ```
 
 **Example: Keycloak**
@@ -2609,7 +2609,7 @@ Configuration for the Guacamole daemon (`guacd`) that powers in-browser RDP sess
 |----------|---------|----------|-------------|
 | `GUACD_PATH` | _(none)_ | No | Absolute path to the `guacd` binary. When empty, the server locates `guacd` using the system `PATH`. Set this if `guacd` is installed in a non-standard location. |
 | `GUACD_ADDRESS` | `127.0.0.1:4822` | No | Address the server uses to connect to `guacd`. It must be a loopback address: `guacd` has to run on the same host as the server, or in the same network namespace (the Docker Compose `guacd` service uses `network_mode: "service:server"`; on Kubernetes it is a container in the server pod), because the server hands `guacd` a per-session port on `127.0.0.1`. Change only the port if `guacd` listens on a non-default one. With any other host, the server logs a warning at startup and RDP sessions fail. When the address is a loopback address and a `guacd` binary is found, the server starts `guacd` itself. |
-| `PATCHMON_SSH_KNOWN_HOSTS` | _(working directory)_ | No | Path to the PatchMon-managed SSH `known_hosts` file used to verify host keys for the Web SSH Terminal in Direct mode. Host keys are pinned on first use and a changed key is then rejected. When empty, the file lives under the server's working directory (or the OS temp directory), which is not on a persistent volume in the stock image, so pinned keys reset on container recreation. Point this at a path on a mounted volume to keep pinned keys across upgrades. |
+| `PATCHMON_SSH_KNOWN_HOSTS` | _(working directory)_ | No | Path to the Patchhaven-managed SSH `known_hosts` file used to verify host keys for the Web SSH Terminal in Direct mode. Host keys are pinned on first use and a changed key is then rejected. When empty, the file lives under the server's working directory (or the OS temp directory), which is not on a persistent volume in the stock image, so pinned keys reset on container recreation. Point this at a path on a mounted volume to keep pinned keys across upgrades. |
 
 ---
 
@@ -2666,7 +2666,7 @@ TZ=Asia/Tokyo
 
 ### 14. Encryption Keys
 
-PatchMon encrypts sensitive values at rest: AI provider credentials, bootstrap enrolment tokens, OIDC client secrets, notification destination secrets. The encryption key is resolved from the first non-empty value in this list:
+Patchhaven encrypts sensitive values at rest: AI provider credentials, bootstrap enrolment tokens, OIDC client secrets, notification destination secrets. The encryption key is resolved from the first non-empty value in this list:
 
 1. `AI_ENCRYPTION_KEY`
 2. `SESSION_SECRET`
@@ -2702,17 +2702,7 @@ When both are empty, the server serves binaries from the `static/` path embedded
 
 ---
 
-### 16. Telemetry
-
-PatchMon can send anonymous usage heartbeats (version, host count, rough OS distribution) to the upstream metrics endpoint once a day. This is fully opt-in. See Metrics and telemetry for what is sent and the **Settings → Metrics** page to toggle it.
-
-| Variable | Default | Required | Description |
-|----------|---------|----------|-------------|
-| `METRICS_API_URL` | _(none)_ | No | Override the upstream metrics endpoint. Leave empty to send to the default PatchMon telemetry service. Set to an internal URL to collect telemetry privately. |
-
----
-
-### 17. File Loading
+### 16. File Loading
 
 | Variable | Default | Required | Description |
 |----------|---------|----------|-------------|
@@ -2755,7 +2745,7 @@ TZ=UTC
 
 Everything else defaults to a sensible production value and does not need to be set unless you want to change the behaviour described in this document.
 
-> The `setup-env.sh` script shipped with the Docker compose generates a valid `.env` with all three secrets (`JWT_SECRET`, `REDIS_PASSWORD`, and `POSTGRES_PASSWORD`) pre-populated. See [Installing PatchMon Server on Docker](#installing-patchmon-server-on-docker). For day-to-day changes to rate limits, logging, password policy, timezone, and similar runtime-tunable values, prefer the Settings UI. See Settings in the web UI.
+> The `setup-env.sh` script shipped with the Docker compose generates a valid `.env` with all three secrets (`JWT_SECRET`, `REDIS_PASSWORD`, and `POSTGRES_PASSWORD`) pre-populated. See [Installing Patchhaven Server on Docker](#installing-patchmon-server-on-docker). For day-to-day changes to rate limits, logging, password policy, timezone, and similar runtime-tunable values, prefer the Settings UI. See Settings in the web UI.
 
 ---
 
@@ -2765,13 +2755,13 @@ Everything else defaults to a sensible production value and does not need to be 
 These two variables have no default. Verify they are present in your `.env` file and that the file is being loaded (check the `ENV_FILE` variable if you use a custom path).
 
 **CORS errors in the browser**
-`CORS_ORIGIN` must exactly match the URL in your browser's address bar, including the protocol (`http` vs `https`) and port. A common mistake is setting it to `https://patchmon.example.com` while accessing the site on `http://`. If you access PatchMon from multiple URLs, list all of them comma-separated with no spaces (e.g. `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`).
+`CORS_ORIGIN` must exactly match the URL in your browser's address bar, including the protocol (`http` vs `https`) and port. A common mistake is setting it to `https://patchmon.example.com` while accessing the site on `http://`. If you access Patchhaven from multiple URLs, list all of them comma-separated with no spaces (e.g. `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`).
 
 **Rate limit errors (HTTP 429)**
 Increase the relevant `*_RATE_LIMIT_MAX` value for the endpoint category hitting the limit. For large agent fleets, `AGENT_RATE_LIMIT_MAX` is the most common one to raise.
 
 **Database connection pool exhausted**
-Increase `DB_CONNECTION_LIMIT`. Check your PostgreSQL `max_connections` setting to ensure the total across all PatchMon instances does not exceed it.
+Increase `DB_CONNECTION_LIMIT`. Check your PostgreSQL `max_connections` setting to ensure the total across all Patchhaven instances does not exceed it.
 
 **OIDC login fails immediately after enabling**
 Verify that `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URI` are all set. The server validates these on startup and will not start if any are missing when `OIDC_ENABLED=true`. Also confirm that `OIDC_REDIRECT_URI` is registered as an allowed callback URL in your identity provider.
@@ -2781,15 +2771,17 @@ Verify `JWT_SECRET` has not changed. Rotating this value invalidates all existin
 
 ---
 
-*PatchMon 2.0+ (Go server)*
+*Patchhaven 2.0+ (Go server)*
 
 ---
 
-## Chapter 6: Setting Up OIDC SSO {#setting-up-oidc-sso}
+<a id="setting-up-oidc-sso"></a>
+
+## Chapter 6: Setting Up OIDC SSO
 
 ### Overview
 
-PatchMon supports OpenID Connect (OIDC) authentication, allowing users to log in via an external Identity Provider (IdP) instead of, or in addition to, local username/password credentials.
+Patchhaven supports OpenID Connect (OIDC) authentication, allowing users to log in via an external Identity Provider (IdP) instead of, or in addition to, local username/password credentials.
 
 #### Supported Providers
 
@@ -2812,7 +2804,7 @@ Any OIDC-compliant provider works, including:
 
 ### Prerequisites
 
-- PatchMon already installed and running
+- Patchhaven already installed and running
 - An OIDC-compatible Identity Provider with an OAuth2/OIDC application configured
 - HTTPS in production (OIDC routes enforce HTTPS when `OIDC_ENFORCE_HTTPS=true`, which is the default)
 
@@ -2833,7 +2825,7 @@ Create a new OAuth2 / OIDC application in your Identity Provider with the follow
 
 After creating the application, note the **Client ID** and **Client Secret** as you'll need both.
 
-> **Important: PatchMon cannot accept HS256-signed ID tokens.** PatchMon validates ID tokens against the public keys published at your IdP's JWKS endpoint, so the token must be signed asymmetrically with a certificate or key pair. Symmetric HMAC signing (`HS256`, `HS384`, `HS512`), where the client secret doubles as the signing key, is rejected. Most identity providers use `RS256` by default, but Authentik does not unless you tell it to. See the Authentik note below.
+> **Important: Patchhaven cannot accept HS256-signed ID tokens.** Patchhaven validates ID tokens against the public keys published at your IdP's JWKS endpoint, so the token must be signed asymmetrically with a certificate or key pair. Symmetric HMAC signing (`HS256`, `HS384`, `HS512`), where the client secret doubles as the signing key, is rejected. Most identity providers use `RS256` by default, but Authentik does not unless you tell it to. See the Authentik note below.
 
 > **Tip:** If you plan to use group-based role mapping, ensure your IdP includes the `groups` claim in the ID token. In Authentik, this is enabled by default. In Keycloak, you may need to add a "Group Membership" mapper to the client scope.
 
@@ -2841,8 +2833,8 @@ After creating the application, note the **Client ID** and **Client Secret** as 
 
 **Authentik:**
 - Create an OAuth2/OIDC Provider, then create an Application linked to it
-- **Set a Signing Key on the provider.** This is required and is the single most common cause of a failed Authentik setup. Open the provider, expand **Advanced protocol settings**, and set **Signing Key** to a certificate, for example the built-in `authentik Self-signed Certificate`. If **Signing Key** is left empty, Authentik signs ID tokens symmetrically with the client secret using `HS256`, which PatchMon rejects. Every login then fails with a generic "Authentication failed" message on the login page
-- **Replace the default `email` scope mapping.** Authentik's stock mapping always reports the address as unverified, which PatchMon rejects from 2.1.0 onwards. See [The verified email requirement](#the-verified-email-requirement)
+- **Set a Signing Key on the provider.** This is required and is the single most common cause of a failed Authentik setup. Open the provider, expand **Advanced protocol settings**, and set **Signing Key** to a certificate, for example the built-in `authentik Self-signed Certificate`. If **Signing Key** is left empty, Authentik signs ID tokens symmetrically with the client secret using `HS256`, which Patchhaven rejects. Every login then fails with a generic "Authentication failed" message on the login page
+- **Replace the default `email` scope mapping.** Authentik's stock mapping always reports the address as unverified, which Patchhaven rejects from 2.1.0 onwards. See [The verified email requirement](#the-verified-email-requirement)
 - Issuer URL format: `https://auth.example.com/application/o/patchmon/`
 - Groups are included via the `groups` or `ak_groups` claim (both are supported)
 
@@ -2854,11 +2846,11 @@ After creating the application, note the **Client ID** and **Client Secret** as 
 **Okta / Azure AD:**
 - Create an OIDC Web Application
 - Ensure groups are included in the ID token claims
-- **Entra ID only:** it does not send `email_verified`, which PatchMon requires from 2.1.0 onwards for account linking and auto-creation. Add the `xms_edov` optional claim instead. See [The verified email requirement](#the-verified-email-requirement)
+- **Entra ID only:** it does not send `email_verified`, which Patchhaven requires from 2.1.0 onwards for account linking and auto-creation. Add the `xms_edov` optional claim instead. See [The verified email requirement](#the-verified-email-requirement)
 
 ---
 
-### Step 2 - Configure PatchMon
+### Step 2 - Configure Patchhaven
 
 Add the following environment variables to your `.env` file (for Docker deployments) or your server environment.
 
@@ -2897,29 +2889,29 @@ OIDC_SYNC_ROLES=false
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `OIDC_SCOPES` | `openid email profile groups` | Space-separated scopes to request. Include `groups` for role mapping |
-| `OIDC_AUTO_CREATE_USERS` | `false` | When `true`, automatically creates a PatchMon account on first OIDC login. When `false`, the user must already exist in PatchMon (matched by email) |
+| `OIDC_AUTO_CREATE_USERS` | `false` | When `true`, automatically creates a Patchhaven account on first OIDC login. When `false`, the user must already exist in Patchhaven (matched by email) |
 | `OIDC_DEFAULT_ROLE` | `user` | Role assigned when a user doesn't match any group mapping |
 | `OIDC_DISABLE_LOCAL_AUTH` | `false` | When `true`, hides the username/password fields, only shows the SSO button, and the server refuses password sign-in |
 | `OIDC_BUTTON_TEXT` | `Login with SSO` | Label shown on the SSO login button |
 | `OIDC_SESSION_TTL` | `600` | Seconds the OIDC login state is valid. If the user takes longer than this at the IdP, the session expires and they must try again |
-| `OIDC_POST_LOGOUT_URI` | `<CORS_ORIGIN>/login` | Where to redirect after a logout. Defaults to the PatchMon login page |
+| `OIDC_POST_LOGOUT_URI` | `<CORS_ORIGIN>/login` | Where to redirect after a logout. Defaults to the Patchhaven login page |
 | `OIDC_ENFORCE_HTTPS` | `true` | When `true`, enforces HTTPS on OIDC login and callback routes. Set to `false` only for local development |
 | `OIDC_TRUST_UNVERIFIED_EMAIL` | `false` | When `true`, waives the verified-email requirement for account linking and auto-creation. Reduces account-takeover protection |
-| `OIDC_SYNC_ROLES` | `false` | When `true`, the user's role is updated on every login based on current group membership. When `false`, roles are managed locally in PatchMon and OIDC login does not change them |
+| `OIDC_SYNC_ROLES` | `false` | When `true`, the user's role is updated on every login based on current group membership. When `false`, roles are managed locally in Patchhaven and OIDC login does not change them |
 
-> **Note on `APP_ENV`:** PatchMon reads `APP_ENV` to determine the runtime environment (e.g. `production`). `NODE_ENV` is accepted as a backward-compatibility alias but `APP_ENV` is preferred.
+> **Note on `APP_ENV`:** Patchhaven reads `APP_ENV` to determine the runtime environment (e.g. `production`). `NODE_ENV` is accepted as a backward-compatibility alias but `APP_ENV` is preferred.
 
 ---
 
 ### Step 3 - Group-Based Role Mapping (Optional)
 
-Map your IdP groups to PatchMon roles so that role assignments stay in sync with your directory. Group matching is **case-insensitive**.
+Map your IdP groups to Patchhaven roles so that role assignments stay in sync with your directory. Group matching is **case-insensitive**.
 
 #### Role Hierarchy
 
-PatchMon checks group membership in this order (highest priority first):
+Patchhaven checks group membership in this order (highest priority first):
 
-| PatchMon Role | Required IdP Group(s) | Description |
+| Patchhaven Role | Required IdP Group(s) | Description |
 |---------------|----------------------|-------------|
 | **Super Admin** | Member of `OIDC_SUPERADMIN_GROUP` | Full access including managing other superadmins |
 | **Admin** | Member of `OIDC_ADMIN_GROUP` | Full access |
@@ -2933,11 +2925,11 @@ PatchMon checks group membership in this order (highest priority first):
 #### Environment Variables
 
 ```bash
-OIDC_ADMIN_GROUP=PatchMon Admins
-OIDC_USER_GROUP=PatchMon Users
-OIDC_SUPERADMIN_GROUP=PatchMon SuperAdmins
-OIDC_HOST_MANAGER_GROUP=PatchMon Host Managers
-OIDC_READONLY_GROUP=PatchMon Readonly
+OIDC_ADMIN_GROUP=Patchhaven Admins
+OIDC_USER_GROUP=Patchhaven Users
+OIDC_SUPERADMIN_GROUP=Patchhaven SuperAdmins
+OIDC_HOST_MANAGER_GROUP=Patchhaven Host Managers
+OIDC_READONLY_GROUP=Patchhaven Readonly
 OIDC_SYNC_ROLES=true
 ```
 
@@ -2948,13 +2940,13 @@ OIDC_SYNC_ROLES=true
 | `OIDC_SUPERADMIN_GROUP` | IdP group name that maps to Super Admin |
 | `OIDC_HOST_MANAGER_GROUP` | IdP group name that maps to Host Manager role |
 | `OIDC_READONLY_GROUP` | IdP group name that maps to Readonly role |
-| `OIDC_SYNC_ROLES` | When `true`, the user's role is updated on every login based on current group membership. When `false` (default), roles are managed locally in PatchMon and OIDC login does not change them |
+| `OIDC_SYNC_ROLES` | When `true`, the user's role is updated on every login based on current group membership. When `false` (default), roles are managed locally in Patchhaven and OIDC login does not change them |
 
 You only need to define the groups you intend to use. Any variables left unset are simply ignored.
 
 ---
 
-### Step 4 - Restart PatchMon
+### Step 4 - Restart Patchhaven
 
 After updating your `.env` file, restart the server so it picks up your OIDC configuration:
 
@@ -2981,7 +2973,7 @@ journalctl -u <your-domain> | grep -i oidc
 
 You should see a line confirming SSO is enabled, containing the message `OIDC SSO enabled; provider discovery is deferred to the first login attempt` along with the issuer and client ID that were loaded.
 
-**PatchMon does not contact your identity provider at startup.** Provider discovery (the request to `.well-known/openid-configuration`) is deliberately deferred until the first login attempt, so a temporarily unreachable IdP cannot stop the server from booting. This line therefore confirms only that your four required variables were read and that the SSO button will appear. It does not prove your IdP is reachable or that your provider is configured correctly. The first login attempt is what tests that, and any failure is logged at that point.
+**Patchhaven does not contact your identity provider at startup.** Provider discovery (the request to `.well-known/openid-configuration`) is deliberately deferred until the first login attempt, so a temporarily unreachable IdP cannot stop the server from booting. This line therefore confirms only that your four required variables were read and that the SSO button will appear. It does not prove your IdP is reachable or that your provider is configured correctly. The first login attempt is what tests that, and any failure is logged at that point.
 
 The surrounding format depends on `APP_ENV`. In production, which is the default, logs are JSON:
 
@@ -3005,19 +2997,19 @@ If you see `OIDC is enabled but missing required config: ...`, one or more of th
 
 ### Step 5 - Test the Login
 
-1. Open PatchMon in your browser
+1. Open Patchhaven in your browser
 2. You should see a **"Login with SSO"** button (or your custom `OIDC_BUTTON_TEXT`)
 3. Click it and you'll be redirected to your IdP
 4. Authenticate with your IdP credentials
-5. You'll be redirected back to PatchMon and logged in
+5. You'll be redirected back to Patchhaven and logged in
 
-If `OIDC_AUTO_CREATE_USERS` is `true`, a PatchMon account is created automatically using your email address. The username is taken from the `preferred_username` claim (e.g. `jdoe`). If your IdP does not send one, it is derived from the email prefix instead (e.g. `john.doe@example.com` becomes `john.doe`). The username is only set when the account is created; renaming it later is done in **Settings → Users**.
+If `OIDC_AUTO_CREATE_USERS` is `true`, a Patchhaven account is created automatically using your email address. The username is taken from the `preferred_username` claim (e.g. `jdoe`). If your IdP does not send one, it is derived from the email prefix instead (e.g. `john.doe@example.com` becomes `john.doe`). The username is only set when the account is created; renaming it later is done in **Settings → Users**.
 
 ---
 
 ### First-Time Setup (No Users Exist Yet)
 
-When PatchMon has no users in the database, it displays a setup wizard. You have two options:
+When Patchhaven has no users in the database, it displays a setup wizard. You have two options:
 
 #### Option A - Use the Setup Wizard (Recommended)
 
@@ -3032,13 +3024,13 @@ If you've pre-configured OIDC via environment variables before first boot:
 3. The **first user** to log in via OIDC on an install with no accounts at all is automatically promoted to **Super Admin**, regardless of group mapping
 4. Subsequent OIDC users get roles based on group mapping or the default role as normal
 
-> **Note:** You do not need to configure group mapping for the first user. The auto-promotion happens only while PatchMon has no user accounts of any kind; once one exists, every later OIDC user gets their role from group mapping or the default role.
+> **Note:** You do not need to configure group mapping for the first user. The auto-promotion happens only while Patchhaven has no user accounts of any kind; once one exists, every later OIDC user gets their role from group mapping or the default role.
 
 ---
 
 ### What Syncs from Your IdP
 
-On every OIDC login, PatchMon automatically syncs the following from your Identity Provider:
+On every OIDC login, Patchhaven automatically syncs the following from your Identity Provider:
 
 - **Avatar / profile picture:** synced if the `picture` claim is present
 - **First name and last name:** from `given_name` and `family_name` claims
@@ -3046,26 +3038,28 @@ On every OIDC login, PatchMon automatically syncs the following from your Identi
 
 The following is **only synced when `OIDC_SYNC_ROLES=true`:**
 
-- **Role:** based on group membership. When sync is off, roles are managed locally in PatchMon and OIDC login does not change them. You can use OIDC for authentication while still managing roles manually.
+- **Role:** based on group membership. When sync is off, roles are managed locally in Patchhaven and OIDC login does not change them. You can use OIDC for authentication while still managing roles manually.
 
 #### Account Linking
 
-If a local PatchMon user already exists with the same email as the OIDC user, PatchMon will automatically link the accounts, but only if the IdP marks that email as verified. See [The verified email requirement](#the-verified-email-requirement) below, which applies to new accounts too, not only to linking.
+If a local Patchhaven user already exists with the same email as the OIDC user, Patchhaven will automatically link the accounts, but only if the IdP marks that email as verified. See [The verified email requirement](#the-verified-email-requirement) below, which applies to new accounts too, not only to linking.
 
-#### The Verified Email Requirement {#the-verified-email-requirement}
+<a id="the-verified-email-requirement"></a>
 
-*Applies from PatchMon 2.1.0.*
+#### The Verified Email Requirement
 
-When PatchMon cannot recognise you by a subject it has already stored, the email address is the only thing deciding who you are. Trusting an unverified one would let anyone who can set their own email address at your IdP sign in as an existing PatchMon user. So in that situation PatchMon requires the IdP to state that the address is verified, by sending an `email_verified` claim set to `true`.
+*Applies from Patchhaven 2.1.0.*
+
+When Patchhaven cannot recognise you by a subject it has already stored, the email address is the only thing deciding who you are. Trusting an unverified one would let anyone who can set their own email address at your IdP sign in as an existing Patchhaven user. So in that situation Patchhaven requires the IdP to state that the address is verified, by sending an `email_verified` claim set to `true`.
 
 This applies in two cases:
 
 - **Linking to an existing local account** by matching email.
 - **Creating a new account** on first login when `OIDC_AUTO_CREATE_USERS=true`.
 
-It does not apply once an account is linked. After a successful first login PatchMon stores the IdP's subject identifier, matches on that from then on, and the email claim stops being the deciding factor.
+It does not apply once an account is linked. After a successful first login Patchhaven stores the IdP's subject identifier, matches on that from then on, and the email claim stops being the deciding factor.
 
-**If the claim is missing, PatchMon treats it as not verified.** Several identity providers do not send it by default, and two common ones need configuration:
+**If the claim is missing, Patchhaven treats it as not verified.** Several identity providers do not send it by default, and two common ones need configuration:
 
 ##### Authentik
 
@@ -3088,11 +3082,11 @@ Authentik's stock `authentik default OAuth Mapping: OpenID 'email'` scope mappin
      ```
 
 5. Select **Create**.
-6. Open the OAuth2 provider you configured for PatchMon and select **Edit**.
+6. Open the OAuth2 provider you configured for Patchhaven and select **Edit**.
 7. Expand **Advanced protocol settings** and scroll to **Scopes**.
 8. Remove `authentik default OAuth Mapping: OpenID 'email'`.
 9. Add the mapping you created in step 4.
-10. Sign in to PatchMon again.
+10. Sign in to Patchhaven again.
 
 By making this change you are asserting that the email addresses in your Authentik directory are trustworthy. That is a reasonable statement for a directory you control and populate yourself. It is not reasonable if users can self-register with an arbitrary address.
 
@@ -3100,24 +3094,24 @@ By making this change you are asserting that the email addresses in your Authent
 
 Entra ID does not send `email_verified` at all, and there is no way to make it. Adding `email` as an optional claim does not help, because that supplies the address and not the verification signal.
 
-Instead, **from PatchMon 2.1.2, add the `xms_edov` optional claim.** This is Microsoft's own "Email Domain Owner Verified" signal, introduced in response to nOAuth, which is the same account-takeover-by-email-spoofing attack this requirement exists to prevent. PatchMon reads it when `email_verified` is absent, so no security setting has to be relaxed.
+Instead, **from Patchhaven 2.1.2, add the `xms_edov` optional claim.** This is Microsoft's own "Email Domain Owner Verified" signal, introduced in response to nOAuth, which is the same account-takeover-by-email-spoofing attack this requirement exists to prevent. Patchhaven reads it when `email_verified` is absent, so no security setting has to be relaxed.
 
 1. In the Microsoft Entra admin centre, open your app registration.
 2. Go to **Manage** > **Token configuration** > **Add optional claim**.
 3. Select token type **ID**, then add `xms_edov`. If the portal marks it unrecognised, add it by editing the manifest instead: find the `optionalClaims` object and add `xms_edov` to the `idToken` array.
-4. Sign in to PatchMon again.
+4. Sign in to Patchhaven again.
 
-On older PatchMon versions, or if you would rather not configure the claim, leave `OIDC_AUTO_CREATE_USERS` off and link accounts by having each user sign in once while a matching local account exists, or use the opt-in below.
+On older Patchhaven versions, or if you would rather not configure the claim, leave `OIDC_AUTO_CREATE_USERS` off and link accounts by having each user sign in once while a matching local account exists, or use the opt-in below.
 
 ##### If your provider cannot assert verification at all
 
-*Available from PatchMon 2.1.2.*
+*Available from Patchhaven 2.1.2.*
 
 Some directories genuinely have no notion of a verified email address. For those, set **Trust unverified email** in **Settings > OIDC**, or `OIDC_TRUST_UNVERIFIED_EMAIL=true` in the environment. It is off by default.
 
-> **Set it in the same place you configured OIDC itself.** PatchMon takes its whole OIDC configuration from one source or the other, never a mix: if any of `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_SCOPES` or `OIDC_ENABLED` is set in the environment, every OIDC setting comes from the environment and the values in **Settings > OIDC** are ignored. So if you configured OIDC through environment variables, the toggle in the UI will appear to save but have no effect, and you must set `OIDC_TRUST_UNVERIFIED_EMAIL=true` instead. If you configured OIDC in the UI, setting only `OIDC_TRUST_UNVERIFIED_EMAIL` in the environment does nothing, and you must use the toggle. This applies to every OIDC setting, not just this one.
+> **Set it in the same place you configured OIDC itself.** Patchhaven takes its whole OIDC configuration from one source or the other, never a mix: if any of `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI`, `OIDC_SCOPES` or `OIDC_ENABLED` is set in the environment, every OIDC setting comes from the environment and the values in **Settings > OIDC** are ignored. So if you configured OIDC through environment variables, the toggle in the UI will appear to save but have no effect, and you must set `OIDC_TRUST_UNVERIFIED_EMAIL=true` instead. If you configured OIDC in the UI, setting only `OIDC_TRUST_UNVERIFIED_EMAIL` in the environment does nothing, and you must use the toggle. This applies to every OIDC setting, not just this one.
 
-Be clear about what this does. With it on, anyone who can set their own email address at your identity provider can sign in as an existing PatchMon user with that address. It is only reasonable when you control who can change addresses in your directory. Every login it permits is recorded in the server log at warn level, so a relaxed deployment stays visible:
+Be clear about what this does. With it on, anyone who can set their own email address at your identity provider can sign in as an existing Patchhaven user with that address. It is only reasonable when you control who can change addresses in your directory. Every login it permits is recorded in the server log at warn level, so a relaxed deployment stays visible:
 
 ```
 oidc accepting unverified email: trust_unverified_email is enabled
@@ -3143,11 +3137,13 @@ OIDC_DISABLE_LOCAL_AUTH=true
 
 This hides the username/password fields on the login page and only shows the SSO button. The server also refuses password sign-in, the two-factor step and self-service signup, and Discord sign-in is turned off: the Discord button disappears, and a Discord login that was already in progress is refused before any account is created. Local authentication is only actually disabled while OIDC is enabled and fully configured (issuer URL, client ID, client secret and redirect URI all set). This safety check prevents you from being locked out if OIDC is misconfigured. The same setting is the **Disable local auth** toggle in **Settings → OIDC / SSO**.
 
-> **Important:** Ensure at least one OIDC user has admin access before enabling this, or you may lose the ability to manage PatchMon.
+> **Important:** Ensure at least one OIDC user has admin access before enabling this, or you may lose the ability to manage Patchhaven.
 
 > **Existing sessions are not ended.** Turning this on blocks new password sign-ins only. Anyone already signed in with a password stays signed in until their session ends: after `SESSION_INACTIVITY_TIMEOUT_MINUTES` of inactivity, or when the refresh token expires (7 days, or 30 days if they ticked "Remember me"). To force everyone through SSO straight away, deactivate and reactivate the affected users, or change their role and back, which revokes their sessions.
 
-#### Password Login When the SSO Provider Is Unreachable {#sso-provider-unreachable-password-login}
+<a id="sso-provider-unreachable-password-login"></a>
+
+#### Password Login When the SSO Provider Is Unreachable
 
 With local authentication disabled, an outage at your identity provider means nobody can sign in, because the SSO configuration is still complete. If you want your superadmins to keep a way in during an outage, turn on **Superadmin password login if SSO is down** in **Settings → OIDC / SSO**.
 
@@ -3157,7 +3153,7 @@ With local authentication disabled, an outage at your identity provider means no
 - The second factor is always asked for on this path, even on a device that was remembered earlier, and "Remember me" is ignored.
 - Self-service signup and Discord sign-in stay closed.
 
-**What counts as unreachable.** PatchMon fetches your provider's discovery document (`<issuer>/.well-known/openid-configuration`) with a 3 second timeout. The provider is treated as unreachable only if that request fails at the network level (DNS failure, connection refused, timeout, TLS error) or the provider answers with an HTTP 5xx error. Any other answer, including a 404 from a mistyped issuer URL, means the provider is up, and password login stays disabled. A provider that rejects a user, wrong credentials and a misconfigured client never count.
+**What counts as unreachable.** Patchhaven fetches your provider's discovery document (`<issuer>/.well-known/openid-configuration`) with a 3 second timeout. The provider is treated as unreachable only if that request fails at the network level (DNS failure, connection refused, timeout, TLS error) or the provider answers with an HTTP 5xx error. Any other answer, including a 404 from a mistyped issuer URL, means the provider is up, and password login stays disabled. A provider that rejects a user, wrong credentials and a misconfigured client never count.
 
 One failed check is not treated as an outage: it takes two failed checks in a row, about 5 seconds apart, so a single network blip does not open password login. A healthy result is cached for 30 seconds and an outage for 10, so a burst of sign-in attempts causes at most one request to your provider per window, and repeated logins cannot be used to probe it. After an outage, password login closes again within about 10 seconds of the provider coming back. Saving the OIDC settings clears the cached result. While the provider is unreachable, the login page shows the username and password fields again, with a notice that only superadmins with two-factor authentication can sign in.
 
@@ -3172,7 +3168,7 @@ Every sign-in completed this way is recorded:
 - a `sso_fallback_login` notification event, which you can route to an alert channel like any other event (see the admin guide).
 - a row in the `audit_logs` table with event `sso_fallback_login`. An account that gives the correct password but is refused by the fallback (not a superadmin, or a superadmin without two-factor authentication) is recorded there too, as a failed `sso_fallback_refused` row.
 
-> **Trade-off:** anyone who can make your identity provider unreachable from the PatchMon server, for example by disrupting DNS or the network path between them, can bring password login back for superadmin accounts. They would still need a superadmin's password and second factor. Only turn this on if that risk is acceptable for your deployment, and route the `sso_fallback_login` event to a channel someone watches.
+> **Trade-off:** anyone who can make your identity provider unreachable from the Patchhaven server, for example by disrupting DNS or the network path between them, can bring password login back for superadmin accounts. They would still need a superadmin's password and second factor. Only turn this on if that risk is acceptable for your deployment, and route the `sso_fallback_login` event to a channel someone watches.
 
 With the setting off, an outage still locks everyone out until the provider recovers. In that case use the database recovery step in [Re-enable Local Login When OIDC is Broken](#workaround-re-enable-local-login-when-oidc-is-broken).
 
@@ -3194,12 +3190,12 @@ OIDC_SCOPES=openid email profile groups
 OIDC_AUTO_CREATE_USERS=true
 OIDC_DEFAULT_ROLE=user
 OIDC_BUTTON_TEXT=Login with Authentik
-OIDC_ADMIN_GROUP=PatchMon Admins
-OIDC_USER_GROUP=PatchMon Users
+OIDC_ADMIN_GROUP=Patchhaven Admins
+OIDC_USER_GROUP=Patchhaven Users
 OIDC_SYNC_ROLES=true
 ```
 
-> **Reminder:** On the Authentik side, the provider's **Signing Key** (under **Advanced protocol settings**) must be set to a certificate. Leaving it empty makes Authentik sign ID tokens with `HS256`, which PatchMon rejects, and every login will fail with "Authentication failed".
+> **Reminder:** On the Authentik side, the provider's **Signing Key** (under **Advanced protocol settings**) must be set to a certificate. Leaving it empty makes Authentik sign ID tokens with `HS256`, which Patchhaven rejects, and every login will fail with "Authentication failed".
 
 #### Keycloak
 
@@ -3215,8 +3211,8 @@ OIDC_SCOPES=openid email profile groups
 OIDC_AUTO_CREATE_USERS=true
 OIDC_DEFAULT_ROLE=user
 OIDC_BUTTON_TEXT=Login with Keycloak
-OIDC_ADMIN_GROUP=PatchMon Admins
-OIDC_USER_GROUP=PatchMon Users
+OIDC_ADMIN_GROUP=Patchhaven Admins
+OIDC_USER_GROUP=Patchhaven Users
 OIDC_SYNC_ROLES=true
 ```
 
@@ -3234,15 +3230,15 @@ All four required variables must be set: `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `O
 
 **Logs show:** `oidc exchange failed` with `error: oidc: no email in UserInfo or id_token`, whilst the login page shows a generic "Authentication failed".
 
-Fixed in 2.1.3. Two separate defects produced the same message. ADFS sends single-valued claims as a JSON array (`"email": ["user@example.com"]`) in the ID token, and PatchMon only accepted a plain string. Separately, any provider whose UserInfo endpoint returns no email caused that empty value to hide a perfectly good email in the ID token. PatchMon now accepts the array form in the ID token and treats an empty value as missing, so it falls through correctly.
+Fixed in 2.1.3. Two separate defects produced the same message. ADFS sends single-valued claims as a JSON array (`"email": ["user@example.com"]`) in the ID token, and Patchhaven only accepted a plain string. Separately, any provider whose UserInfo endpoint returns no email caused that empty value to hide a perfectly good email in the ID token. Patchhaven now accepts the array form in the ID token and treats an empty value as missing, so it falls through correctly.
 
-If you are on 2.1.3 or later and still see this, your provider is genuinely not sending an email address. Check that the `email` scope is requested and that the claim is mapped on the provider side, then decode the ID token at [jwt.io](https://jwt.io) after a login attempt to confirm what arrives. PatchMon reads only the standard `email` claim; there is no claim mapping setting, and `upn` is not used as a substitute.
+If you are on 2.1.3 or later and still see this, your provider is genuinely not sending an email address. Check that the `email` scope is requested and that the claim is mapped on the provider side, then decode the ID token at [jwt.io](https://jwt.io) after a login attempt to confirm what arrives. Patchhaven reads only the standard `email` claim; there is no claim mapping setting, and `upn` is not used as a substitute.
 
-A related but distinct failure logs `oidc: fetch userinfo: oidc: failed to decode userinfo` instead. That means your provider returned an array (or another non-string type) for a field in its **UserInfo** response rather than in the ID token. That response is decoded before PatchMon sees it, so the array handling above does not apply. Have the provider return plain strings from `/userinfo`, or map the claim into the ID token instead.
+A related but distinct failure logs `oidc: fetch userinfo: oidc: failed to decode userinfo` instead. That means your provider returned an array (or another non-string type) for a field in its **UserInfo** response rather than in the ID token. That response is decoded before Patchhaven sees it, so the array handling above does not apply. Have the provider return plain strings from `/userinfo`, or map the claim into the ID token instead.
 
 #### No OIDC Lines in the Startup Logs
 
-On a healthy configuration, PatchMon 2.0.3 and later logs `OIDC SSO enabled; provider discovery is deferred to the first login attempt` at startup. It does **not** contact your identity provider at startup, so there are never any discovery or connection messages to look for.
+On a healthy configuration, Patchhaven 2.0.3 and later logs `OIDC SSO enabled; provider discovery is deferred to the first login attempt` at startup. It does **not** contact your identity provider at startup, so there are never any discovery or connection messages to look for.
 
 An empty `grep -i oidc` has four possible causes, and only the last one is a problem with your SSO configuration:
 
@@ -3257,7 +3253,7 @@ You may also see a second OIDC line warning that role sync cannot grant superadm
 
 #### SSO Button Not Appearing
 
-The button appears when all four required variables resolve to non-empty values (from environment variables, or from Settings in the web UI). Because PatchMon does not contact your IdP until someone actually logs in, an unreachable or misconfigured IdP does **not** hide the button. If the button is missing, the problem is in your configuration values rather than your IdP:
+The button appears when all four required variables resolve to non-empty values (from environment variables, or from Settings in the web UI). Because Patchhaven does not contact your IdP until someone actually logs in, an unreachable or misconfigured IdP does **not** hide the button. If the button is missing, the problem is in your configuration values rather than your IdP:
 
 - One of the four required variables is empty or misspelled. Check the startup logs for `missing required config` or `partially configured`
 - `OIDC_ENABLED` is not `true` and no OIDC settings have been saved in the web UI
@@ -3265,26 +3261,26 @@ The button appears when all four required variables resolve to non-empty values 
 
 #### "Authentication Failed" After Redirect
 
-This is the generic error for any failure during the token exchange, after your IdP has sent the user back to PatchMon. **Check the server logs for the line beginning `oidc exchange failed`, which contains the specific reason.** Common causes:
+This is the generic error for any failure during the token exchange, after your IdP has sent the user back to Patchhaven. **Check the server logs for the line beginning `oidc exchange failed`, which contains the specific reason.** Common causes:
 
-- **Your IdP is signing ID tokens with HS256.** The log contains `unexpected signature algorithm "HS256"`. PatchMon only accepts asymmetrically signed tokens. In Authentik, open the OAuth2/OIDC provider, expand **Advanced protocol settings**, and set **Signing Key** to a certificate such as `authentik Self-signed Certificate`. An empty Signing Key is what causes this
+- **Your IdP is signing ID tokens with HS256.** The log contains `unexpected signature algorithm "HS256"`. Patchhaven only accepts asymmetrically signed tokens. In Authentik, open the OAuth2/OIDC provider, expand **Advanced protocol settings**, and set **Signing Key** to a certificate such as `authentik Self-signed Certificate`. An empty Signing Key is what causes this
 - The **Redirect URI** in your IdP does not match `OIDC_REDIRECT_URI` exactly (including trailing slashes)
 - Cookies are being blocked (OIDC uses httpOnly cookies for session state)
-- Your IdP does not support PKCE (PatchMon uses the S256 code challenge)
-- **The log says `oidc: UserInfo response has no sub claim` or `UserInfo sub does not match id_token sub`.** OpenID Connect requires the IdP's UserInfo endpoint to return the same `sub` as the ID token. PatchMon has always refused a login where the two differ, and from 2.1.4 it also refuses one where the UserInfo `sub` is missing. Check the IdP's UserInfo mapping
+- Your IdP does not support PKCE (Patchhaven uses the S256 code challenge)
+- **The log says `oidc: UserInfo response has no sub claim` or `UserInfo sub does not match id_token sub`.** OpenID Connect requires the IdP's UserInfo endpoint to return the same `sub` as the ID token. Patchhaven has always refused a login where the two differ, and from 2.1.4 it also refuses one where the UserInfo `sub` is missing. Check the IdP's UserInfo mapping
 - **The log says `oidc: provider response exceeds size limit`.** A response from the IdP (discovery document, signing keys, token or UserInfo) was larger than 2 MiB. Usually an oversized groups claim or a proxy returning an error page in place of the IdP. Trim the claims the IdP sends
 
 #### "Unable to sign in with this account" After a Successful IdP Login
 
-You signed in at your IdP, it sent you back, and PatchMon refused you. The token exchange worked, so this is not the error above. **Check the server logs**, where one of these lines gives the reason:
+You signed in at your IdP, it sent you back, and Patchhaven refused you. The token exchange worked, so this is not the error above. **Check the server logs**, where one of these lines gives the reason:
 
 | Log line | Meaning | Fix |
 |----------|---------|-----|
-| `oidc login rejected: unverified email claim` | Your IdP sent neither `email_verified` nor `xms_edov`. From 2.1.0 PatchMon requires one of these when it has to identify you by email. Affects Authentik and Microsoft Entra ID out of the box | [The verified email requirement](#the-verified-email-requirement) |
+| `oidc login rejected: unverified email claim` | Your IdP sent neither `email_verified` nor `xms_edov`. From 2.1.0 Patchhaven requires one of these when it has to identify you by email. Affects Authentik and Microsoft Entra ID out of the box | [The verified email requirement](#the-verified-email-requirement) |
 | `oidc accepting unverified email: trust_unverified_email is enabled` | Not an error. Records that a login was allowed through with an unverified address because the opt-in is on | Expected if you enabled it deliberately. If not, turn it off in **Settings > OIDC** |
-| `oidc user not found and auto-create disabled` | No PatchMon account matches, and `OIDC_AUTO_CREATE_USERS` is off | Create the user in PatchMon first, or set `OIDC_AUTO_CREATE_USERS=true` |
-| `oidc login rejected: account is linked to a different issuer` | The account is linked to the same subject at a different identity provider (issuer). Expected after you point PatchMon at a new IdP | [Account linked to a different subject](#account-linked-to-a-different-subject) |
-| `oidc login rejected: account is linked to a different subject` | The PatchMon account with this email is already bound to another identity at the IdP. The line shows the incoming `sub` and the stored `linked_sub` | [Account linked to a different subject](#account-linked-to-a-different-subject) |
+| `oidc user not found and auto-create disabled` | No Patchhaven account matches, and `OIDC_AUTO_CREATE_USERS` is off | Create the user in Patchhaven first, or set `OIDC_AUTO_CREATE_USERS=true` |
+| `oidc login rejected: account is linked to a different issuer` | The account is linked to the same subject at a different identity provider (issuer). Expected after you point Patchhaven at a new IdP | [Account linked to a different subject](#account-linked-to-a-different-subject) |
+| `oidc login rejected: account is linked to a different subject` | The Patchhaven account with this email is already bound to another identity at the IdP. The line shows the incoming `sub` and the stored `linked_sub` | [Account linked to a different subject](#account-linked-to-a-different-subject) |
 
 A deactivated account is a different case and shows **"Account disabled"** rather than this message, logged as `oidc login inactive user`.
 
@@ -3292,16 +3288,16 @@ If your logs show nothing at all, raise `LOG_LEVEL` to `debug` and try again.
 
 #### Account Linked to a Different Subject
 
-The first time someone signs in with SSO, PatchMon stores the IdP's subject identifier (`sub`) and the issuer it came from against their account, and from then on recognises them by that pair. A subject identifier is only unique within one issuer, so the same `sub` from a different issuer is treated as a different person. If a later login arrives with the same verified email but a different `sub`, PatchMon refuses it rather than hand the account to a new identity. That is deliberate: an email address that has been reassigned at the IdP must not inherit someone else's PatchMon account.
+The first time someone signs in with SSO, Patchhaven stores the IdP's subject identifier (`sub`) and the issuer it came from against their account, and from then on recognises them by that pair. A subject identifier is only unique within one issuer, so the same `sub` from a different issuer is treated as a different person. If a later login arrives with the same verified email but a different `sub`, Patchhaven refuses it rather than hand the account to a new identity. That is deliberate: an email address that has been reassigned at the IdP must not inherit someone else's Patchhaven account.
 
 The `sub` changes, and this refusal appears, when:
 
 - The user was deleted and re-created at the IdP. PocketID, for example, uses its internal user ID as the `sub`, so a re-created user gets a new one
 - The IdP was reinstalled or restored without its user database
 - The account was first linked through a different IdP, and you have since switched provider. Releases before 2.1.0 let these logins through without checking, so the mismatch may predate your upgrade
-- You pointed PatchMon at a different IdP, or a different realm or application on the same IdP. From 2.1.4 every user already linked through the old issuer is refused until you unlink them, even if the new IdP sends the same `sub`. This is deliberate: otherwise whoever controls the new IdP could sign in as any linked user, including a superadmin
+- You pointed Patchhaven at a different IdP, or a different realm or application on the same IdP. From 2.1.4 every user already linked through the old issuer is refused until you unlink them, even if the new IdP sends the same `sub`. This is deliberate: otherwise whoever controls the new IdP could sign in as any linked user, including a superadmin
 
-Accounts linked before 2.1.4 recorded only the IdP's hostname. On each user's next successful login PatchMon checks the hostname against the current issuer and, if it matches, records the full issuer from then on.
+Accounts linked before 2.1.4 recorded only the IdP's hostname. On each user's next successful login Patchhaven checks the hostname against the current issuer and, if it matches, records the full issuer from then on.
 
 **Changing your IdP's own URL counts as a new issuer.** The issuer is the exact URL your IdP reports, so moving from `http` to `https`, changing the port or hostname, or upgrading Keycloak to a version without the `/auth` prefix refuses every linked user, even though it is the same IdP with the same users. In that case, rebind the links to the new URL rather than unlinking anyone. Find the stored value, then replace it (stock Docker Compose shown):
 
@@ -3317,11 +3313,11 @@ If the new identity is a different IdP, or the user was re-created, and you are 
 
 1. Sign in as an admin, go to **Settings > Users** and click **Edit** on the user
 2. Under **SSO identity**, click **Unlink SSO identity** and confirm
-3. Ask the user to sign in with SSO again. PatchMon links the account to the new identity, keeping its role and settings
+3. Ask the user to sign in with SSO again. Patchhaven links the account to the new identity, keeping its role and settings
 
 You can only unlink users whose role is strictly below yours (your role holds every permission theirs grants, and at least one more), and never your own account. A superadmin can unlink anyone except themselves. The rule is stricter than for other user changes because, where SSO is the only way to sign in, unlinking an account and changing its email address hands it to whoever owns the new address.
 
-The re-link normally requires the IdP to assert a verified email, as described in [The verified email requirement](#the-verified-email-requirement). **If you have turned on `OIDC_TRUST_UNVERIFIED_EMAIL`, that check is skipped:** an unlinked account goes to the first identity at your IdP that claims its email address, verified or not. Ask the user to sign in straight after you unlink, and check the server log shows them re-linked. While that setting is on, PatchMon refuses to unlink a superadmin; turn it off first.
+The re-link normally requires the IdP to assert a verified email, as described in [The verified email requirement](#the-verified-email-requirement). **If you have turned on `OIDC_TRUST_UNVERIFIED_EMAIL`, that check is skipped:** an unlinked account goes to the first identity at your IdP that claims its email address, verified or not. Ask the user to sign in straight after you unlink, and check the server log shows them re-linked. While that setting is on, Patchhaven refuses to unlink a superadmin; turn it off first.
 
 **If the locked-out account is the only superadmin**, and nobody can sign in to reach **Settings > Users**, clear the link from the database instead. With the stock Docker Compose stack:
 
@@ -3336,22 +3332,22 @@ Replace the address with the account's email, check that it reports `UPDATE 1`, 
 
 You get this immediately on clicking the SSO button, before your IdP's login page ever appears. The browser shows it as a bare JSON response rather than a styled error page, and the logs show `oidc auth url failed`.
 
-PatchMon fetches your IdP's discovery document (`.well-known/openid-configuration`) on the first login attempt rather than at startup, so problems reaching or validating that document surface at this point:
+Patchhaven fetches your IdP's discovery document (`.well-known/openid-configuration`) on the first login attempt rather than at startup, so problems reaching or validating that document surface at this point:
 
-- PatchMon cannot reach the IdP from inside the container (DNS, firewall, or network policy)
-- `OIDC_ISSUER_URL` is wrong. Use the issuer URL, not the discovery document URL. If you do paste the full URL ending in `/.well-known/openid-configuration`, PatchMon removes that suffix before discovery
+- Patchhaven cannot reach the IdP from inside the container (DNS, firewall, or network policy)
+- `OIDC_ISSUER_URL` is wrong. Use the issuer URL, not the discovery document URL. If you do paste the full URL ending in `/.well-known/openid-configuration`, Patchhaven removes that suffix before discovery
 - The issuer URL in the discovery document does not match `OIDC_ISSUER_URL`. For Authentik, the trailing slash matters
-- The IdP's TLS certificate is not trusted by the PatchMon container. The log ends in `x509: certificate signed by unknown authority`. See the next section
+- The IdP's TLS certificate is not trusted by the Patchhaven container. The log ends in `x509: certificate signed by unknown authority`. See the next section
 
 #### IdP Certificate Signed by an Internal CA
 
-If your identity provider's certificate is issued by a private or internal certificate authority, the PatchMon server does not trust it, and the first login attempt fails with `Failed to reach the OIDC provider`. The log line reads:
+If your identity provider's certificate is issued by a private or internal certificate authority, the Patchhaven server does not trust it, and the first login attempt fails with `Failed to reach the OIDC provider`. The log line reads:
 
 ```text
 oidc auth url failed ... tls: failed to verify certificate: x509: certificate signed by unknown authority
 ```
 
-PatchMon has no option to skip certificate verification for OIDC. Make the server trust your CA instead.
+Patchhaven has no option to skip certificate verification for OIDC. Make the server trust your CA instead.
 
 **Docker.** Mount your CA certificate (PEM format) into the `server` container and point `SSL_CERT_FILE` at it:
 
@@ -3364,11 +3360,11 @@ services:
       - ./internal-ca.pem:/etc/patchmon/internal-ca.pem:ro
 ```
 
-Then recreate the container with `docker compose up -d`. The server reads the file the first time it opens a TLS connection, so a restart is needed whenever you change it. If you have several CA certificates, either concatenate them into one PEM file or mount them into a directory and set `SSL_CERT_DIR` to that directory instead. The server runs as a non-root user (UID 65532), so the certificate file must be world-readable (`chmod 644 internal-ca.pem`). If it is not, PatchMon ignores it and logs the same `unknown authority` error.
+Then recreate the container with `docker compose up -d`. The server reads the file the first time it opens a TLS connection, so a restart is needed whenever you change it. If you have several CA certificates, either concatenate them into one PEM file or mount them into a directory and set `SSL_CERT_DIR` to that directory instead. The server runs as a non-root user (UID 65532), so the certificate file must be world-readable (`chmod 644 internal-ca.pem`). If it is not, Patchhaven ignores it and logs the same `unknown authority` error.
 
-On the stock PatchMon image the system CA bundle in `/etc/ssl/certs` is still loaded alongside your file, so public certificates (for example your notification destinations) keep working. Do **not** mount your CA over `/etc/ssl/certs/ca-certificates.crt`: that replaces the public bundle, and every outbound connection to a publicly signed service will then fail with the same `unknown authority` error.
+On the stock Patchhaven image the system CA bundle in `/etc/ssl/certs` is still loaded alongside your file, so public certificates (for example your notification destinations) keep working. Do **not** mount your CA over `/etc/ssl/certs/ca-certificates.crt`: that replaces the public bundle, and every outbound connection to a publicly signed service will then fail with the same `unknown authority` error.
 
-**Native or LXC installs.** Add the CA to the operating system's trust store (on Debian and Ubuntu, copy it to `/usr/local/share/ca-certificates/` with a `.crt` extension and run `update-ca-certificates`), then restart the PatchMon service.
+**Native or LXC installs.** Add the CA to the operating system's trust store (on Debian and Ubuntu, copy it to `/usr/local/share/ca-certificates/` with a `.crt` extension and run `update-ca-certificates`), then restart the Patchhaven service.
 
 #### "Session Expired" Error
 
@@ -3379,7 +3375,7 @@ The OIDC login state has a configurable window (default 600 seconds via `OIDC_SE
 - Check that the `groups` scope is included in `OIDC_SCOPES`
 - Verify your IdP is including groups in the ID token (not just the access token)
 - If the logs show `oidc no groups in token`, your IdP sent no groups at all. Configure it to include the groups claim. In Authentik this means adding a Scope Mapping that emits `groups`
-- Group matching is case-insensitive, so `patchmon admins` matches `PatchMon Admins`
+- Group matching is case-insensitive, so `patchmon admins` matches `Patchhaven Admins`
 
 #### OIDC Banners / Restrictions Appearing When They Shouldn't
 
@@ -3387,7 +3383,7 @@ If you see "OIDC Authentication Enabled" banners on the Users or Roles settings 
 
 #### "User Not Found" Error
 
-`OIDC_AUTO_CREATE_USERS` is `false` (the default) and no matching PatchMon account exists. Either set `OIDC_AUTO_CREATE_USERS=true` or create the user account manually in PatchMon first (the email must match).
+`OIDC_AUTO_CREATE_USERS` is `false` (the default) and no matching Patchhaven account exists. Either set `OIDC_AUTO_CREATE_USERS=true` or create the user account manually in Patchhaven first (the email must match).
 
 #### Debug Logging
 
@@ -3416,25 +3412,27 @@ journalctl -u <your-domain> -f | grep -i oidc
 - **Tokens are stored in httpOnly cookies**, not localStorage, to prevent XSS attacks
 - **Client secrets** should never be committed to version control
 - **Account linking** only occurs when the IdP reports the email as verified
-- **Role sync** can be disabled (`OIDC_SYNC_ROLES=false`, which is the default) if you prefer to manage roles manually in PatchMon after first login
+- **Role sync** can be disabled (`OIDC_SYNC_ROLES=false`, which is the default) if you prefer to manage roles manually in Patchhaven after first login
 
 ---
 
-## Chapter 7: Setting Up Azure Entra ID SSO {#setting-up-azure-entra-id-sso}
+<a id="setting-up-azure-entra-id-sso"></a>
 
-This is a step-by-step guide for configuring **Microsoft Azure Entra ID** (formerly Azure Active Directory) as the Single Sign-On provider for PatchMon using the **Settings UI**. No `.env` editing is required.
+## Chapter 7: Setting Up Azure Entra ID SSO
+
+This is a step-by-step guide for configuring **Microsoft Azure Entra ID** (formerly Azure Active Directory) as the Single Sign-On provider for Patchhaven using the **Settings UI**. No `.env` editing is required.
 
 
 ---
 
 ### What You'll End Up With
 
-- Users sign in to PatchMon with their Microsoft work account.
-- PatchMon accounts are created automatically on first login.
-- PatchMon roles (Super Admin / Admin / Host Manager / User / Readonly) are driven by Entra ID **security groups**.
+- Users sign in to Patchhaven with their Microsoft work account.
+- Patchhaven accounts are created automatically on first login.
+- Patchhaven roles (Super Admin / Admin / Host Manager / User / Readonly) are driven by Entra ID **security groups**.
 - Optionally, local username/password login is disabled, so SSO is the only way in.
 
-Everything is configured through **Settings → OIDC / SSO** in the PatchMon web interface.
+Everything is configured through **Settings → OIDC / SSO** in the Patchhaven web interface.
 
 ---
 
@@ -3444,14 +3442,14 @@ You'll need:
 
 | Item | Notes |
 |------|-------|
-| A running PatchMon instance | Reachable at a fixed URL, e.g. `https://patchmon.example.com` |
-| HTTPS on your PatchMon URL | Entra ID **will not** accept plain `http://` redirect URIs (except `http://localhost`) |
-| An existing admin account in PatchMon | So you can sign in and open Settings. If you don't have one, complete the normal setup wizard first |
+| A running Patchhaven instance | Reachable at a fixed URL, e.g. `https://patchmon.example.com` |
+| HTTPS on your Patchhaven URL | Entra ID **will not** accept plain `http://` redirect URIs (except `http://localhost`) |
+| An existing admin account in Patchhaven | So you can sign in and open Settings. If you don't have one, complete the normal setup wizard first |
 | Access to the Microsoft Entra admin center | `https://entra.microsoft.com`. You need **Application Administrator** or **Global Administrator** role on the tenant |
 
 Open two browser tabs side-by-side:
 
-- **Tab 1:** PatchMon → sign in as admin → **Settings → OIDC / SSO**
+- **Tab 1:** Patchhaven → sign in as admin → **Settings → OIDC / SSO**
 - **Tab 2:** [https://entra.microsoft.com](https://entra.microsoft.com)
 
 You will collect **six values** in Tab 2 and paste them into Tab 1:
@@ -3467,9 +3465,9 @@ You will collect **six values** in Tab 2 and paste them into Tab 1:
 
 ### Part A: Configure Entra ID (Tab 2)
 
-#### Step 1: Get the Callback URL from PatchMon First
+#### Step 1: Get the Callback URL from Patchhaven First
 
-Before you start in Entra, grab the callback URL PatchMon will use. You'll paste it into Entra.
+Before you start in Entra, grab the callback URL Patchhaven will use. You'll paste it into Entra.
 
 1. In Tab 1, go to **Settings → OIDC / SSO**.
 2. Scroll down to the **OAuth2 Configuration** section.
@@ -3479,7 +3477,7 @@ Before you start in Entra, grab the callback URL PatchMon will use. You'll paste
    ```
 4. Copy it. You'll need this in the next step.
 
-> **Note:** This field is read-only and is derived from the PatchMon server URL setting. If it looks wrong (e.g. `http://localhost:3000` when you're running in production), fix your **Server URL** in Settings → General first.
+> **Note:** This field is read-only and is derived from the Patchhaven server URL setting. If it looks wrong (e.g. `http://localhost:3000` when you're running in production), fix your **Server URL** in Settings → General first.
 
 ---
 
@@ -3488,7 +3486,7 @@ Before you start in Entra, grab the callback URL PatchMon will use. You'll paste
 1. In Tab 2, open **Identity → Applications → App registrations**.
 2. Click **+ New registration**.
 3. Fill in the form:
-   - **Name:** `PatchMon` (purely cosmetic, shown on the consent screen)
+   - **Name:** `Patchhaven` (purely cosmetic, shown on the consent screen)
    - **Supported account types:** choose **Accounts in this organizational directory only (Single tenant)** for most deployments. Only pick multi-tenant if you explicitly want users from other Entra tenants to sign in.
    - **Redirect URI:**
      - Platform: **Web**
@@ -3506,7 +3504,7 @@ You'll land on the app's **Overview** page. Copy these two values into a scratch
 
 1. In the left menu, open **Certificates & secrets**.
 2. Under **Client secrets**, click **+ New client secret**.
-3. Description: `PatchMon`. Expiry: pick a duration that fits your rotation policy (up to 24 months).
+3. Description: `Patchhaven`. Expiry: pick a duration that fits your rotation policy (up to 24 months).
 4. Click **Add**.
 5. **Copy the `Value` column immediately.** This is the only time Entra will show it.
 
@@ -3518,7 +3516,7 @@ Save this value in your scratch note as **Client Secret**.
 
 #### Step 4: Configure Token Claims (Add Groups)
 
-PatchMon maps Entra ID groups to PatchMon roles, so Entra must include group information in the ID token.
+Patchhaven maps Entra ID groups to Patchhaven roles, so Entra must include group information in the ID token.
 
 1. In the left menu, open **Token configuration**.
 2. Click **+ Add groups claim**.
@@ -3526,7 +3524,7 @@ PatchMon maps Entra ID groups to PatchMon roles, so Entra must include group inf
 4. Expand each of the three sections (**ID**, **Access**, **SAML**) and make sure **Group ID** is selected. This is the default. **Do not change it to sAMAccountName** for cloud-only Entra groups (sAMAccountName only works for groups synced from on-prem AD).
 5. Click **Add**.
 
-> **What PatchMon receives:** With this configuration, Entra ID sends groups as an array of GUIDs (the group Object IDs) in the `groups` claim of the ID token. You will paste those GUIDs (not group names) into PatchMon's Role Mapping table.
+> **What Patchhaven receives:** With this configuration, Entra ID sends groups as an array of GUIDs (the group Object IDs) in the `groups` claim of the ID token. You will paste those GUIDs (not group names) into Patchhaven's Role Mapping table.
 
 ##### Optional but recommended: add standard user claims
 
@@ -3549,7 +3547,7 @@ Entra doesn't always include every OIDC-standard claim by default.
 
 #### Step 6: Create Security Groups for Role Mapping
 
-Decide which PatchMon roles you'll use. At minimum you probably want **Admin** and **User**. You can add more later.
+Decide which Patchhaven roles you'll use. At minimum you probably want **Admin** and **User**. You can add more later.
 
 For **each** role:
 
@@ -3557,7 +3555,7 @@ For **each** role:
 2. Click **+ New group**.
 3. Fill in:
    - **Group type:** `Security`
-   - **Group name:** e.g. `PatchMon Admins` (the name is for humans; PatchMon matches on Object ID)
+   - **Group name:** e.g. `Patchhaven Admins` (the name is for humans; Patchhaven matches on Object ID)
    - **Membership type:** `Assigned` (simplest)
 4. Add the users who should hold that role as **Members**.
 5. Click **Create**.
@@ -3567,19 +3565,19 @@ Repeat for each role you want to use.
 
 #### Mapping table
 
-| PatchMon role | Entra group (example) | Where you'll paste the Object ID |
+| Patchhaven role | Entra group (example) | Where you'll paste the Object ID |
 |---------------|----------------------|----------------------------------|
-| Super Admin | `PatchMon SuperAdmins` | Role Mapping table → `superadmin` row |
-| Admin | `PatchMon Admins` | Role Mapping table → `admin` row |
-| Host Manager | `PatchMon Host Managers` | Role Mapping table → `host_manager` row |
-| User | `PatchMon Users` | Role Mapping table → `user` row |
-| Readonly | `PatchMon Readonly` | Role Mapping table → `readonly` row |
+| Super Admin | `Patchhaven SuperAdmins` | Role Mapping table → `superadmin` row |
+| Admin | `Patchhaven Admins` | Role Mapping table → `admin` row |
+| Host Manager | `Patchhaven Host Managers` | Role Mapping table → `host_manager` row |
+| User | `Patchhaven Users` | Role Mapping table → `user` row |
+| Readonly | `Patchhaven Readonly` | Role Mapping table → `readonly` row |
 
 > You only need to fill in the rows you use. Empty rows are ignored. Users who match none of the groups get the **Default (fallback)** role.
 
 ---
 
-### Part B: Configure PatchMon (Tab 1)
+### Part B: Configure Patchhaven (Tab 1)
 
 Go back to Tab 1: **Settings → OIDC / SSO**.
 
@@ -3587,21 +3585,21 @@ Go back to Tab 1: **Settings → OIDC / SSO**.
 
 Scroll to the **OAuth2 Configuration** panel and fill in the fields using the values from your scratch note:
 
-| Field in PatchMon | What to put in it |
+| Field in Patchhaven | What to put in it |
 |-------------------|-------------------|
 | **Issuer URL** | `https://login.microsoftonline.com/<TENANT_ID>/v2.0`. Replace `<TENANT_ID>` with the Directory (tenant) ID from Step 2. The `/v2.0` suffix is required. |
 | **Client ID** | The Application (client) ID from Step 2 |
 | **Client Secret** | Paste the client secret Value from Step 3, then click the **Save** button next to the field. The badge will change from "Not set" to "Set" |
 | **Callback URL** | Read-only, already populated. This is the URL you registered in Entra in Step 2 |
-| **Redirect URI (optional override)** | Leave empty. Only use this if your PatchMon is behind a reverse proxy that presents a different public URL |
-| **Scopes** | Change the default `openid email profile groups` to **`openid email profile User.Read`**: remove the trailing `groups` and add `User.Read`. Entra rejects `groups` as an unknown scope. `User.Read` is required if you want PatchMon to fetch the user's Entra profile photo |
+| **Redirect URI (optional override)** | Leave empty. Only use this if your Patchhaven is behind a reverse proxy that presents a different public URL |
+| **Scopes** | Change the default `openid email profile groups` to **`openid email profile User.Read`**: remove the trailing `groups` and add `User.Read`. Entra rejects `groups` as an unknown scope. `User.Read` is required if you want Patchhaven to fetch the user's Entra profile photo |
 | **Button Text** | `Sign in with Microsoft` (or anything you like) |
 
 Click **Apply** at the bottom of the panel. You should see a toast saying **"OIDC settings saved"**.
 
 > **Why no `groups` scope for Entra?** Other IdPs (Authentik, Keycloak) use a `groups` scope to request group claims. Entra does not. It uses the app's **Token configuration** instead (which you configured in Step 4). Including `groups` in the Scopes field will cause Entra to reject the authorisation request with an "invalid scope" error.
 >
-> **Why add `User.Read`?** PatchMon uses `User.Read` to call Microsoft Graph and fetch the signed-in user's profile photo. Without it, SSO still works, but Entra profile pictures cannot be imported.
+> **Why add `User.Read`?** Patchhaven uses `User.Read` to call Microsoft Graph and fetch the signed-in user's profile photo. Without it, SSO still works, but Entra profile pictures cannot be imported.
 
 ---
 
@@ -3613,9 +3611,9 @@ At the top of the OIDC / SSO page there's a **Configuration** panel with five to
 |--------|-------------|-----|
 | **Enable OIDC / SSO** | **Leave OFF for now.** You'll turn it on in Step 10 after everything else is set | Flipping it on too early will expose a broken SSO button on the login page |
 | **Enforce HTTPS** | **ON** | Entra will not work over plain HTTP anyway |
-| **Sync roles from IdP** | **ON** | Required if you want Entra security groups to drive PatchMon roles |
+| **Sync roles from IdP** | **ON** | Required if you want Entra security groups to drive Patchhaven roles |
 | **Disable local auth** | **OFF** (for now) | Leave this off until you've confirmed SSO works. You can enable it later |
-| **Auto-create users** | **ON** | Creates PatchMon accounts automatically on first login so you don't have to pre-provision users |
+| **Auto-create users** | **ON** | Creates Patchhaven accounts automatically on first login so you don't have to pre-provision users |
 
 No Save button is needed for the toggles at the top (except **Enable OIDC / SSO**, which saves immediately). The other four are applied when you click **Apply** in the OAuth2 Configuration panel.
 
@@ -3624,17 +3622,17 @@ No Save button is needed for the toggles at the top (except **Enable OIDC / SSO*
 #### Step 9: Fill in the Role Mapping Table
 
 1. Scroll to **Role Mapping** and click the header to expand it.
-2. You'll see a table with a **Default (fallback)** row and one row per PatchMon role.
+2. You'll see a table with a **Default (fallback)** row and one row per Patchhaven role.
 3. For each role you created an Entra group for, paste the group's **Object ID** (from Step 6) into the **OIDC Mapped Role (IdP Group Name)** column.
 
-| PatchMon Role | Paste here |
+| Patchhaven Role | Paste here |
 |---------------|------------|
 | Default (fallback) | Leave as `user`, or change to `readonly` if you want unmatched users to have no write access |
-| superadmin | Entra Object ID of `PatchMon SuperAdmins` (or leave blank if you don't want anyone promoted to superadmin via SSO) |
-| admin | Entra Object ID of `PatchMon Admins` |
-| host manager | Entra Object ID of `PatchMon Host Managers` |
-| user | Entra Object ID of `PatchMon Users` |
-| readonly | Entra Object ID of `PatchMon Readonly` |
+| superadmin | Entra Object ID of `Patchhaven SuperAdmins` (or leave blank if you don't want anyone promoted to superadmin via SSO) |
+| admin | Entra Object ID of `Patchhaven Admins` |
+| host manager | Entra Object ID of `Patchhaven Host Managers` |
+| user | Entra Object ID of `Patchhaven Users` |
+| readonly | Entra Object ID of `Patchhaven Readonly` |
 
 4. Scroll back up to the **OAuth2 Configuration** panel and click **Apply** to save the role mapping. (The role mapping fields are saved together with the OAuth2 fields by the Apply button.)
 
@@ -3647,17 +3645,17 @@ No Save button is needed for the toggles at the top (except **Enable OIDC / SSO*
 #### Step 10: Turn On OIDC and Test
 
 1. At the top of the page, flip **Enable OIDC / SSO** to **ON**. It saves immediately.
-2. Open PatchMon in a **private/incognito browser window** (so you're not using your existing session).
+2. Open Patchhaven in a **private/incognito browser window** (so you're not using your existing session).
 3. You should see a **Sign in with Microsoft** button on the login page (or whatever text you set).
 4. Click it. You'll be redirected to `login.microsoftonline.com`.
-5. Sign in with an Entra account that's a member of one of your PatchMon groups.
+5. Sign in with an Entra account that's a member of one of your Patchhaven groups.
 6. You'll be redirected back and logged in.
 
 **First-login behaviour:**
 
-- A PatchMon account is created automatically. The username comes from `preferred_username` (only the part before any `@`), or from the email prefix if that claim is not sent (e.g. `alice@contoso.com` becomes `alice`).
+- A Patchhaven account is created automatically. The username comes from `preferred_username` (only the part before any `@`), or from the email prefix if that claim is not sent (e.g. `alice@contoso.com` becomes `alice`).
 - The role is determined by group membership; if no group matches, the **Default (fallback)** role is used.
-- If **PatchMon has no user accounts yet**, the very first OIDC user is automatically promoted to **Super Admin** regardless of groups, so you cannot lock yourself out.
+- If **Patchhaven has no user accounts yet**, the very first OIDC user is automatically promoted to **Super Admin** regardless of groups, so you cannot lock yourself out.
 
 ---
 
@@ -3673,7 +3671,7 @@ The login page will now only show the **Sign in with Microsoft** button. Local u
 
 The server enforces this too: password sign-in, the two-factor step and self-service signup are refused with `403 Local authentication is disabled. Please use SSO.`
 
-> **Safety:** PatchMon only enforces this flag while OIDC is **also** enabled and fully configured (issuer URL, client ID, client secret and redirect URI all set). If any of those is missing, or the stored client secret cannot be decrypted, password login comes back automatically. An outage at your identity provider does **not** re-enable password login, because the configuration is still complete, unless you also turn on **Superadmin password login if SSO is down** (see [Password Login When the SSO Provider Is Unreachable](#sso-provider-unreachable-password-login)). If an outage locks you out, see [Re-enable Local Login When OIDC is Broken](#workaround-re-enable-local-login-when-oidc-is-broken).
+> **Safety:** Patchhaven only enforces this flag while OIDC is **also** enabled and fully configured (issuer URL, client ID, client secret and redirect URI all set). If any of those is missing, or the stored client secret cannot be decrypted, password login comes back automatically. An outage at your identity provider does **not** re-enable password login, because the configuration is still complete, unless you also turn on **Superadmin password login if SSO is down** (see [Password Login When the SSO Provider Is Unreachable](#sso-provider-unreachable-password-login)). If an outage locks you out, see [Re-enable Local Login When OIDC is Broken](#workaround-re-enable-local-login-when-oidc-is-broken).
 
 ---
 
@@ -3685,7 +3683,7 @@ You'll see this if OIDC environment variables were set in `.env` before the UI w
 
 #### The "Sign in with Microsoft" button doesn't appear on the login page
 
-The button shows when OIDC is enabled and all four required values are present. PatchMon does not contact Entra until someone actually clicks the button, so an egress firewall blocking `login.microsoftonline.com` will **not** hide it. Most common causes:
+The button shows when OIDC is enabled and all four required values are present. Patchhaven does not contact Entra until someone actually clicks the button, so an egress firewall blocking `login.microsoftonline.com` will **not** hide it. Most common causes:
 
 - **Client Secret is empty or wrong:** the label will say "Not set". Re-enter it and click **Save** next to the secret field.
 - **Issuer URL, Client ID or Redirect URI is empty.** Any one of the four being blank disables SSO.
@@ -3704,14 +3702,14 @@ journalctl -u <your-service-name> | grep -i oidc
 
 #### `AADSTS50011: Reply URL does not match`
 
-The redirect URI in Entra does not match the callback URL PatchMon is sending. Go to the Entra app's **Authentication** page and verify:
+The redirect URI in Entra does not match the callback URL Patchhaven is sending. Go to the Entra app's **Authentication** page and verify:
 
 - Protocol is `https://`
-- Host and port exactly match PatchMon's public URL
+- Host and port exactly match Patchhaven's public URL
 - Path is `/api/v1/auth/oidc/callback` with **no** trailing slash
 - There are no hidden whitespace characters (paste into a plain editor to check)
 
-If you're behind a reverse proxy and PatchMon is generating the wrong callback URL, fix the **Server URL** in **Settings → General** first. Do not use the "Redirect URI (optional override)" field unless you really know the proxy is presenting a different public URL.
+If you're behind a reverse proxy and Patchhaven is generating the wrong callback URL, fix the **Server URL** in **Settings → General** first. Do not use the "Redirect URI (optional override)" field unless you really know the proxy is presenting a different public URL.
 
 #### `AADSTS70011: The provided value for scope ... is not valid`
 
@@ -3735,7 +3733,7 @@ The secret is wrong, was rotated, or has expired. Create a new one in Entra (**C
 
 1. Make sure **Sync roles from IdP** toggle is ON.
 2. Confirm you pasted the Entra group **Object ID (GUID)**, not the display name, into the Role Mapping table.
-3. Check the server logs. PatchMon logs which groups it received:
+3. Check the server logs. Patchhaven logs which groups it received:
 
    ```bash
    docker compose logs patchmon-server | grep -i "oidc groups"
@@ -3748,13 +3746,13 @@ The secret is wrong, was rotated, or has expired. Create a new one in Entra (**C
 1. Make sure the **Scopes** field includes `User.Read`.
 2. Confirm the Entra app has **Microsoft Graph → Delegated permission → User.Read** and that **admin consent** was granted.
 3. Check whether the user actually has a profile photo set in Microsoft 365 / Entra.
-4. Sign out and sign back in after changing scopes or permissions so PatchMon gets a fresh access token.
+4. Sign out and sign back in after changing scopes or permissions so Patchhaven gets a fresh access token.
 
 #### "Too many groups": user belongs to more than 200 groups
 
-If a user is a member of 200+ groups in Entra, the token switches to a `_claim_names` overage indicator and omits the `groups` array. PatchMon does not currently follow the overage pointer.
+If a user is a member of 200+ groups in Entra, the token switches to a `_claim_names` overage indicator and omits the `groups` array. Patchhaven does not currently follow the overage pointer.
 
-**Workaround:** In Entra's **Token configuration → Edit groups claim**, select **Groups assigned to the application**. This limits the claim to groups explicitly assigned to the PatchMon app, which almost always keeps the total well under 200.
+**Workaround:** In Entra's **Token configuration → Edit groups claim**, select **Groups assigned to the application**. This limits the claim to groups explicitly assigned to the Patchhaven app, which almost always keeps the total well under 200.
 
 #### "Session Expired" after clicking the SSO button
 
@@ -3764,24 +3762,26 @@ The state cookie has a 10-minute TTL by default. If users take too long on the M
 
 ### Quick Reference: Where Each Value Comes From
 
-| PatchMon UI field | Where to find it in Entra |
+| Patchhaven UI field | Where to find it in Entra |
 |-------------------|---------------------------|
 | **Issuer URL** | `https://login.microsoftonline.com/<Directory (tenant) ID>/v2.0`. Tenant ID is on the Entra app's **Overview** page |
 | **Client ID** | Entra app **Overview** → **Application (client) ID** |
 | **Client Secret** | Entra app → **Certificates & secrets** → client secret **Value** (shown once, at creation time) |
-| **Callback URL** | Already filled in by PatchMon. Copy it **to** Entra, not from it |
+| **Callback URL** | Already filled in by Patchhaven. Copy it **to** Entra, not from it |
 | **Scopes** | `openid email profile User.Read` (no `groups`) |
 | **Role Mapping → each row** | Entra → **Groups → All groups → <group> → Overview → Object ID** |
 
 ---
 
-## Chapter 8: Installing the PatchMon Agent {#installing-the-patchmon-agent}
+<a id="installing-the-patchmon-agent"></a>
+
+## Chapter 8: Installing the Patchhaven Agent
 
 ### Overview
 
-The PatchMon agent is enrolled through the web UI's **Add Host** wizard. The wizard provisions a host record in the database, issues a one-time bootstrap token, and builds a ready-to-paste one-liner. Running that command on the target host downloads the platform-specific agent binary over an authenticated HTTPS channel, writes config and credentials, registers a system service, and opens a persistent WebSocket connection back to the server.
+The Patchhaven agent is enrolled through the web UI's **Add Host** wizard. The wizard provisions a host record in the database, issues a one-time bootstrap token, and builds a ready-to-paste one-liner. Running that command on the target host downloads the platform-specific agent binary over an authenticated HTTPS channel, writes config and credentials, registers a system service, and opens a persistent WebSocket connection back to the server.
 
-This page covers the UI-driven install flow end to end. For everything that happens after the first check-in (CLI commands, service management, logs, updates), see [Managing the PatchMon Agent](#managing-the-patchmon-agent). For bulk enrolment on container hosts, see Proxmox LXC Auto-Enrollment Guide. To deploy the Windows agent to devices managed by Microsoft Intune, see the Intune chapter of the **API & Integrations Guide**.
+This page covers the UI-driven install flow end to end. For everything that happens after the first check-in (CLI commands, service management, logs, updates), see [Managing the Patchhaven Agent](#managing-the-patchmon-agent). For bulk enrolment on container hosts, see Proxmox LXC Auto-Enrollment Guide. To deploy the Windows agent to devices managed by Microsoft Intune, see the Intune chapter of the **API & Integrations Guide**.
 
 #### How it Works
 
@@ -3795,8 +3795,8 @@ This page covers the UI-driven install flow end to end. For everything that happ
 
 Before you enrol a host, make sure:
 
-- You can log into PatchMon as a user with the `can_manage_hosts` permission (admin, superadmin, or a custom role with that permission).
-- The target host can reach the PatchMon server over HTTPS (TCP/443 or whatever port your reverse proxy exposes).
+- You can log into Patchhaven as a user with the `can_manage_hosts` permission (admin, superadmin, or a custom role with that permission).
+- The target host can reach the Patchhaven server over HTTPS (TCP/443 or whatever port your reverse proxy exposes).
 - The target host's clock is correct. The installer checks this and will warn (or abort interactively) if the system time looks wrong. TLS and signed tokens will both fail silently if the clock drifts more than a few minutes.
 - On Linux / FreeBSD you have `root` access (or `sudo`). On Windows you have an elevated PowerShell (Run as Administrator).
 
@@ -3838,7 +3838,7 @@ Fill in the form:
 | **Docker integration** | No | Enables Docker container/volume/image reporting. Can be toggled later from the host detail page. |
 | **Compliance integration** | No | Enables the OpenSCAP compliance scanner. Can be toggled later. |
 
-Click **Next**. The UI calls `POST /api/v1/hosts` to create the host record and receives a plaintext `api_id` and `api_key` back. These are only rendered into the copy-paste command on the next step. They are **never stored or shown again** in the UI. If you lose the command before running it, regenerate credentials from the host detail page (see [Managing the PatchMon Agent](#managing-the-patchmon-agent)).
+Click **Next**. The UI calls `POST /api/v1/hosts` to create the host record and receives a plaintext `api_id` and `api_key` back. These are only rendered into the copy-paste command on the next step. They are **never stored or shown again** in the UI. If you lose the command before running it, regenerate credentials from the host detail page (see [Managing the Patchhaven Agent](#managing-the-patchmon-agent)).
 
 #### Step 4: Copy the Install Command
 
@@ -3874,7 +3874,7 @@ On the Windows step, two optional tick-boxes are shown:
 
 | Option | When to use |
 |--------|-------------|
-| **Self-signed certificate (SSL bypass)** | Your PatchMon server uses a private/internal CA that Windows does not trust. The emitted command turns off certificate checks for the installation, and the installed agent gets `skip_ssl_verify: true`. |
+| **Self-signed certificate (SSL bypass)** | Your Patchhaven server uses a private/internal CA that Windows does not trust. The emitted command turns off certificate checks for the installation, and the installed agent gets `skip_ssl_verify: true`. |
 | **Use curl instead of Invoke-WebRequest** | Some hardened / older Windows hosts fail with `Invoke-WebRequest` due to TLS 1.0/1.1 negotiation or chunked-transfer issues. Ticking this box uses `curl.exe` (shipped with Windows 10 1803+ and Server 2019+) instead. |
 
 If your server is using a commercially signed TLS certificate (Let's Encrypt, commercial CA), leave both unticked.
@@ -3944,7 +3944,7 @@ If you close the wizard before reaching **Done**, the enrolment still completes 
 | `/usr/local/etc/rc.d/patchmon_agent` *(FreeBSD)* | | FreeBSD rc.d script |
 | | Windows Service `PatchMonAgent` | Service Control Manager entry |
 
-From PatchMon 2.1.4 the generated `config.yml` also records the host's identity. The install command carries the ID of the host record you created, and the installer writes it as `host_id`. The installer's connectivity check (`patchmon-agent ping`) then stamps `config_version` before the service is started, so a fresh install has both keys from the start. See [`host_id`](#host_id) and [`config_version`](#config_version).
+From Patchhaven 2.1.4 the generated `config.yml` also records the host's identity. The install command carries the ID of the host record you created, and the installer writes it as `host_id`. The installer's connectivity check (`patchmon-agent ping`) then stamps `config_version` before the service is started, so a fresh install has both keys from the start. See [`host_id`](#host_id) and [`config_version`](#config_version).
 
 For the full reference of every `config.yml` parameter, see [Agent Configuration Reference (config.yml)](#agent-config-yml-reference).
 
@@ -3976,22 +3976,22 @@ Symptoms: `curl: (60) SSL certificate problem` on Linux, or `Could not establish
   - RHEL/Rocky/Fedora: copy the CA into `/etc/pki/ca-trust/source/anchors/` and run `update-ca-trust`.
   - Alpine: `apk add ca-certificates`, then copy and `update-ca-certificates`.
   - Windows: import the CA into **Local Computer → Trusted Root Certification Authorities** via `certlm.msc`.
-- **Quick bypass (lab only)**: in the PatchMon web UI, go to **Settings → Server → Ignore SSL self-signed** and toggle it on. The server will then serve install scripts with `curl -sSk` and inject `skip_ssl_verify: true` into the generated `config.yml`. **Self-signed certificate (SSL bypass)** on Step 3 of the wizard does the same for a single host.
+- **Quick bypass (lab only)**: in the Patchhaven web UI, go to **Settings → Server → Ignore SSL self-signed** and toggle it on. The server will then serve install scripts with `curl -sSk` and inject `skip_ssl_verify: true` into the generated `config.yml`. **Self-signed certificate (SSL bypass)** on Step 3 of the wizard does the same for a single host.
 
 > Do not use `skip_ssl_verify` in production. It disables TLS verification entirely and exposes the agent to man-in-the-middle attacks. See the [Agent Configuration Reference](#agent-config-yml-reference) for more on `skip_ssl_verify`.
 
 #### 3. "CORS error" in the browser, or the install script reports a rejected URL
 
-The wizard itself calls `/api/v1/hosts/install` and `/api/v1/ws/status/{apiId}` from your browser. If either fails with a CORS error, your server's `CORS_ORIGIN` env var does not match the URL you are accessing PatchMon with.
+The wizard itself calls `/api/v1/hosts/install` and `/api/v1/ws/status/{apiId}` from your browser. If either fails with a CORS error, your server's `CORS_ORIGIN` env var does not match the URL you are accessing Patchhaven with.
 
 The install script and agent are checked the same way, so a Server URL whose hostname is not in `CORS_ORIGIN` is rejected. The install script then stops with:
 
 ```
-ERROR: The PatchMon server rejected the URL this host used (host_mismatch). The hostname in Settings > Server URL must be listed in CORS_ORIGIN.
+ERROR: The Patchhaven server rejected the URL this host used (host_mismatch). The hostname in Settings > Server URL must be listed in CORS_ORIGIN.
 Server response: {"code":"host_mismatch","error":"Host not allowed. ..."}
 ```
 
-The code is `cors_mismatch` instead when PatchMon sits behind a reverse proxy. On Windows the same message is shown by the PowerShell installer. Either change **Settings → Server URL** to a URL whose hostname is already in `CORS_ORIGIN`, or add that URL to `CORS_ORIGIN`. The web UI warns you when the two do not match.
+The code is `cors_mismatch` instead when Patchhaven sits behind a reverse proxy. On Windows the same message is shown by the PowerShell installer. Either change **Settings → Server URL** to a URL whose hostname is already in `CORS_ORIGIN`, or add that URL to `CORS_ORIGIN`. The web UI warns you when the two do not match.
 
 Fix: set `CORS_ORIGIN` in the server `.env` to the **exact origin** (protocol + host + port) the browser uses. For example:
 
@@ -3999,7 +3999,7 @@ Fix: set `CORS_ORIGIN` in the server `.env` to the **exact origin** (protocol + 
 CORS_ORIGIN=https://patchmon.example.com
 ```
 
-If users reach PatchMon from more than one URL (e.g. an external domain and an internal LAN address), comma-separate the values:
+If users reach Patchhaven from more than one URL (e.g. an external domain and an internal LAN address), comma-separate the values:
 
 ```
 CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan
@@ -4018,7 +4018,7 @@ nc -vz patchmon.example.com 443
 timeout 5 bash -c "</dev/tcp/patchmon.example.com/443" && echo "open" || echo "blocked"
 ```
 
-If blocked, allowlist outbound TCP/443 to your PatchMon server on the egress firewall.
+If blocked, allowlist outbound TCP/443 to your Patchhaven server on the egress firewall.
 
 #### 5. Bootstrap token expired
 
@@ -4060,7 +4060,7 @@ sudo systemctl status patchmon-agent        # or: rc-service patchmon-agent stat
 sudo journalctl -u patchmon-agent -n 50     # or: tail -n 50 /etc/patchmon/logs/patchmon-agent.log
 ```
 
-For the detailed checks, see [Managing the PatchMon Agent: Common Troubleshooting](#common-troubleshooting) and [Agent Troubleshooting](#agent-troubleshooting).
+For the detailed checks, see [Managing the Patchhaven Agent: Common Troubleshooting](#common-troubleshooting) and [Agent Troubleshooting](#agent-troubleshooting).
 
 #### 8. Reverse proxy drops the WebSocket
 
@@ -4083,23 +4083,25 @@ sudo rm -f /etc/patchmon/config.yml /etc/patchmon/credentials.yml
 
 Or regenerate credentials from the UI first (this rotates the API key, and the next installer run will pick up the new one).
 
-A reinstall with the install command from the host's own page writes that host's `host_id` again, so the host keeps its record in PatchMon. Do not run one host's install command on a different machine: both machines would report as the same host.
+A reinstall with the install command from the host's own page writes that host's `host_id` again, so the host keeps its record in Patchhaven. Do not run one host's install command on a different machine: both machines would report as the same host.
 
 ### Next Steps
 
-- [Managing the PatchMon Agent](#managing-the-patchmon-agent): CLI commands, service control, logs, updates, removal.
+- [Managing the Patchhaven Agent](#managing-the-patchmon-agent): CLI commands, service control, logs, updates, removal.
 - [Agent Configuration Reference (config.yml)](#agent-config-yml-reference): every config parameter, with defaults.
 - Proxmox LXC Auto-Enrollment Guide: bulk-enrol containers via the auto-enrolment token API.
-- [Uninstalling the PatchMon Agent](#uninstalling-the-patchmon-agent): remove the agent from a host.
+- [Uninstalling the Patchhaven Agent](#uninstalling-the-patchmon-agent): remove the agent from a host.
 - [Agent Troubleshooting](#agent-troubleshooting): quick decision tree for common symptoms.
 
 ---
 
-## Chapter 9: Managing the PatchMon Agent {#managing-the-patchmon-agent}
+<a id="managing-the-patchmon-agent"></a>
+
+## Chapter 9: Managing the Patchhaven Agent
 
 ### Overview
 
-The PatchMon agent is a compiled Go binary (`patchmon-agent`) that runs as a persistent service on monitored hosts. It maintains a WebSocket connection to the PatchMon server for real-time communication, sends periodic package and system reports, collects integration data (Docker, compliance), and supports remote commands such as SSH proxy sessions.
+The Patchhaven agent is a compiled Go binary (`patchmon-agent`) that runs as a persistent service on monitored hosts. It maintains a WebSocket connection to the Patchhaven server for real-time communication, sends periodic package and system reports, collects integration data (Docker, compliance), and supports remote commands such as SSH proxy sessions.
 
 This guide covers everything you need to manage the agent after installation: CLI commands, service management, log access, troubleshooting, updates, and removal.
 
@@ -4196,7 +4198,7 @@ sudo patchmon-agent serve
 This is the primary operating mode. It is what the systemd/OpenRC service unit executes. When started, it:
 
 1. Loads configuration and credentials from `/etc/patchmon/`
-2. Sends a startup ping to the PatchMon server
+2. Sends a startup ping to the Patchhaven server
 3. Establishes a persistent WebSocket connection (real-time commands)
 4. Sends an initial system report in the background
 5. Starts periodic reporting on the configured interval (default: 60 minutes)
@@ -4226,7 +4228,7 @@ sudo systemctl start patchmon-agent
 sudo patchmon-agent report
 ```
 
-Collects system information, installed packages, repository data, hardware info, network details, and integration data (Docker containers, compliance scans), then sends everything to the PatchMon server.
+Collects system information, installed packages, repository data, hardware info, network details, and integration data (Docker containers, compliance scans), then sends everything to the Patchhaven server.
 
 After sending the report, the agent also:
 - Checks for available agent updates and applies them if auto-update is enabled
@@ -4277,7 +4279,7 @@ sudo patchmon-agent ping
 ```
 
 Tests two things:
-1. **Network connectivity**: can the agent reach the PatchMon server?
+1. **Network connectivity**: can the agent reach the Patchhaven server?
 2. **API credentials**: are the `api_id` and `api_key` valid?
 
 **Success output:**
@@ -4316,7 +4318,7 @@ Displays a comprehensive diagnostic report covering:
 **Example output:**
 
 ```
-PatchMon Agent Diagnostics v1.5.0
+Patchhaven Agent Diagnostics v1.5.0
 
 System Information:
   OS: ubuntu 22.04
@@ -4429,9 +4431,9 @@ sudo patchmon-agent config set-api \
 sudo patchmon-agent config sync-host-id
 ```
 
-Asks the PatchMon server which host the current credentials belong to and writes that host ID to `config.yml` as `host_id`, replacing any different value already there. It prints the old and new values, or `host_id is already <id>` when nothing changed.
+Asks the Patchhaven server which host the current credentials belong to and writes that host ID to `config.yml` as `host_id`, replacing any different value already there. It prints the old and new values, or `host_id is already <id>` when nothing changed.
 
-The agent never replaces a non-empty `host_id` on its own. Use this command to resolve a [Host ID mismatch](#host-id-mismatch) once you have confirmed the credentials on this machine are the right ones. It needs a PatchMon 2.1.4 or later server; an older server does not return a host ID, and the command exits with an error without changing anything.
+The agent never replaces a non-empty `host_id` on its own. Use this command to resolve a [Host ID mismatch](#host-id-mismatch) once you have confirmed the credentials on this machine are the right ones. It needs a Patchhaven 2.1.4 or later server; an older server does not return a host ID, and the command exits with an error without changing anything.
 
 ---
 
@@ -4441,7 +4443,7 @@ The agent never replaces a non-empty `host_id` on its own. Use this command to r
 sudo patchmon-agent check-version
 ```
 
-Queries the PatchMon server to see if a newer agent version is available.
+Queries the Patchhaven server to see if a newer agent version is available.
 
 **Output when up to date:**
 
@@ -4477,7 +4479,7 @@ To update manually, run: patchmon-agent update-agent
 sudo patchmon-agent update-agent
 ```
 
-Downloads the latest agent binary from the PatchMon server and performs an in-place update. The process:
+Downloads the latest agent binary from the Patchhaven server and performs an in-place update. The process:
 
 1. Checks for recent updates (prevents update loops within 5 minutes)
 2. Queries the server for the latest version
@@ -4547,7 +4549,7 @@ This does not require root access.
 
 ### Service Management
 
-The PatchMon agent runs as a system service managed by **systemd** (most Linux distributions) or **OpenRC** (Alpine Linux). In environments where neither is available, a **crontab** fallback is used.
+The Patchhaven agent runs as a system service managed by **systemd** (most Linux distributions) or **OpenRC** (Alpine Linux). In environments where neither is available, a **crontab** fallback is used.
 
 #### Systemd (Ubuntu, Debian, CentOS, RHEL, Rocky, Alma, Fedora, etc.)
 
@@ -4563,7 +4565,7 @@ The installer creates this unit file automatically:
 
 ```ini
 [Unit]
-Description=PatchMon Agent Service
+Description=Patchhaven Agent Service
 After=network.target
 Wants=network.target
 
@@ -4665,7 +4667,7 @@ sudo journalctl -u patchmon-agent --no-pager > /tmp/patchmon-logs.txt
 #!/sbin/openrc-run
 
 name="patchmon-agent"
-description="PatchMon Agent Service"
+description="Patchhaven Agent Service"
 command="/usr/local/bin/patchmon-agent"
 command_args="serve"
 command_user="root"
@@ -4734,7 +4736,7 @@ The agent is also started immediately in the background during installation.
 ##### Managing the Crontab Fallback
 
 ```bash
-# Check for PatchMon crontab entries
+# Check for Patchhaven crontab entries
 crontab -l | grep patchmon
 
 # Stop the agent manually
@@ -4760,7 +4762,7 @@ Windows has no service file equivalent to systemd. The service is stored in the 
 | Property | Value |
 |---|---|
 | Service name | `PatchMonAgent` |
-| Display name | PatchMon Agent |
+| Display name | Patchhaven Agent |
 | Binary path | `"C:\Program Files\PatchMon\patchmon-agent.exe" serve` |
 | Startup type | Automatic |
 | Account | `LocalSystem` (default) |
@@ -4814,7 +4816,7 @@ patchmon-agent config show
 
 ##### Troubleshooting on Windows
 
-- **Service won't start.** Check the latest application-log entries: `Get-WinEvent -LogName Application -MaxEvents 20 | Where-Object ProviderName -like '*PatchMon*'`. Common causes: missing `credentials.yml`, stale `skip_ssl_verify` setting after a server cert change, firewall blocking outbound 443/WSS.
+- **Service won't start.** Check the latest application-log entries: `Get-WinEvent -LogName Application -MaxEvents 20 | Where-Object ProviderName -like '*Patchhaven*'`. Common causes: missing `credentials.yml`, stale `skip_ssl_verify` setting after a server cert change, firewall blocking outbound 443/WSS.
 - **ARM64 device showing x64 in `Get-ComputerInfo`.** If you ran an older (pre-2.0.0) installer the amd64 binary may be installed and running under x64 emulation. Re-run the latest install script; it detects `PROCESSOR_ARCHITEW6432=ARM64` and swaps in the native `patchmon-agent-windows-arm64.exe`.
 - **SmartScreen / Defender blocking the `.exe`.** The binary is unsigned as of v2.0.0, so real-time protection can quarantine it or hold it open while it scans. Use `Unblock-File 'C:\Program Files\PatchMon\patchmon-agent.exe'` or authorise it via Windows Security → Virus & threat protection → Allowed threats. Code-signing is planned for a future release.
 - **Install fails with `Program 'patchmon-agent.exe' failed to run: Access is denied`.** Same cause as the bullet above, hit during installation rather than afterwards. Since v2.1.1 the installer clears the download marker itself, waits up to 10 seconds for a scanner to release the freshly written binary, and then prints the recovery steps rather than a bare PowerShell stack. If it still fails, work through them in order:
@@ -4838,7 +4840,7 @@ patchmon-agent config show
   Restart-Service PatchMonAgent
   ```
 - **Install stops after `Installing agent to ...` with `An object at the specified path C:\Users\XXXXX~1.XXX does not exist`.** Windows PowerShell 5.1 cannot delete a file through an 8.3 short `TEMP` path when the profile folder name contains a dot, such as `C:\Users\j.smith`. The current installer uses the long form of `TEMP`. With an older installer, set `$env:TEMP` and `$env:TMP` to the long path (`(Get-Item $env:TEMP).FullName`) in the same session, then re-run it.
-- **TLS errors against the PatchMon server.** Windows 10 pre-1903 defaults to TLS 1.0/1.1; the installer explicitly enables TLS 1.2 at the session level. For older hosts, update the .NET Framework or set the registry keys documented by Microsoft in the `SchUseStrongCrypto` KB article.
+- **TLS errors against the Patchhaven server.** Windows 10 pre-1903 defaults to TLS 1.0/1.1; the installer explicitly enables TLS 1.2 at the session level. For older hosts, update the .NET Framework or set the registry keys documented by Microsoft in the `SchUseStrongCrypto` KB article.
 
 ### Viewing Logs
 
@@ -4923,7 +4925,7 @@ Logs use structured text format with timestamps:
 2026-02-12T10:30:00 level=info msg="Detecting operating system..."
 2026-02-12T10:30:00 level=info msg="Detected OS" osType=ubuntu osVersion=22.04
 2026-02-12T10:30:01 level=info msg="Found packages" count=247
-2026-02-12T10:30:02 level=info msg="Sending report to PatchMon server..."
+2026-02-12T10:30:02 level=info msg="Sending report to Patchhaven server..."
 2026-02-12T10:30:03 level=info msg="Report sent successfully"
 2026-02-12T10:30:03 level=info msg="Processed packages" count=247
 2026-02-12T10:30:08 level=info msg="Agent is up to date" version=1.5.0
@@ -5070,7 +5072,7 @@ The agent checks for updates in two ways:
 2. **Server-initiated**: the server can push an `update_agent` command via WebSocket
 
 When an update is detected:
-1. The new binary is downloaded from the PatchMon server
+1. The new binary is downloaded from the Patchhaven server
 2. SHA-256 hash is verified against the server-provided hash (mandatory)
 3. The current binary is backed up (last 3 backups are kept)
 4. The new binary replaces the old one atomically
@@ -5131,7 +5133,7 @@ The agent automatically removes backups beyond the most recent 3.
 
 ### Agent Removal
 
-There are two methods to remove the PatchMon agent from a host.
+There are two methods to remove the Patchhaven agent from a host.
 
 #### Method 1: Server-Provided Removal Script (Recommended)
 
@@ -5251,11 +5253,11 @@ Get-Service -Name PatchMonAgent -ErrorAction SilentlyContinue   # should return 
 Test-Path 'C:\Program Files\PatchMon'                           # should be False
 ```
 
-> **Important:** Removing the agent from the host does **not** remove the host entry from PatchMon. To fully decommission a host, also delete it from the PatchMon web UI (Hosts page).
+> **Important:** Removing the agent from the host does **not** remove the host entry from Patchhaven. To fully decommission a host, also delete it from the Patchhaven web UI (Hosts page).
 
 ### Common Troubleshooting
 
-#### Agent Shows "Pending" in PatchMon
+#### Agent Shows "Pending" in Patchhaven
 
 The host was created but the agent has not yet sent its first report.
 
@@ -5273,7 +5275,7 @@ sudo patchmon-agent config show
 sudo patchmon-agent report
 ```
 
-#### Agent's WS Pill is Red in PatchMon
+#### Agent's WS Pill is Red in Patchhaven
 
 The agent's WebSocket connection is down and has been disconnected for longer than the `host_down` threshold (default 30 seconds). Note: this pill alone does **not** mean the host is offline — check the **Reporting** pill too. If Reporting is green, the host is alive and pushing reports, but the real-time control channel is unavailable.
 
@@ -5434,9 +5436,9 @@ The installer detects the OS architecture via `PROCESSOR_ARCHITECTURE` / `PROCES
 The Windows agent reports installed applications (read from the Windows registry and enriched with update availability from winget) and Windows Updates (via the Windows Update Agent). From agent 2.1.4 it also installs them: Windows Updates through the Windows Update Agent, and applications through winget by their exact winget Id. Applications that winget does not recognise are reported but shown as not patchable. Chocolatey packages are not collected. Day-to-day use, including what Patch all includes and how restarts are handled, is covered under *Windows patching* in the Patching Overview chapter of the Admin Guide.
 
 - **Agent version.** The server refuses Windows patch runs for hosts on an agent older than 2.1.4. Upgrade the agent before patching Windows hosts.
-- **WSUS.** A host configured for WSUS needs no extra configuration. Windows Update only offers WSUS-approved updates, so PatchMon installs only those, and the host must be able to reach its WSUS server.
+- **WSUS.** A host configured for WSUS needs no extra configuration. Windows Update only offers WSUS-approved updates, so Patchhaven installs only those, and the host must be able to reach its WSUS server.
 - **winget and the Visual C++ runtime.** winget is part of Microsoft's App Installer package, which Windows Server 2025 includes as standard. Hosts without it (often Windows Server 2019 and 2022, Server Core and LTSC) can patch Windows Updates but not applications. `winget.exe` needs the Visual C++ runtime, which Windows does not supply to it when it runs as Local System. The agent points winget at the Microsoft VCLibs framework package that App Installer already installs, so you do not need to install the Visual C++ Redistributable for patching to work.
-- **Restarts.** PatchMon never restarts a Windows host. Runs that need a restart flag the host as needing a reboot.
+- **Restarts.** Patchhaven never restarts a Windows host. Runs that need a restart flag the host as needing a reboot.
 
 #### Supported Operating Systems: FreeBSD
 
@@ -5468,18 +5470,20 @@ The agent is lightweight:
 
 ---
 
-## Chapter 10: Uninstalling the PatchMon Agent {#uninstalling-the-patchmon-agent}
+<a id="uninstalling-the-patchmon-agent"></a>
+
+## Chapter 10: Uninstalling the Patchhaven Agent
 
 ### Overview
 
-There are two sides to decommissioning a host in PatchMon:
+There are two sides to decommissioning a host in Patchhaven:
 
 1. **Remove the agent from the host**: stops the service, deletes the binary, config, credentials, logs, and service unit.
-2. **Remove the host record from the PatchMon server**: deletes the row in the database, its API credentials, historical reports, and any group memberships.
+2. **Remove the host record from the Patchhaven server**: deletes the row in the database, its API credentials, historical reports, and any group memberships.
 
 You almost always want to do both. This page covers the script-driven removal, the manual fallback for each platform, and how to clean up the UI side.
 
-The agent binary does **not** have a built-in `uninstall` subcommand. Removal is driven by a server-generated shell script (Linux/FreeBSD) or PowerShell script (Windows). The `Agent Removal` section in [Managing the PatchMon Agent](#agent-removal) contains the same commands in a more compact reference form: this page is the detailed walkthrough with manual fallbacks for when the script-driven approach is not viable.
+The agent binary does **not** have a built-in `uninstall` subcommand. Removal is driven by a server-generated shell script (Linux/FreeBSD) or PowerShell script (Windows). The `Agent Removal` section in [Managing the Patchhaven Agent](#agent-removal) contains the same commands in a more compact reference form: this page is the detailed walkthrough with manual fallbacks for when the script-driven approach is not viable.
 
 #### What Gets Removed
 
@@ -5535,7 +5539,7 @@ curl -s https://patchmon.example.com/api/v1/hosts/remove | sudo SILENT=1 sh
 curl -s https://patchmon.example.com/api/v1/hosts/remove | sudo REMOVE_BACKUPS=1 SILENT=1 sh
 ```
 
-> If your PatchMon server uses a self-signed certificate and the target host does not trust it, the server automatically serves the script with `-sk` (insecure) baked in when `Settings → Server → Ignore SSL self-signed` is enabled. If it is not, add `-k` to the initial `curl` yourself: `curl -sk https://patchmon.example.com/api/v1/hosts/remove | sudo sh`.
+> If your Patchhaven server uses a self-signed certificate and the target host does not trust it, the server automatically serves the script with `-sk` (insecure) baked in when `Settings → Server → Ignore SSL self-signed` is enabled. If it is not, add `-k` to the initial `curl` yourself: `curl -sk https://patchmon.example.com/api/v1/hosts/remove | sudo sh`.
 
 #### Windows (elevated PowerShell)
 
@@ -5570,7 +5574,7 @@ By default the Windows script removes the service and the binary but **keeps** c
 
 Use the manual steps when:
 
-- The PatchMon server is unreachable and you cannot pull the removal script.
+- The Patchhaven server is unreachable and you cannot pull the removal script.
 - You are removing a legacy / corrupted install where the script is failing.
 - You want to script removal yourself with a configuration management tool.
 
@@ -5693,9 +5697,9 @@ Test-Path 'C:\Program Files\PatchMon'                           # should be Fals
 Test-Path 'C:\ProgramData\PatchMon'                             # should be False
 ```
 
-### Step 3: Delete the Host Record from PatchMon
+### Step 3: Delete the Host Record from Patchhaven
 
-Removing the agent from the host does **not** delete the host record in PatchMon's database. The host will show as offline / stale. To fully decommission:
+Removing the agent from the host does **not** delete the host record in Patchhaven's database. The host will show as offline / stale. To fully decommission:
 
 1. Log in as a user with `can_manage_hosts`.
 2. Navigate to **Hosts**.
@@ -5761,18 +5765,20 @@ The WebSocket status can take up to ~60 seconds to reflect the disconnect. If yo
 
 ### See Also
 
-- [Managing the PatchMon Agent](#managing-the-patchmon-agent): especially the "Agent Removal" section for a condensed reference.
-- [Installing the PatchMon Agent](#installing-the-patchmon-agent): how to re-enrol a host after removal.
+- [Managing the Patchhaven Agent](#managing-the-patchmon-agent): especially the "Agent Removal" section for a condensed reference.
+- [Installing the Patchhaven Agent](#installing-the-patchmon-agent): how to re-enrol a host after removal.
 - [Agent Configuration Reference (config.yml)](#agent-config-yml-reference): what's in the config files that get deleted.
 - [Agent Troubleshooting](#agent-troubleshooting): quick decision tree for agent-side problems.
 
 ---
 
-## Chapter 11: Agent config.yml Reference {#agent-config-yml-reference}
+<a id="agent-config-yml-reference"></a>
+
+## Chapter 11: Agent config.yml Reference
 
 ### Overview
 
-The PatchMon agent is configured through a YAML file. On Linux the default path is `/etc/patchmon/config.yml`. On Windows it is `C:\ProgramData\PatchMon\config.yml`. This file controls how the agent communicates with the PatchMon server, where logs are stored, which integrations are active, and other runtime behaviour. A separate credentials file stores the host's API authentication details (`/etc/patchmon/credentials.yml` on Linux, `C:\ProgramData\PatchMon\credentials.yml` on Windows).
+The Patchhaven agent is configured through a YAML file. On Linux the default path is `/etc/patchmon/config.yml`. On Windows it is `C:\ProgramData\PatchMon\config.yml`. This file controls how the agent communicates with the Patchhaven server, where logs are stored, which integrations are active, and other runtime behaviour. A separate credentials file stores the host's API authentication details (`/etc/patchmon/credentials.yml` on Linux, `C:\ProgramData\PatchMon\credentials.yml` on Windows).
 
 On Linux, these files are owned by root and set to `600` permissions (read/write by owner only) to protect sensitive information.
 
@@ -5807,11 +5813,11 @@ To recover, repair the file, or run `patchmon-agent config set-api <API_ID> <API
 Below is a complete `config.yml` with all available parameters, their defaults, and descriptions:
 
 ```yaml
-# PatchMon Agent Configuration
+# Patchhaven Agent Configuration
 # Location: /etc/patchmon/config.yml
 
 # ─── Server Connection ───────────────────────────────────────────────
-# The URL of the PatchMon server this agent reports to.
+# The URL of the Patchhaven server this agent reports to.
 # Required. Must start with http:// or https://
 patchmon_server: "https://patchmon.example.com"
 
@@ -5820,7 +5826,7 @@ patchmon_server: "https://patchmon.example.com"
 api_version: "v1"
 
 # ─── Host Identity (agent 2.1.4 and later) ───────────────────────────
-# ID of this host's record in PatchMon. Written by the installer, or
+# ID of this host's record in Patchhaven. Written by the installer, or
 # learned from the server on the first successful ping. Do not copy it
 # to another machine.
 host_id: "3b0c2f7e-6a1d-4c55-9a0e-2f1f7d9e8c41"
@@ -5867,7 +5873,7 @@ report_offset: 0
 
 # ─── Integrations ────────────────────────────────────────────────────
 # Integration toggles control optional agent features.
-# Most integrations can be toggled from the PatchMon UI and the server
+# Most integrations can be toggled from the Patchhaven UI and the server
 # will push the change to the agent via WebSocket. The agent then
 # updates config.yml and restarts the relevant service.
 #
@@ -5875,18 +5881,18 @@ report_offset: 0
 # patch-scripts-enabled CANNOT be pushed from the server. They must be set manually in this file (see below).
 integrations:
   # Docker integration: monitors containers, images, volumes, networks.
-  # Can be toggled from the PatchMon UI (Settings → Integrations).
+  # Can be toggled from the Patchhaven UI (Settings → Integrations).
   # Default: false
   docker: false
 
   # Compliance integration: OpenSCAP and Docker Bench security scanning.
   #   enabled: false | "on-demand" | true
   #     false       - Disabled. No scans run.
-  #     "on-demand"  - Scans only run when triggered from the PatchMon UI.
+  #     "on-demand"  - Scans only run when triggered from the Patchhaven UI.
   #     true        - Enabled with automatic scheduled scans every report cycle.
   #   openscap_enabled: enable/disable OpenSCAP scanning (default: true)
   #   docker_bench_enabled: enable/disable Docker Bench scanning (default: false)
-  # Can be toggled from the PatchMon UI.
+  # Can be toggled from the Patchhaven UI.
   compliance:
     enabled: "on-demand"
     openscap_enabled: true
@@ -5907,13 +5913,13 @@ integrations:
   # Default: false
   rdp-proxy-enabled: false
 
-  # PowerShell: allows PatchMon users to run PowerShell on this Windows host.
+  # PowerShell: allows Patchhaven users to run PowerShell on this Windows host.
   #     SECURITY: Scripts run as SYSTEM. Requires manual configuration.
   #     Cannot be pushed from the server. No effect on Linux and FreeBSD.
   # Default: false
   powershell-enabled: false
 
-  # Patch scripts: allows PatchMon users to run scripts on this host before and
+  # Patch scripts: allows Patchhaven users to run scripts on this host before and
   # after it is patched.
   #     SECURITY: Scripts run as root or SYSTEM. Requires manual configuration.
   #     Cannot be pushed from the server.
@@ -5955,7 +5961,7 @@ apt:
 | **Default** | None (required) |
 | **Example** | `https://patchmon.example.com` |
 
-The full URL of the PatchMon server. Must include the protocol (`http://` or `https://`). Do not include a trailing slash or path.
+The full URL of the Patchhaven server. Must include the protocol (`http://` or `https://`). Do not include a trailing slash or path.
 
 #### `api_version`
 
@@ -5965,7 +5971,7 @@ The full URL of the PatchMon server. Must include the protocol (`http://` or `ht
 | **Required** | No |
 | **Default** | `v1` |
 
-The API version string appended to API calls. Leave as `v1` unless directed otherwise by PatchMon documentation or release notes.
+The API version string appended to API calls. Leave as `v1` unless directed otherwise by Patchhaven documentation or release notes.
 
 #### `credentials_file`
 
@@ -6016,7 +6022,7 @@ Controls the verbosity of agent logging. Use `debug` for troubleshooting: it inc
 | **Required** | No |
 | **Default** | `false` |
 
-When `true`, the agent skips TLS certificate verification when connecting to the PatchMon server. Use this only for internal or testing environments with self-signed certificates. **Not recommended for production.**
+When `true`, the agent skips TLS certificate verification when connecting to the Patchhaven server. Use this only for internal or testing environments with self-signed certificates. **Not recommended for production.**
 
 #### `update_interval`
 
@@ -6026,7 +6032,7 @@ When `true`, the agent skips TLS certificate verification when connecting to the
 | **Required** | No |
 | **Default** | `60` |
 
-How frequently the agent sends a full system report (installed packages, updates, etc.) to the server. This value is **synced from the server**: if you change the global or per-host reporting interval in the PatchMon UI, the agent will update this value in `config.yml` automatically on its next startup or when it receives a settings update via WebSocket.
+How frequently the agent sends a full system report (installed packages, updates, etc.) to the server. This value is **synced from the server**: if you change the global or per-host reporting interval in the Patchhaven UI, the agent will update this value in `config.yml` automatically on its next startup or when it receives a settings update via WebSocket.
 
 If the value is `0` or negative, the agent falls back to the default of 60 minutes.
 
@@ -6052,11 +6058,11 @@ A stagger offset calculated from the host's `api_id` and the current `update_int
 | **Written by** | Installer, or the agent (learned from the server) |
 | **Example** | `3b0c2f7e-6a1d-4c55-9a0e-2f1f7d9e8c41` |
 
-The ID of this host's record in PatchMon, the same ID that appears in the host's URL in the web UI. Added in agent 2.1.4.
+The ID of this host's record in Patchhaven, the same ID that appears in the host's URL in the web UI. Added in agent 2.1.4.
 
 - **Installer**: the install command from a host's page writes that host's ID.
 - **Agent**: when `host_id` is empty, the agent records the ID the server returns on its next successful ping or report. Agents upgraded from an earlier release fill it in this way on their first start.
-- **Never overwritten automatically**: if `config.yml` already holds a different value, the agent keeps it, logs a warning once per run, and keeps reporting it, so PatchMon flags the host with a **Host ID mismatch**. Credentials still decide which host the data belongs to. To replace the value, run [`config sync-host-id`](#config-sync-host-id-adopt-the-servers-host-id) or `config set-api` with `--host-id`, or reinstall the agent.
+- **Never overwritten automatically**: if `config.yml` already holds a different value, the agent keeps it, logs a warning once per run, and keeps reporting it, so Patchhaven flags the host with a **Host ID mismatch**. Credentials still decide which host the data belongs to. To replace the value, run [`config sync-host-id`](#config-sync-host-id-adopt-the-servers-host-id) or `config set-api` with `--host-id`, or reinstall the agent.
 
 Enrolment scripts read `host_id` when they are run again on a machine whose agent is broken, so they can repair the existing host instead of creating a second one. See the Auto-Enrollment chapter of the API and integrations guide.
 
@@ -6112,7 +6118,7 @@ Controls OpenSCAP and Docker Bench security compliance scanning.
 | Value | Behaviour |
 |-------|-----------|
 | `false` | Compliance scanning is fully disabled. No scans run. |
-| `"on-demand"` | Scans only run when manually triggered from the PatchMon UI. Tools are installed but no automatic scheduled scans occur. |
+| `"on-demand"` | Scans only run when manually triggered from the Patchhaven UI. Tools are installed but no automatic scheduled scans occur. |
 | `true` | Fully enabled. Scans run automatically on every report cycle in addition to being available on-demand. |
 
 When first enabled, the agent automatically installs the required compliance tools (OpenSCAP, SSG content packages, Docker Bench image if Docker is also enabled).
@@ -6125,21 +6131,21 @@ When first enabled, the agent automatically installs the required compliance too
 | **Default** | `false` |
 | **Server-pushable** | No (manual edit required) |
 
-Enables browser-based SSH terminal sessions proxied through the PatchMon agent. When a user opens the SSH terminal in the PatchMon UI, the server sends the SSH connection request to the agent via WebSocket, and the agent establishes a local SSH connection on behalf of the user.
+Enables browser-based SSH terminal sessions proxied through the Patchhaven agent. When a user opens the SSH terminal in the Patchhaven UI, the server sends the SSH connection request to the agent via WebSocket, and the agent establishes a local SSH connection on behalf of the user.
 
 ##### Why SSH Proxy Requires Manual Configuration
 
-**This is a deliberate security design decision.** Enabling SSH proxy allows remote shell access to the host through the PatchMon agent. Unlike Docker or compliance integrations, this has direct security implications:
+**This is a deliberate security design decision.** Enabling SSH proxy allows remote shell access to the host through the Patchhaven agent. Unlike Docker or compliance integrations, this has direct security implications:
 
 - It opens an SSH connection path through the agent.
-- It could be exploited if a PatchMon server or user account were compromised.
+- It could be exploited if a Patchhaven server or user account were compromised.
 - The host administrator should make an informed, deliberate choice to enable it.
 
-For these reasons, `ssh-proxy-enabled` **cannot be toggled from the PatchMon UI or pushed from the server**. If the server attempts to initiate an SSH proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
+For these reasons, `ssh-proxy-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. If the server attempts to initiate an SSH proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
 
 ##### How to Enable SSH Proxy
 
-1. SSH into the host where the PatchMon agent is installed.
+1. SSH into the host where the Patchhaven agent is installed.
 2. Open the config file:
 
 ```bash
@@ -6168,7 +6174,7 @@ sudo systemctl restart patchmon-agent.service
 sudo rc-service patchmon-agent restart
 ```
 
-5. The SSH terminal feature is now available for this host in the PatchMon UI.
+5. The SSH terminal feature is now available for this host in the Patchhaven UI.
 
 ##### How to Disable SSH Proxy
 
@@ -6182,29 +6188,29 @@ Set `ssh-proxy-enabled` back to `false` in `config.yml` and restart the agent se
 | **Default** | `false` |
 | **Server-pushable** | No (manual edit required) |
 
-Enables browser-based RDP (Remote Desktop Protocol) sessions proxied through the PatchMon agent. When a user opens the RDP tab for a Windows host in the PatchMon UI, the server sends the RDP connection request to the agent via WebSocket, and the agent establishes a local RDP connection (default: `localhost:3389`) on behalf of the user via `guacd` (Apache Guacamole) running on the PatchMon server.
+Enables browser-based RDP (Remote Desktop Protocol) sessions proxied through the Patchhaven agent. When a user opens the RDP tab for a Windows host in the Patchhaven UI, the server sends the RDP connection request to the agent via WebSocket, and the agent establishes a local RDP connection (default: `localhost:3389`) on behalf of the user via `guacd` (Apache Guacamole) running on the Patchhaven server.
 
 ##### Why RDP Proxy Requires Manual Configuration
 
-**Same security rationale as SSH proxy.** Enabling RDP proxy allows remote desktop access to the host through the PatchMon agent. This requires a deliberate decision by the host administrator:
+**Same security rationale as SSH proxy.** Enabling RDP proxy allows remote desktop access to the host through the Patchhaven agent. This requires a deliberate decision by the host administrator:
 
 - It opens an RDP connection path through the agent to port 3389.
-- It could be exploited if a PatchMon server or user account were compromised.
-- The Windows host must have RDP enabled and `guacd` must be available on the PatchMon server.
+- It could be exploited if a Patchhaven server or user account were compromised.
+- The Windows host must have RDP enabled and `guacd` must be available on the Patchhaven server.
 
-For these reasons, `rdp-proxy-enabled` **cannot be toggled from the PatchMon UI or pushed from the server**. If the server attempts to initiate an RDP proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
+For these reasons, `rdp-proxy-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. If the server attempts to initiate an RDP proxy session while this is disabled, the agent rejects the request and returns an error message explaining how to enable it.
 
 ##### Prerequisites
 
-- The PatchMon **server** must have `guacd` available (the default Docker Compose stack includes `guacamole/guacd:1.6.0` as a sidecar). If your Docker install predates 2.1.4, apply the [guacd compose change](#upgrading-to-2-1-4-guacd) first.
+- The Patchhaven **server** must have `guacd` available (the default Docker Compose stack includes `guacamole/guacd:1.6.0` as a sidecar). If your Docker install predates 2.1.4, apply the [guacd compose change](#upgrading-to-2-1-4-guacd) first.
 - The **Windows host** must have Remote Desktop enabled.
-- The PatchMon agent must be installed on the Windows host.
-- PatchMon only needs RDP listening on `localhost:3389` on the Windows host. You do not need to expose RDP publicly.
-- If the browser reaches the host but the session still fails, retry with explicit Windows credentials first. The PatchMon UI distinguishes port-unreachable, auth, security-negotiation, and generic post-connect setup failures when guacd provides an explicit upstream message.
+- The Patchhaven agent must be installed on the Windows host.
+- Patchhaven only needs RDP listening on `localhost:3389` on the Windows host. You do not need to expose RDP publicly.
+- If the browser reaches the host but the session still fails, retry with explicit Windows credentials first. The Patchhaven UI distinguishes port-unreachable, auth, security-negotiation, and generic post-connect setup failures when guacd provides an explicit upstream message.
 
 ##### How to Enable RDP Proxy
 
-1. Connect to the host where the PatchMon agent is installed.
+1. Connect to the host where the Patchhaven agent is installed.
 2. Open the config file on the host:
 
 ```powershell
@@ -6235,7 +6241,7 @@ sudo systemctl restart patchmon-agent.service
 Restart-Service -Name PatchMonAgent
 ```
 
-5. The RDP tab is now available for this host in the PatchMon UI.
+5. The RDP tab is now available for this host in the Patchhaven UI.
 
 ##### How to Disable RDP Proxy
 
@@ -6250,9 +6256,9 @@ Set `rdp-proxy-enabled` back to `false` in `config.yml` and restart the agent se
 | **Server-pushable** | No (manual edit required) |
 | **Platform** | Windows only |
 
-Allows PatchMon users whose role has `can_run_scripts` to run PowerShell commands and scripts on this host from its **Remote Actions** tab. Scripts run as SYSTEM.
+Allows Patchhaven users whose role has `can_run_scripts` to run PowerShell commands and scripts on this host from its **Remote Actions** tab. Scripts run as SYSTEM.
 
-Whoever can use this controls the host completely, so a compromised PatchMon server or user account must not be able to turn it on. For that reason `powershell-enabled` **cannot be toggled from the PatchMon UI or pushed from the server**. While it is off, the agent refuses every script and says how to enable it.
+Whoever can use this controls the host completely, so a compromised Patchhaven server or user account must not be able to turn it on. For that reason `powershell-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. While it is off, the agent refuses every script and says how to enable it.
 
 Rebooting the host and uninstalling Windows updates do not depend on this switch.
 
@@ -6288,9 +6294,9 @@ To disable it again, set the value back to `false` and restart the agent.
 | **Server-pushable** | No (manual edit required) |
 | **Platform** | Linux, FreeBSD, Windows |
 
-Allows PatchMon users whose role has `can_run_scripts` to have scripts run on this host before and after it is patched, for example a backup and a check of its services. Scripts run as root, on Windows as SYSTEM.
+Allows Patchhaven users whose role has `can_run_scripts` to have scripts run on this host before and after it is patched, for example a backup and a check of its services. Scripts run as root, on Windows as SYSTEM.
 
-Whoever can use this controls the host completely, so `patch-scripts-enabled` **cannot be toggled from the PatchMon UI or pushed from the server**. While it is off, a patch run with scripts fails and installs nothing. Patch runs without scripts do not depend on this switch. It is separate from `powershell-enabled`: neither switch turns on the other.
+Whoever can use this controls the host completely, so `patch-scripts-enabled` **cannot be toggled from the Patchhaven UI or pushed from the server**. While it is off, a patch run with scripts fails and installs nothing. Patch runs without scripts do not depend on this switch. It is separate from `powershell-enabled`: neither switch turns on the other.
 
 ##### How to Enable Patch Scripts
 
@@ -6321,9 +6327,11 @@ Restart-Service -Name PatchMonAgent
 
 To disable it again, set the value back to `false` and restart the agent.
 
-### Docker Image Update Check (`docker_update_check`) {#docker-image-update-check-docker_update_check}
+<a id="docker-image-update-check-docker_update_check"></a>
 
-Controls the Docker image update check. The check asks each image's registry which image its tag points at now and compares that with the image on the host, so PatchMon can show **Update available**, **Up to date** and the other statuses described in the Admin Guide (Docker Inventory Tour, Image Update Checks). It only requests the image digest: it never pulls an image, and the requests do not count towards Docker Hub pull rate limits. It does not look for newer version tags.
+### Docker Image Update Check (`docker_update_check`)
+
+Controls the Docker image update check. The check asks each image's registry which image its tag points at now and compares that with the image on the host, so Patchhaven can show **Update available**, **Up to date** and the other statuses described in the Admin Guide (Docker Inventory Tour, Image Update Checks). It only requests the image digest: it never pulls an image, and the requests do not count towards Docker Hub pull rate limits. It does not look for newer version tags.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
@@ -6334,7 +6342,7 @@ These settings are **not server-pushable**: edit `config.yml` and restart the ag
 
 #### Network access
 
-The check runs from the host, not from the PatchMon server. Each host needs outbound HTTPS (TCP/443, or the registry's own port) to the registries its images come from, and to their login (token) service. For Docker Hub that is `registry-1.docker.io` and `auth.docker.io`. The agent honours the standard `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables.
+The check runs from the host, not from the Patchhaven server. Each host needs outbound HTTPS (TCP/443, or the registry's own port) to the registries its images come from, and to their login (token) service. For Docker Hub that is `registry-1.docker.io` and `auth.docker.io`. The agent honours the standard `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables.
 
 A registry served over plain HTTP is only contacted if the Docker daemon on the host lists it under `insecure-registries`. For those registries the agent first tries HTTPS without certificate verification, then plain HTTP.
 
@@ -6344,9 +6352,11 @@ Private registries use the logins already on the host. The agent reads `$DOCKER_
 
 On macOS and Windows the agent runs as a system service, so it does not see a desktop user's `~/.docker/config.json`. Point it at the right file by setting `DOCKER_CONFIG` in the agent service's environment, otherwise private registries report **Unknown** because the registry rejected the request.
 
-Credentials are only sent to the registry they belong to, or to the login service that registry names. They are never written to the agent log and never sent to PatchMon. A registry with no login on the host is checked anonymously.
+Credentials are only sent to the registry they belong to, or to the login service that registry names. They are never written to the agent log and never sent to Patchhaven. A registry with no login on the host is checked anonymously.
 
-### Alpine Security Database (`apk_secdb`) {#alpine-security-database-apk_secdb}
+<a id="alpine-security-database-apk_secdb"></a>
+
+### Alpine Security Database (`apk_secdb`)
 
 Alpine's `apk` has no security metadata of its own, so on Alpine hosts the agent marks security updates using the Alpine security database. It reads the release branch (for example `v3.23` or `edge`) from the untagged lines in `/etc/apk/repositories`, downloads that branch's `main.json` and `community.json` from `https://secdb.alpinelinux.org/`, and marks an update as a security update when it moves the package past a version that fixed a published issue. Other operating systems ignore this block.
 
@@ -6358,15 +6368,17 @@ The files are cached in `/var/cache/patchmon/apk-secdb/` and fetched again at mo
 
 Like `docker_update_check`, this block is **not server-pushable**: edit `config.yml` and restart the agent service to change it. The agent writes the block into `config.yml` with its current value whenever it saves its configuration.
 
-### Apt Download Retries (`apt`) {#apt-download-retries-apt}
+<a id="apt-download-retries-apt"></a>
+
+### Apt Download Retries (`apt`)
 
 apt-based hosts (Debian, Ubuntu and derivatives) only, from agent 2.1.8. Other operating systems ignore this block.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `disable_retries` | Boolean | `true` | When `true`, PatchMon patch runs call `apt-get upgrade` and `apt-get --only-upgrade install` with `-o Acquire::Retries=0`. Set to `false` to restore apt's own retry behaviour. A missing key counts as `true`. |
+| `disable_retries` | Boolean | `true` | When `true`, Patchhaven patch runs call `apt-get upgrade` and `apt-get --only-upgrade install` with `-o Acquire::Retries=0`. Set to `false` to restore apt's own retry behaviour. A missing key counts as `true`. |
 
-With retries off, apt does not retry a failed or redirected download, which protects PatchMon patch runs against CVE-2026-109518. A transient mirror failure then fails the patch run instead of being retried. `apt-get update` and dry runs keep apt's normal retries. The compliance scanner install always runs with retries off, whatever this key says. On Univention Corporate Server, **Patch all** runs `univention-upgrade`, which this setting does not cover; patching selected packages is covered.
+With retries off, apt does not retry a failed or redirected download, which protects Patchhaven patch runs against CVE-2026-109518. A transient mirror failure then fails the patch run instead of being retried. `apt-get update` and dry runs keep apt's normal retries. The compliance scanner install always runs with retries off, whatever this key says. On Univention Corporate Server, **Patch all** runs `univention-upgrade`, which this setting does not cover; patching selected packages is covered.
 
 This block **is server-driven**: the value comes from **Settings → Agent Updates → Disable apt download retries**. The agent saves the server's value when it starts and when the setting changes, so a hand edit is replaced. A server older than 2.1.8 sends no value and leaves the key as it is.
 
@@ -6385,7 +6397,7 @@ The `config.yml` file is created during agent installation by the `patchmon_inst
 ```bash
 # What the installer generates:
 cat > /etc/patchmon/config.yml << EOF
-# PatchMon Agent Configuration
+# Patchhaven Agent Configuration
 # Generated on $(date)
 host_id: "3b0c2f7e-6a1d-4c55-9a0e-2f1f7d9e8c41"
 patchmon_server: "https://patchmon.example.com"
@@ -6562,7 +6574,7 @@ sudo chown root:root /etc/patchmon/config.yml
 
 #### SSH Proxy Not Working
 
-If the SSH terminal in the PatchMon UI shows an error like:
+If the SSH terminal in the Patchhaven UI shows an error like:
 
 > SSH proxy is not enabled.
 > To enable SSH proxy, edit the file /etc/patchmon/config.yml...
@@ -6573,7 +6585,7 @@ This means `ssh-proxy-enabled` is set to `false` (the default). Follow the [How 
 
 If you notice settings being changed unexpectedly, check:
 
-1. **Server sync**: The `update_interval` and integration toggles (Docker, compliance) are synced from the server on startup and via WebSocket. Changes made in the PatchMon UI will override local values for these fields.
+1. **Server sync**: The `update_interval` and integration toggles (Docker, compliance) are synced from the server on startup and via WebSocket. Changes made in the Patchhaven UI will override local values for these fields.
 2. **Agent updates**: After an agent update, new integration keys may appear in the file with default values.
 3. **Reinstallation**: A reinstall only overwrites config if the existing ping test fails.
 4. **Comments and unknown keys**: the agent rewrites the file from the settings it knows about every time it loads it, so comments and unrecognised keys are removed. This is expected.
@@ -6648,11 +6660,13 @@ integrations:
 
 ---
 
-## Chapter 12: Server Troubleshooting {#server-troubleshooting}
+<a id="server-troubleshooting"></a>
+
+## Chapter 12: Server Troubleshooting
 
 ### Overview
 
-This page covers diagnosing and fixing PatchMon 2.0 **server** problems on a Docker Compose deployment. It covers container startup failures, database and Redis issues, CORS, WebSocket, reverse-proxy, and admin recovery scenarios.
+This page covers diagnosing and fixing Patchhaven 2.0 **server** problems on a Docker Compose deployment. It covers container startup failures, database and Redis issues, CORS, WebSocket, reverse-proxy, and admin recovery scenarios.
 
 If the problem is on the **agent** side (won't start, can't reach the server, credentials file missing), jump to [Agent Troubleshooting](#agent-troubleshooting) instead.
 
@@ -6662,7 +6676,7 @@ A stock `docker-compose.yml` deployment runs four containers on the `patchmon-in
 
 | Service | Image | Port (exposed) | Depends on |
 |---------|-------|----------------|-----------|
-| `server` | `ghcr.io/patchmon/patchmon-server:latest` | `${PORT:-3000}:${PORT:-3000}` | `database`, `redis`, `guacd` |
+| `server` | `vmhomelabde/patchhaven-server:latest` | `${PORT:-3000}:${PORT:-3000}` | `database`, `redis`, `guacd` |
 | `database` | `postgres:17-alpine` | not exposed | n/a |
 | `redis` | `redis:7-alpine` | not exposed | n/a |
 | `guacd` | `guacamole/guacd:1.6.0` | not exposed | n/a |
@@ -6673,7 +6687,7 @@ The `server` container embeds the Go HTTP server, the frontend, the queue worker
 
 Before attempting any fix, capture the current state of the stack. These commands are safe and non-destructive.
 
-> **If the server logs look empty, check `ENABLE_LOGGING`.** It defaults to `true` from 2.0.3, but an explicit `false` silences the server completely, and `false` was the default on 2.0.2 and earlier. With it off, `docker compose logs server` shows container lifecycle output and nothing from PatchMon itself, so do not read anything into the silence.
+> **If the server logs look empty, check `ENABLE_LOGGING`.** It defaults to `true` from 2.0.3, but an explicit `false` silences the server completely, and `false` was the default on 2.0.2 and earlier. With it off, `docker compose logs server` shows container lifecycle output and nothing from Patchhaven itself, so do not read anything into the silence.
 
 ```bash
 # In the directory where your docker-compose.yml lives
@@ -6713,7 +6727,7 @@ grep -v '^#' .env | grep '=' | cut -d= -f1 | sort
 
 Check what the server sees at runtime (Settings UI → Server tab):
 
-- Log into PatchMon as a superadmin.
+- Log into Patchhaven as a superadmin.
 - Navigate to **Settings → Server**.
 - The "Effective value" column shows the resolved value (env → database → default) and "Source" tells you which layer won.
 - "Conflict" flags any setting defined in both `.env` and the database. The env always wins, but it is worth resolving.
@@ -6770,7 +6784,7 @@ or
 
 #### Background
 
-PatchMon uses `golang-migrate` with embedded SQL files. On every server start, the server runs pending migrations before opening its HTTP listener. A **dirty** state means a previous migration started and crashed mid-way. The `schema_migrations` table records the version but the `dirty` column is `true`.
+Patchhaven uses `golang-migrate` with embedded SQL files. On every server start, the server runs pending migrations before opening its HTTP listener. A **dirty** state means a previous migration started and crashed mid-way. The `schema_migrations` table records the version but the `dirty` column is `true`.
 
 From v2.1.1 onwards the server prints the recovery SQL for you, naming the database and the exact statement to run, so in most cases you can follow that block instead of working it out by hand:
 
@@ -6785,7 +6799,7 @@ One exception: if the dirty version is `1`, there is no earlier version to rewin
 
 #### Fix: Stuck on Dirty
 
-When the server logs report `Dirty database version N. Fix and force version.`, the simplest path is to connect directly to Postgres, confirm whether the migration's actual work landed, and either mark the version clean or rewind one step so the migration re-runs. PatchMon's migrations are written to be idempotent, so re-running a clean migration is safe.
+When the server logs report `Dirty database version N. Fix and force version.`, the simplest path is to connect directly to Postgres, confirm whether the migration's actual work landed, and either mark the version clean or rewind one step so the migration re-runs. Patchhaven's migrations are written to be idempotent, so re-running a clean migration is safe.
 
 The example below uses the v2.0.2 dirty-30 case (migration `000030_v1-5-0_compliance_scan_dedup`, which adds the partial unique index `idx_compliance_scans_host_profile_completed`). Substitute the version number from your own log line.
 
@@ -6824,13 +6838,13 @@ WHERE indexname = 'idx_compliance_scans_host_profile_completed';
 UPDATE schema_migrations SET dirty = false WHERE version = 30;
 ```
 
-**B. Index does NOT exist.** Migration 30 died before the `CREATE INDEX` ran. Roll the marker back to 29 and let PatchMon re-run 30 cleanly on the next boot:
+**B. Index does NOT exist.** Migration 30 died before the `CREATE INDEX` ran. Roll the marker back to 29 and let Patchhaven re-run 30 cleanly on the next boot:
 
 ```sql
 UPDATE schema_migrations SET dirty = false, version = 29;
 ```
 
-##### 4. Restart PatchMon
+##### 4. Restart Patchhaven
 
 After updating `schema_migrations`, exit psql and restart:
 
@@ -6885,10 +6899,10 @@ If you are building from source, `make build-migrate` in `server-source-code/` p
 
 `CORS_ORIGIN` does not match the URL the user's browser is hitting. `CORS_ORIGIN` accepts a single origin or a comma-separated list of origins, and each entry must be the origin the browser uses (protocol + host + port, no path). Spaces around commas, a trailing slash and upper-case letters are tolerated. Common mismatches:
 
-- `.env` has `CORS_ORIGIN=http://localhost:3000` but users access PatchMon at `https://patchmon.example.com`.
+- `.env` has `CORS_ORIGIN=http://localhost:3000` but users access Patchhaven at `https://patchmon.example.com`.
 - `CORS_ORIGIN=https://patchmon.example.com` but users access via `https://patchmon.example.com:8443`.
 - An entry without a scheme (`patchmon.example.com` instead of `https://patchmon.example.com`). The server logs a warning at startup and the Settings UI refuses to save it.
-- PatchMon is reached from more than one URL (e.g. an external domain and an internal LAN address) but only one is listed.
+- Patchhaven is reached from more than one URL (e.g. an external domain and an internal LAN address) but only one is listed.
 
 #### Fix
 
@@ -6899,7 +6913,7 @@ Set `CORS_ORIGIN` to the **exact origin** the browser uses (protocol + host + po
 CORS_ORIGIN=https://patchmon.example.com
 ```
 
-For multiple allowed origins (e.g. staging and production share a database during migration, or users reach PatchMon on both an external and internal URL), comma-separate them:
+For multiple allowed origins (e.g. staging and production share a database during migration, or users reach Patchhaven on both an external and internal URL), comma-separate them:
 
 ```
 CORS_ORIGIN=https://patchmon.example.com,https://staging.patchmon.example.com
@@ -6991,7 +7005,7 @@ If you see `101`, the proxy is forwarding the handshake. A `4xx` back from `/api
 
 #### `X-Forwarded-Proto` Matters
 
-Set `X-Forwarded-Proto $scheme` (Nginx) or equivalent in other proxies. PatchMon uses the `TRUST_PROXY=true` env setting to read this header when present. Without it, the server may think it is serving over HTTP and emit `Secure` cookies that the browser then refuses to send.
+Set `X-Forwarded-Proto $scheme` (Nginx) or equivalent in other proxies. Patchhaven uses the `TRUST_PROXY=true` env setting to read this header when present. Without it, the server may think it is serving over HTTP and emit `Secure` cookies that the browser then refuses to send.
 
 ### 5. 502 Bad Gateway from the Reverse Proxy
 
@@ -7080,7 +7094,7 @@ docker compose exec server env | grep REDIS_
 
 #### Cause
 
-PatchMon caps JSON request bodies to protect against memory exhaustion. Four separate limits apply:
+Patchhaven caps JSON request bodies to protect against memory exhaustion. Four separate limits apply:
 
 | Env var | Default | What it caps |
 |---------|---------|---------------|
@@ -7117,7 +7131,7 @@ Restart:
 docker compose restart server
 ```
 
-If you are fronting PatchMon with Nginx, also raise its limit, otherwise Nginx 413s before the server sees the body. It must be at least as large as the biggest PatchMon limit:
+If you are fronting Patchhaven with Nginx, also raise its limit, otherwise Nginx 413s before the server sees the body. It must be at least as large as the biggest Patchhaven limit:
 
 ```nginx
 client_max_body_size 40m;
@@ -7169,13 +7183,13 @@ You are the only superadmin and you:
 
 #### No Built-in CLI Reset
 
-PatchMon does **not** ship a CLI subcommand for resetting admin passwords or clearing TFA. The server binary is a single daemon (`patchmon-server`) with no subcommands, and the separate `migrate` binary only supports `up`, `down`, `force V`, and `version`. The intentional design is that all user management goes through the web UI.
+Patchhaven does **not** ship a CLI subcommand for resetting admin passwords or clearing TFA. The server binary is a single daemon (`patchmon-server`) with no subcommands, and the separate `migrate` binary only supports `up`, `down`, `force V`, and `version`. The intentional design is that all user management goes through the web UI.
 
 The workaround is direct database modification.
 
 #### Workaround: Reset the Password via `psql`
 
-Step 1: generate a bcrypt hash of the password you want to set. PatchMon stores passwords with bcrypt cost 10 (matching the legacy Node.js implementation). Any language works:
+Step 1: generate a bcrypt hash of the password you want to set. Patchhaven stores passwords with bcrypt cost 10 (matching the legacy Node.js implementation). Any language works:
 
 ```bash
 # With htpasswd (from apache2-utils / httpd-tools)
@@ -7274,17 +7288,19 @@ Log in with local credentials, fix the OIDC config, and flip it back.
 ### See Also
 
 - [Agent Troubleshooting](#agent-troubleshooting): decision tree for agent-side issues.
-- [Managing the PatchMon Agent](#managing-the-patchmon-agent): CLI, service, logs, update, and removal.
-- [Installing the PatchMon Agent](#installing-the-patchmon-agent): enrolment walkthrough.
+- [Managing the Patchhaven Agent](#managing-the-patchmon-agent): CLI, service, logs, update, and removal.
+- [Installing the Patchhaven Agent](#installing-the-patchmon-agent): enrolment walkthrough.
 - [Agent Configuration Reference (config.yml)](#agent-config-yml-reference): every agent config parameter.
 
 ---
 
-## Chapter 13: Agent Troubleshooting {#agent-troubleshooting}
+<a id="agent-troubleshooting"></a>
+
+## Chapter 13: Agent Troubleshooting
 
 ### Overview
 
-This page is a **quick-reference decision tree** for the most common PatchMon agent symptoms. Each entry points to detailed steps in [Managing the PatchMon Agent: Common Troubleshooting](#common-troubleshooting) or another relevant section. Use this page to triage, then follow the linked section for the full fix.
+This page is a **quick-reference decision tree** for the most common Patchhaven agent symptoms. Each entry points to detailed steps in [Managing the Patchhaven Agent: Common Troubleshooting](#common-troubleshooting) or another relevant section. Use this page to triage, then follow the linked section for the full fix.
 
 If the problem is on the **server** side (container crashes, database migrations, CORS, reverse proxy), go to [Server Troubleshooting](#server-troubleshooting) instead.
 
@@ -7306,7 +7322,7 @@ Get-Service PatchMonAgent
 Get-Content 'C:\ProgramData\PatchMon\patchmon-agent.log' -Tail 50
 ```
 
-The `diagnostics` output includes system info, configuration status, network reachability, credential validity, and the last 10 log lines. In most cases it tells you immediately which part is broken. Full details: [Managing the PatchMon Agent: `diagnostics`](#diagnostics--full-system-diagnostics).
+The `diagnostics` output includes system info, configuration status, network reachability, credential validity, and the last 10 log lines. In most cases it tells you immediately which part is broken. Full details: [Managing the Patchhaven Agent: `diagnostics`](#diagnostics-full-system-diagnostics).
 
 ### Decision Tree
 
@@ -7318,9 +7334,9 @@ The `diagnostics` output includes system info, configuration status, network rea
 | Host's **WS** pill is red in the UI | WebSocket is down past the `host_down` threshold (service crashed or network dropped) | [Host WS pill is red](#host-ws-pill-is-red) |
 | Host's **Reporting** pill is red ("Stale") | Agent hasn't pushed reports *and* WebSocket is disconnected — host may be down or unreachable | [Host Reporting pill is Stale](#host-reporting-pill-is-stale) |
 | Agent **won't start** | Bad `config.yml`, bad credentials, port/permission issue | [Agent won't start](#agent-wont-start) |
-| Agent **can't reach server**: DNS failure | DNS resolution broken on host | [Cannot reach server: DNS](#cannot-reach-server--dns) |
-| Agent **can't reach server**: TLS / cert | CA not trusted or certificate invalid | [Cannot reach server: TLS](#cannot-reach-server--tls) |
-| Agent **can't reach server**: firewall | Outbound 443 blocked | [Cannot reach server: firewall](#cannot-reach-server--firewall) |
+| Agent **can't reach server**: DNS failure | DNS resolution broken on host | [Cannot reach server: DNS](#cannot-reach-server-dns) |
+| Agent **can't reach server**: TLS / cert | CA not trusted or certificate invalid | [Cannot reach server: TLS](#cannot-reach-server-tls) |
+| Agent **can't reach server**: firewall | Outbound 443 blocked | [Cannot reach server: firewall](#cannot-reach-server-firewall) |
 | Report interval **not updating** | Agent is using cached interval; server sync not yet completed | [Report interval not updating](#report-interval-not-updating) |
 | Auto-update **failing** | Hash mismatch, SSL error on download, or update loop cooldown | [Auto-update failing](#auto-update-failing) |
 | `credentials.yml` **missing or corrupt** | File deleted, permissions wrong, or YAML syntax broken | [Credentials file missing or corrupt](#credentials-file-missing-or-corrupt) |
@@ -7345,11 +7361,11 @@ sudo patchmon-agent ping
 sudo patchmon-agent report      # force an immediate report
 ```
 
-**If `ping` fails**, see [Cannot reach server: DNS](#cannot-reach-server--dns), [TLS](#cannot-reach-server--tls), or [firewall](#cannot-reach-server--firewall).
+**If `ping` fails**, see [Cannot reach server: DNS](#cannot-reach-server-dns), [TLS](#cannot-reach-server-tls), or [firewall](#cannot-reach-server-firewall).
 
 **If `ping` succeeds but the host stays Pending**, the agent has not pushed a report yet. Run `sudo patchmon-agent report` and watch `journalctl -u patchmon-agent -f` for errors during report upload. A common cause is `413 Request Entity Too Large`. See [Server Troubleshooting: Upload/Body-Limit Errors](#server-troubleshooting).
 
-**Full details:** [Managing the PatchMon Agent: Agent Shows "Pending" in PatchMon](#agent-shows-pending-in-patchmon).
+**Full details:** [Managing the Patchhaven Agent: Agent Shows "Pending" in Patchhaven](#agent-shows-pending-in-patchhaven).
 
 ### Host WS Pill is Red
 
@@ -7369,7 +7385,7 @@ sudo journalctl -u patchmon-agent -n 50 --no-pager
 - **NAT / load balancer timing out idle connections**: raise the proxy's idle timeout to at least 65 s. The agent sends WebSocket pings every 30 s.
 - **Temporary network blip**: the agent auto-reconnects with exponential backoff. Wait 60 s and re-check. The WS pill goes amber for the grace window, then red.
 
-**Full details:** [Managing the PatchMon Agent: Agent's WS Pill is Red in PatchMon](#agents-ws-pill-is-red-in-patchmon).
+**Full details:** [Managing the Patchhaven Agent: Agent's WS Pill is Red in Patchhaven](#agents-ws-pill-is-red-in-patchhaven).
 
 ### Host Reporting Pill is Stale
 
@@ -7391,7 +7407,7 @@ ssh <host>                       # confirm host is alive
 **Common causes:**
 
 - **Host is genuinely down** (powered off, kernel panic, hardware fault). Check console / hypervisor.
-- **Network partition** between the host and the PatchMon server. Verify outbound HTTPS to the server URL still works.
+- **Network partition** between the host and the Patchhaven server. Verify outbound HTTPS to the server URL still works.
 - **Agent service stopped without WebSocket disconnect notice** (e.g. host was suspended). `sudo systemctl restart patchmon-agent` once it's reachable.
 
 If the host *is* online but only the **Reporting** pill is red while WS is also red, run `sudo patchmon-agent report` to push a fresh report and the pill should flip back to green.
@@ -7416,7 +7432,7 @@ sudo patchmon-agent serve --log-level debug
 - **Port conflict (rare)**: the agent itself doesn't listen on any port, but if you've enabled the SSH-proxy integration with a static local port, check with `ss -lntp | grep patchmon`.
 - **Wrong architecture binary**: `file /usr/local/bin/patchmon-agent` and compare against `uname -m`. If they disagree, reinstall from the UI so the correct binary is fetched.
 
-**Full details:** [Managing the PatchMon Agent: Testing and Diagnostics](#testing-and-diagnostics) and [Debugging a Problem](#debugging-a-problem).
+**Full details:** [Managing the Patchhaven Agent: Testing and Diagnostics](#testing-and-diagnostics) and [Debugging a Problem](#debugging-a-problem).
 
 ### Cannot Reach Server: DNS
 
@@ -7436,7 +7452,7 @@ dig +short patchmon.example.com
 - Inside containers (Docker/LXC/Kubernetes): make sure the container's DNS resolver can reach your internal DNS.
 - If you use a `/etc/hosts` override, check the entry matches the URL in `/etc/patchmon/config.yml`.
 
-**Full details:** [Managing the PatchMon Agent: "Connectivity Test Failed"](#connectivity-test-failed).
+**Full details:** [Managing the Patchhaven Agent: "Connectivity Test Failed"](#connectivity-test-failed).
 
 ### Cannot Reach Server: TLS
 
@@ -7451,9 +7467,9 @@ Log contains `x509: certificate signed by unknown authority`, `tls: failed to ve
 
 **Quick bypass (lab only):** set `skip_ssl_verify: true` in `/etc/patchmon/config.yml` and restart the service, or set env var `PATCHMON_SKIP_SSL_VERIFY=true`.
 
-> **Do not** enable `skip_ssl_verify` in production. It disables TLS verification entirely. See the warning in [Managing the PatchMon Agent: SSL Certificate Errors](#ssl-certificate-errors).
+> **Do not** enable `skip_ssl_verify` in production. It disables TLS verification entirely. See the warning in [Managing the Patchhaven Agent: SSL Certificate Errors](#ssl-certificate-errors).
 
-**Full details:** [Managing the PatchMon Agent: SSL Certificate Errors](#ssl-certificate-errors).
+**Full details:** [Managing the Patchhaven Agent: SSL Certificate Errors](#ssl-certificate-errors).
 
 ### Cannot Reach Server: Firewall
 
@@ -7470,7 +7486,7 @@ nc -vz patchmon.example.com 443
 
 **Fix:**
 
-- Open outbound TCP/443 (or whatever port your reverse proxy uses) to the PatchMon server on the host's / network's egress firewall.
+- Open outbound TCP/443 (or whatever port your reverse proxy uses) to the Patchhaven server on the host's / network's egress firewall.
 - If the host is behind an outbound HTTP proxy, set `HTTPS_PROXY` and `HTTP_PROXY` in the agent's environment. On systemd, add them as `Environment=` lines to a drop-in at `/etc/systemd/system/patchmon-agent.service.d/proxy.conf`:
 
   ```ini
@@ -7482,7 +7498,7 @@ nc -vz patchmon.example.com 443
 
   then `sudo systemctl daemon-reload && sudo systemctl restart patchmon-agent`.
 
-**Full details:** [Managing the PatchMon Agent: "Connectivity Test Failed"](#connectivity-test-failed).
+**Full details:** [Managing the Patchhaven Agent: "Connectivity Test Failed"](#connectivity-test-failed).
 
 ### Report Interval Not Updating
 
@@ -7503,7 +7519,7 @@ sudo patchmon-agent config show | grep -i interval
 
 The agent syncs `update_interval`, `docker_enabled`, and `compliance_enabled` from the server on startup and on every WebSocket-pushed setting change, then writes the result back to `config.yml`. No restart is normally required for runtime sync. A restart is only needed for the first startup sync.
 
-**Full details:** [Managing the PatchMon Agent: Configuration Management](#configuration-management) (see "When do changes require a restart?" table).
+**Full details:** [Managing the Patchhaven Agent: Configuration Management](#configuration-management) (see "When do changes require a restart?" table).
 
 ### Auto-Update Failing
 
@@ -7523,7 +7539,7 @@ ls -la /usr/local/bin/patchmon-agent.backup.*
 - **Update loop cooldown**: the agent refuses to re-update within 5 minutes of the last attempt. Wait 5 minutes.
 - **Server has not shipped a new binary**: verify on the server that the file in `AGENT_BINARIES_DIR` (or `AGENTS_DIR`) matches the expected architecture.
 - **Hash mismatch**: the server must send a SHA-256 hash of the binary. If it doesn't, the agent refuses to install (this is mandatory for security, not a bug). Update your server to a release that provides hashes.
-- **SSL error during download**: treat as [Cannot reach server: TLS](#cannot-reach-server--tls). `skip_ssl_verify` is **explicitly blocked** for binary downloads in production, so fix the certificate trust instead.
+- **SSL error during download**: treat as [Cannot reach server: TLS](#cannot-reach-server-tls). `skip_ssl_verify` is **explicitly blocked** for binary downloads in production, so fix the certificate trust instead.
 - **Auto-update disabled**: `patchmon-agent check-version` will say `Auto-update disabled by server administrator`. Enable it at **Settings → Agent Updates → Master auto-update** and the per-host toggle on the host detail page.
 
 **Manual force:**
@@ -7532,7 +7548,7 @@ ls -la /usr/local/bin/patchmon-agent.backup.*
 sudo patchmon-agent update-agent
 ```
 
-**Full details:** [Managing the PatchMon Agent: Agent Updates](#agent-updates) and [Agent Not Auto-Updating](#agent-not-auto-updating).
+**Full details:** [Managing the Patchhaven Agent: Agent Updates](#agent-updates) and [Agent Not Auto-Updating](#agent-not-auto-updating).
 
 ### Credentials File Missing or Corrupt
 
@@ -7568,7 +7584,7 @@ sudo chown root:root /etc/patchmon/credentials.yml
 
 **If the YAML is malformed** (e.g. manually edited and broken), either restore the latest backup (`ls -la /etc/patchmon/credentials.yml.backup.*`) or re-run `config set-api`.
 
-**Full details:** [Managing the PatchMon Agent: "Credentials File Not Found"](#credentials-file-not-found) and [`config set-api`](#config-set-api--configure-credentials).
+**Full details:** [Managing the Patchhaven Agent: "Credentials File Not Found"](#credentials-file-not-found) and [`config set-api`](#config-set-api-configure-credentials).
 
 ### Logs Not Being Written
 
@@ -7595,7 +7611,7 @@ df -h /etc/patchmon
 
 The agent uses built-in log rotation (10 MB per file, 5 backups, 14-day retention). You do **not** need logrotate.
 
-**Full details:** [Managing the PatchMon Agent: Viewing Logs](#viewing-logs).
+**Full details:** [Managing the Patchhaven Agent: Viewing Logs](#viewing-logs).
 
 ### Service Keeps Restarting
 
@@ -7627,7 +7643,7 @@ sudo systemctl edit patchmon-agent --force --full    # restore Restart=always
 sudo systemctl daemon-reload
 ```
 
-**Full details:** [Managing the PatchMon Agent: Service Keeps Restarting](#service-keeps-restarting).
+**Full details:** [Managing the Patchhaven Agent: Service Keeps Restarting](#service-keeps-restarting).
 
 ### Permission Denied
 
@@ -7645,7 +7661,7 @@ ls -la /etc/patchmon/config.yml /etc/patchmon/credentials.yml /usr/local/bin/pat
 # All three should be owned by root.
 ```
 
-**Full details:** [Managing the PatchMon Agent: "Permission Denied" Errors](#permission-denied-errors).
+**Full details:** [Managing the Patchhaven Agent: "Permission Denied" Errors](#permission-denied-errors).
 
 ### Host ID Mismatch
 
@@ -7676,20 +7692,20 @@ The agent never fixes this on its own, because a mismatch nearly always means a 
 
 The host page warns that two machines appear to be reporting with this host's credentials. The server log contains `possible cloned agent: two machines are reporting with this host's credentials`.
 
-This happens when a VM or container that already had the agent installed is cloned, or made into a template and deployed. Every copy carries the same `credentials.yml` and `host_id`, so they all report as one host and its data alternates between them. PatchMon notices when the machine ID and hostname reported for the host keep switching between two values within 24 hours.
+This happens when a VM or container that already had the agent installed is cloned, or made into a template and deployed. Every copy carries the same `credentials.yml` and `host_id`, so they all report as one host and its data alternates between them. Patchhaven notices when the machine ID and hostname reported for the host keep switching between two values within 24 hours.
 
 **Fix:** give each copy its own host record.
 
 1. On each clone (not the original), remove the copied agent identity and enrol it as a new host:
    - With an auto-enrolment script, rerun it with `FORCE_NEW_HOST=true` on the clone (for the Proxmox script, `FORCE_NEW_HOST=<vmid>`). This works even while the clone's agent is running: the script moves the copied `config.yml`, `credentials.yml` and their backups into `/etc/patchmon/pre-force-new-<timestamp>/`, then enrols and installs a new host. See the Auto-Enrollment chapter of the API and integrations guide.
-   - Otherwise, add a new host in PatchMon, remove `/etc/patchmon/config.yml` and `/etc/patchmon/credentials.yml` on the clone, and run the new host's install command.
+   - Otherwise, add a new host in Patchhaven, remove `/etc/patchmon/config.yml` and `/etc/patchmon/credentials.yml` on the clone, and run the new host's install command.
 2. On the original host's page, dismiss the warning (needs `can_manage_hosts`). Alternatively, regenerate the original host's credentials and apply them to the original machine; that also clears the warning and locks out any copy you missed.
 
 If the machines keep alternating after you dismiss the warning, it comes back.
 
 **Limits:** detection relies on the machine ID and hostname. Two copies with the same hostname and the same machine ID cannot be told apart. Agents older than 2.1.4 only send what detection needs in full reports, not in every check-in, so the warning can take longer to appear for them.
 
-**Template hygiene:** never turn a machine into a template, golden image or snapshot for cloning while `/etc/patchmon` is present. Remove the agent first (see [Uninstalling the PatchMon Agent](#uninstalling-the-patchmon-agent)), or install the agent after cloning.
+**Template hygiene:** never turn a machine into a template, golden image or snapshot for cloning while `/etc/patchmon` is present. Remove the agent first (see [Uninstalling the Patchhaven Agent](#uninstalling-the-patchmon-agent)), or install the agent after cloning.
 
 ### Config Version Out of Date
 
@@ -7698,8 +7714,8 @@ The host page shows the config version alongside the agent version. Agents from 
 | Host page shows | Meaning | Action |
 |-----------------|---------|--------|
 | Config version differs from the agent version | The agent could not save `config.yml` after an upgrade (for example a read-only or full filesystem), so it reports the version still in the file | Check that `/etc/patchmon/config.yml` is writable by root and restart the agent |
-| Config version not reported, agent 2.1.4 or later | The agent's version string does not start with a `N.N.N` release number (for example a custom build), so PatchMon does not record it | None needed, or install a release build |
-| Requires agent 2.1.4 | The agent predates config versioning, including an agent downgraded to a release older than 2.1.4 (PatchMon clears the stored config version when such an agent reports) | Upgrade the agent when convenient |
+| Config version not reported, agent 2.1.4 or later | The agent's version string does not start with a `N.N.N` release number (for example a custom build), so Patchhaven does not record it | None needed, or install a release build |
+| Requires agent 2.1.4 | The agent predates config versioning, including an agent downgraded to a release older than 2.1.4 (Patchhaven clears the stored config version when such an agent reports) | Upgrade the agent when convenient |
 
 To see what the agent itself has, run `sudo patchmon-agent config show` and compare `Agent Version` with `Config Version`.
 
@@ -7723,190 +7739,10 @@ Redact the `api_id` before sharing the bundle publicly. The full `api_id` is sen
 
 ### See Also
 
-- [Managing the PatchMon Agent](#managing-the-patchmon-agent): full CLI, service, log, and removal reference.
-- [Managing the PatchMon Agent: Common Troubleshooting](#common-troubleshooting): the detailed counterpart to this decision tree.
+- [Managing the Patchhaven Agent](#managing-the-patchmon-agent): full CLI, service, log, and removal reference.
+- [Managing the Patchhaven Agent: Common Troubleshooting](#common-troubleshooting): the detailed counterpart to this decision tree.
 - [Agent Configuration Reference (config.yml)](#agent-config-yml-reference): every config parameter.
-- [Installing the PatchMon Agent](#installing-the-patchmon-agent): enrolment walkthrough.
-- [Uninstalling the PatchMon Agent](#uninstalling-the-patchmon-agent): removal walkthrough.
+- [Installing the Patchhaven Agent](#installing-the-patchmon-agent): enrolment walkthrough.
+- [Uninstalling the Patchhaven Agent](#uninstalling-the-patchmon-agent): removal walkthrough.
 - [Server Troubleshooting](#server-troubleshooting): for server-side issues.
 
----
-
-## Chapter 14: Errors on Dashboard After Proxmox Community Update {#errors-on-dashboard-after-proxmox-community-update}
-
-> **Note:** This only applies to **1.x versions before 1.4.2**. It is not applicable to 2.0.
-
-### Symptom
-
-After upgrading via Proxmox community scripts, the PatchMon dashboard shows errors like "network error" or similar. The UI loads but cannot talk to the backend.
-
-### Cause
-
-This is caused by a stale `VITE_API_URL` variable in the frontend environment file (`frontend/.env`). The built frontend bakes in that URL and can no longer reach the backend at runtime.
-
-### Fix
-
-1. Open the frontend env file:
-
-   ```bash
-   sudo nano /opt/<your-domain>/frontend/.env
-   ```
-
-2. **Remove** or comment out the line:
-
-   ```
-   VITE_API_URL=...
-   ```
-
-3. Change directory to the PatchMon install (where both `frontend/` and `backend/` live) and rebuild the frontend:
-
-   ```bash
-   cd /opt/<your-domain>
-   npm run build
-   ```
-
-4. Reload the page. The dashboard should work again.
-
-### Rule of thumb
-
-- If `VITE_API_URL` is set, it **must** match `CORS_ORIGIN` in the backend `.env`. If you build and deploy the frontend with several different `VITE_API_URL` values (e.g. internal and external bundles served from the same backend), each of those origins must appear in `CORS_ORIGIN`, comma-separated with no spaces (e.g. `CORS_ORIGIN=https://patchmon.example.com,https://patchmon.internal.lan`).
-- Ideally, leave `VITE_API_URL` unset and let the frontend use the current origin. The default build is correct for most deployments.
-
-### Not seeing the fix?
-
-This issue is resolved in versions ≥ 1.4.2. If you're still on an older version, upgrading to the latest is the preferred fix.
-
----
-
-## Chapter 15: Verifying Release Artefacts (SBOM and Provenance) {#verifying-release-artefacts}
-
-### Overview
-
-Every PatchMon release publishes a software bill of materials (SBOM) and a signed build provenance attestation. Together these let you answer two questions before you deploy:
-
-- **What is inside this build?** The SBOM lists the components and their versions.
-- **Where did this build come from?** The provenance attestation is a signed statement, produced inside the GitHub Actions run that built the artefact, binding the artefact to the exact source commit and workflow that produced it.
-
-The SBOM is required of us under the EU Cyber Resilience Act (Annex I, Part II). The provenance attestation is not mandated by that regulation, but it is what most supply chain reviews ask for, so we publish both.
-
-You do not need any of this to run PatchMon. It matters if you are subject to supply chain policy, are completing a security questionnaire, or simply want to confirm that the image you pulled is the one we built.
-
-### What is published
-
-| Artefact | Where |
-|----------|-------|
-| Build provenance for the server image | Attached to the image in GHCR, and in the GitHub attestation store |
-| SBOM for the server image | Attached to the image in GHCR, and in the GitHub attestation store |
-| Build provenance for release binaries | GitHub attestation store |
-| `SHA256SUMS` | Release assets on the GitHub release page |
-| `sbom-source.cdx.json` | Release assets on the GitHub release page |
-
-SBOMs are CycloneDX JSON.
-
-### Prerequisites
-
-A GitHub CLI recent enough to have the `gh attestation` command set:
-
-```bash
-gh attestation verify --help
-```
-
-If that command is not recognised, update the CLI.
-
-Verification does not require you to be signed in to anything, and does not require the image to be pulled first.
-
-### Verifying the container image
-
-```bash
-gh attestation verify \
-  oci://ghcr.io/patchmon/patchmon-server:2.0.3 \
-  --repo PatchMon/PatchMon
-```
-
-Replace `2.0.3` with the version you are deploying. A successful run prints the source commit and the workflow that built the image. A failure means the image was not built by our pipeline from our repository, and you should not deploy it.
-
-To pin by digest instead of tag, which is what we recommend in production because a tag can be moved:
-
-```bash
-gh attestation verify \
-  oci://ghcr.io/patchmon/patchmon-server@sha256:<digest> \
-  --repo PatchMon/PatchMon
-```
-
-### Verifying release binaries
-
-Download the binary you need plus `SHA256SUMS` from the release page, then:
-
-```bash
-# Confirm the download is intact
-sha256sum -c SHA256SUMS --ignore-missing
-
-# Confirm it came from our pipeline
-gh attestation verify ./patchmon-agent-linux-amd64 --repo PatchMon/PatchMon
-```
-
-The checksum check catches a truncated or corrupted download. The attestation check is the one that proves origin, so run both.
-
-### Getting the SBOM
-
-The simplest route is the release page: download `sbom-source.cdx.json` from the release assets.
-
-To pull the image SBOM out of the registry instead:
-
-```bash
-gh attestation download \
-  oci://ghcr.io/patchmon/patchmon-server:2.0.3 \
-  --repo PatchMon/PatchMon
-```
-
-That writes a Sigstore bundle. The SBOM is the `predicate` field inside the signed payload:
-
-```bash
-jq -r '.dsseEnvelope.payload' <bundle-file> | base64 -d | jq '.predicate' > sbom.cdx.json
-```
-
-Both SBOMs are also kept as build artefacts on the Actions run that produced the release, under the name `sbom-server-<version>`, for as long as GitHub retains them.
-
-### Why there are two SBOMs
-
-You need both to see the whole picture, because neither one is complete on its own.
-
-- **`sbom-image.cdx.json`** is generated by scanning the built container image. It covers the Alpine base packages and the Go module graph of the server binary and the bundled agent binaries.
-- **`sbom-source.cdx.json`** is generated by scanning the source tree. It covers the npm dependency tree.
-
-The npm tree does not appear in the image scan. The web interface is bundled by Vite and then compiled directly into the Go binary, so by the time it reaches the image there is no npm metadata left for a scanner to find. Scanning the source tree is the only way to enumerate those dependencies.
-
-One component is in neither file: the SCAP security policy content used for compliance scanning is downloaded from the ComplianceAsCode project during the image build. It is data rather than a package, so it carries no metadata for a scanner to catalogue. Each image build fetches whichever ComplianceAsCode release is the latest at build time, so two builds of the same PatchMon version can carry different content. To see the version a running image has, open **Security Compliance → Settings → OpenSCAP Content**, which shows it as **SSG *x.y.z***.
-
-### Verifying an image you have already pulled
-
-Verification works against a digest, so you can check an image that is already on the host:
-
-```bash
-docker image inspect ghcr.io/patchmon/patchmon-server:2.0.3 \
-  --format '{{index .RepoDigests 0}}'
-```
-
-Feed the resulting `name@sha256:...` value to `gh attestation verify` with the `oci://` prefix.
-
-### Troubleshooting
-
-**"no attestations found"**
-
-Attestations start with the release in which this chapter first appeared. Earlier releases have none, and this is expected rather than a sign of tampering. Check the release notes for the first version that carries them.
-
-The `edge` tag is built from the main branch and does carry attestations, but the tag moves with every merge, so verify `edge` by digest rather than by tag.
-
-**Verification fails on an image from a mirror or a private registry**
-
-The attestation is bound to the image digest, not to its location, so a straight copy still verifies. A mirror that re-compresses or rebuilds layers changes the digest and verification will correctly fail. Verify against GHCR, then copy by digest.
-
-**Verifying a copy held in your own registry**
-
-Attestations are recorded in the GitHub attestation store as well as being attached to the image, so verification does not depend on where the image is stored. A copy mirrored into your own registry verifies normally, provided it was copied by digest. Point `gh attestation verify` at your own reference with the `oci://` prefix.
-
-### See also
-
-- Chapter 1: Installing PatchMon Server on Docker
-- Chapter 8: Installing the PatchMon Agent
-- Our security policy and vulnerability reporting process: `SECURITY.md` in the repository

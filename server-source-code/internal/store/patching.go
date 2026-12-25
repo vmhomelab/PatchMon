@@ -86,7 +86,7 @@ func isUCS(osType string) bool {
 }
 
 // PacmanSelectedPatchUnsupported must match the agent's message for the same refusal.
-const PacmanSelectedPatchUnsupported = "Arch Linux does not support partial upgrades, so PatchMon cannot patch selected packages on this host. Use Patch all."
+const PacmanSelectedPatchUnsupported = "Arch Linux does not support partial upgrades, so Patchhaven cannot patch selected packages on this host. Use Patch all."
 
 // RefusesSelectedPatch reports a selected-package run on a pacman host, which would be a partial upgrade.
 func RefusesSelectedPatch(packageManager *string, patchType string) bool {

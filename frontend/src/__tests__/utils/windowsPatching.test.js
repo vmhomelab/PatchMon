@@ -427,7 +427,7 @@ describe("Microsoft Store apps", () => {
 		const info = windowsPatchInfo(store);
 		expect(info.patchable).toBe(false);
 		expect(info.reasonText).toBe(
-			"Microsoft Store app: update the PatchMon agent on this host to v2.1.9 or later to patch it",
+			"Microsoft Store app: update the Patchhaven agent on this host to v2.1.9 or later to patch it",
 		);
 		expect(windowsSourceLabel(info)).toBe("winget");
 		expect(windowsBadges(info)).toEqual([
@@ -455,7 +455,7 @@ describe("Microsoft Store apps", () => {
 				},
 			}),
 		).toMatch(
-			/Windows Terminal: Microsoft Store app: update the PatchMon agent/,
+			/Windows Terminal: Microsoft Store app: update the Patchhaven agent/,
 		);
 	});
 

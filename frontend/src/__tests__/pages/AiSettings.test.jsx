@@ -62,7 +62,7 @@ describe("AiSettings", () => {
 
 		fireEvent.change(input, { target: { value: "http://localhost:11434" } });
 		expect(
-			screen.getByText(/localhost is the PatchMon container/),
+			screen.getByText(/localhost is the Patchhaven container/),
 		).toBeTruthy();
 		fireEvent.submit(input);
 		await waitFor(() =>

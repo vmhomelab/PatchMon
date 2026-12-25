@@ -31,7 +31,7 @@ const (
 	TLSModeStartTLS TLSMode = "starttls"
 	// TLSModeTLS dials with implicit TLS from the first byte (e.g. port 465).
 	TLSModeTLS TLSMode = "tls"
-	// TLSModeAuto preserves PatchMon's historical opportunistic behaviour:
+	// TLSModeAuto preserves Patchhaven's historical opportunistic behaviour:
 	// dial cleartext, upgrade with STARTTLS when advertised, otherwise retry
 	// with implicit TLS on the same host:port.
 	TLSModeAuto TLSMode = "auto"

@@ -211,8 +211,8 @@ func TestSlackNotificationBodyShape(t *testing.T) {
 	if len(got.decoded) != 3 {
 		t.Errorf("expected exactly text/username/icon_emoji, got %v", got.decoded)
 	}
-	if u := got.decoded["username"]; u != "PatchMon" {
-		t.Errorf("username = %v, want PatchMon", u)
+	if u := got.decoded["username"]; u != "Patchhaven" {
+		t.Errorf("username = %v, want Patchhaven", u)
 	}
 	if e := got.decoded["icon_emoji"]; e != ":bell:" {
 		t.Errorf("icon_emoji = %v, want :bell:", e)
@@ -225,8 +225,8 @@ func TestSlackScheduledReportBodyShape(t *testing.T) {
 	if len(got.decoded) != 3 {
 		t.Errorf("expected exactly text/username/icon_emoji, got %v", got.decoded)
 	}
-	if u := got.decoded["username"]; u != "PatchMon" {
-		t.Errorf("username = %v, want PatchMon", u)
+	if u := got.decoded["username"]; u != "Patchhaven" {
+		t.Errorf("username = %v, want Patchhaven", u)
 	}
 	if e := got.decoded["icon_emoji"]; e != ":bar_chart:" {
 		t.Errorf("icon_emoji = %v, want :bar_chart:", e)
@@ -250,7 +250,7 @@ func TestDiscordBodiesUnchanged(t *testing.T) {
 	if err := json.Unmarshal(b, &body); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if body["username"] != "PatchMon" {
+	if body["username"] != "Patchhaven" {
 		t.Errorf("discord username = %v", body["username"])
 	}
 	embeds, ok := body["embeds"].([]interface{})
@@ -288,7 +288,7 @@ func TestSlackIncomingWebhookURLUnchanged(t *testing.T) {
 	}
 }
 
-// Any other receiver keeps the PatchMon-shaped body and additionally gets a
+// Any other receiver keeps the Patchhaven-shaped body and additionally gets a
 // top-level text, so Slack-compatible endpoints on an unexpected path still work.
 func TestGenericNotificationBodyKeepsShapeAndAddsText(t *testing.T) {
 	got := captureNotification(t, "/generic/receiver")
@@ -359,7 +359,7 @@ func TestGenericScheduledReportTextIsBoundedAndWellFormed(t *testing.T) {
 func TestSlackNotificationTextGolden(t *testing.T) {
 	const want = "🔴 *Host is down*\n\nweb-01 has stopped reporting\n\n" +
 		"*Host:* web-01\n*Severity:* 🔴 CRITICAL\n" +
-		"\n<https://patchmon.example/hosts/abc-123|🔗 View in PatchMon>\n"
+		"\n<https://patchmon.example/hosts/abc-123|🔗 View in Patchhaven>\n"
 
 	if got := slackIncomingWebhookText(testPayload()); got != want {
 		t.Errorf("slack text drifted:\n got %q\nwant %q", got, want)

@@ -1,7 +1,6 @@
 package util
 
 import (
-	"net"
 	"strconv"
 	"strings"
 )
@@ -10,10 +9,10 @@ import (
 // Returns 1 if v1 > v2, -1 if v1 < v2, 0 if equal.
 //
 // Pre-release versions are supported and rank BELOW their release, per semver
-// §11: 2.0.3-rc.4 < 2.0.3. Edge images built from main carry a pre-release
-// version (see .github/actions/release-context), so this ordering is what lets
-// an edge instance recognise the eventual release as an upgrade. Getting it
-// backwards would strand edge users on a mid-cycle build forever.
+// §11: 2.0.3-rc.4 < 2.0.3. Images built from dev carry a pre-release
+// version (see .github/workflows/dockerhub.yml), so this ordering is what lets
+// a dev instance recognise the eventual release as an upgrade. Getting it
+// backwards would strand dev users on a mid-cycle build forever.
 func CompareVersions(v1, v2 string) int {
 	c1, pre1 := splitPreRelease(v1)
 	c2, pre2 := splitPreRelease(v2)
@@ -124,14 +123,4 @@ func parseVersionParts(v string) []int {
 		out = append(out, n)
 	}
 	return out
-}
-
-// LookupVersionFromDNS performs a DNS TXT lookup and returns the first record as version string.
-func LookupVersionFromDNS(domain string) (string, error) {
-	records, err := net.LookupTXT(domain)
-	if err != nil || len(records) == 0 {
-		return "", err
-	}
-	v := strings.Trim(strings.Trim(records[0], "\"'"), " ")
-	return v, nil
 }

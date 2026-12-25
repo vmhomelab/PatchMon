@@ -178,7 +178,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	usersHandler := handler.NewUsersHandler(usersStore, store.NewSessionsStore(dbProvider), trustedDevicesStore, permissionsStore, settingsStore, resolved, cfg, dbProvider, notifyEmit, log).WithConfigResolver(cfgResolver).WithTfaReset(tfaLockout, auditLogsStore, tfaReplay)
 	hostsStore := store.NewHostsStore(dbProvider)
 	billingHandler := handler.NewBillingHandler(cfg, log, hostsStore)
-	metricsHandler := handler.NewMetricsHandler(settingsStore, hostsStore, cfg)
 	hostGroupsStore := store.NewHostGroupsStore(dbProvider)
 	var integrationStatusStore *store.IntegrationStatusStore
 	if rdb != nil {
@@ -299,7 +298,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 	aiHandler := handler.NewAIHandler(settingsStore, aiSvc, enc, redisResolver)
 	releaseNotesHandler := handler.NewReleaseNotesHandler()
 	releaseNotesAcceptanceHandler := handler.NewReleaseNotesAcceptanceHandler(releaseNotesAcceptanceStore, log)
-	marketingHandler := handler.NewMarketingHandler()
 	searchStore := store.NewSearchStore(dbProvider)
 	searchHandler := handler.NewSearchHandler(searchStore)
 	communityHandler := handler.NewCommunityHandler(cfg)
@@ -417,7 +415,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 		r.Get("/settings/server-url", settingsHandler.GetServerURL)
 		r.Get("/settings/current-url", settingsHandler.GetCurrentURL)
 		r.Get("/settings/login-settings", settingsHandler.GetLoginSettings)
-		r.Post("/marketing/subscribe", marketingHandler.Subscribe)
 		r.Get("/community/links", communityHandler.GetLinks)
 		r.Get("/settings/logos/{type}", settingsHandler.GetLogo)
 		r.Get("/settings/update-interval", installHandler.ServeUpdateInterval)
@@ -460,10 +457,9 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.Post("/release-notes-acceptance/accept", releaseNotesAcceptanceHandler.Accept)
 			r.Get("/auth/profile", authHandler.Profile)
 			r.Put("/auth/profile", authHandler.UpdateProfile)
-			r.Post("/auth/subscribe-newsletter", authHandler.SubscribeNewsletter)
 			// Multi-context info: returns user + tenant (modules) for frontend feature flagging.
 			r.Get("/me/context", authHandler.MeContext)
-			// PatchMon-native Billing page (managed/cloud only). Both endpoints are
+			// Patchhaven-native Billing page (managed/cloud only). Both endpoints are
 			// double-gated: AdminMode=on AND can_manage_billing permission. When
 			// either fails we return 404 (not 403) so the surface area is invisible
 			// on self-hosted installs. Gating is enforced inside the handler rather
@@ -534,10 +530,6 @@ func NewRouter(ctx context.Context, cfg *config.Config, db *database.DB, rdb *re
 			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore)).Patch("/settings/environment/{key}", settingsHandler.UpdateEnvironmentConfig)
 			r.Get("/settings/public", settingsHandler.GetPublic)
 			r.With(middleware.RequireAnyPermission(permissionsStore, "can_manage_hosts", "can_manage_settings")).Get("/settings/server-url/cors-check", settingsHandler.ServerURLCORSCheck)
-			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore)).Get("/metrics", metricsHandler.Get)
-			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore)).Put("/metrics", metricsHandler.Update)
-			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore)).Post("/metrics/regenerate-id", metricsHandler.RegenerateID)
-			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore)).Post("/metrics/send-now", metricsHandler.SendNow)
 			r.Get("/version/current", settingsHandler.VersionCurrent(cfg.Version))
 			r.With(middleware.RequirePermission("can_manage_settings", permissionsStore)).Get("/version/check-updates", settingsHandler.VersionCheckUpdates(cfg.Version))
 			// AI routes gated by the ai module (Max tier).

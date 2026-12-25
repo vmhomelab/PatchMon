@@ -710,7 +710,7 @@ func (h *OidcHandler) WithPermissions(p *store.PermissionsStore) *OidcHandler {
 	return h
 }
 
-// oidcTrustChanged reports whether before -> after changes which identity provider PatchMon trusts
+// oidcTrustChanged reports whether before -> after changes which identity provider Patchhaven trusts
 // or how its claims become roles; repointing these lets the editor sign in as any user.
 func oidcTrustChanged(before, after *models.Settings) bool {
 	d := func(p *string) string {
@@ -1288,7 +1288,6 @@ func (h *OidcHandler) createOidcUser(ctx context.Context, info *oidc.UserInfo) *
 			if h.auth != nil {
 				h.auth.emitFirstUserCreated(ctx, u, "oidc")
 			}
-			AutoSubscribeIfHosted(ctx, h.cfg != nil && h.cfg.AdminMode, h.users, h.log, u)
 			return u
 		}
 		if !errors.Is(err, store.ErrSetupCompleted) {
@@ -1305,6 +1304,5 @@ func (h *OidcHandler) createOidcUser(ctx context.Context, info *oidc.UserInfo) *
 		}
 		return nil
 	}
-	AutoSubscribeIfHosted(ctx, h.cfg != nil && h.cfg.AdminMode, h.users, h.log, u)
 	return u
 }

@@ -1,5 +1,5 @@
 // Package handler - billing.go implements the two thin proxy endpoints that back
-// the PatchMon-native Billing page (/api/v1/me/billing and /api/v1/me/billing/portal).
+// the Patchhaven-native Billing page (/api/v1/me/billing and /api/v1/me/billing/portal).
 //
 // Both endpoints are double-gated:
 //  1. config.AdminMode must be true (ADMIN_MODE=on). Self-hosted installs always
@@ -32,7 +32,7 @@ import (
 	"github.com/PatchMon/PatchMon/server-source-code/internal/store"
 )
 
-// BillingHandler proxies the PatchMon-native Billing page to the internal billing service.
+// BillingHandler proxies the Patchhaven-native Billing page to the internal billing service.
 type BillingHandler struct {
 	cfg   *config.Config
 	http  *http.Client

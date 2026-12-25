@@ -8,10 +8,10 @@ SCRIPT_VERSION="2.2.0"
 echo "[DEBUG] Script Version: $SCRIPT_VERSION ($(date +%Y-%m-%d\ %H:%M:%S))"
 
 # =============================================================================
-# PatchMon Proxmox LXC Auto-Enrollment Script
+# Patchhaven Proxmox LXC Auto-Enrollment Script
 # =============================================================================
 # This script discovers LXC containers on a Proxmox host and automatically
-# enrolls them into PatchMon for patch management.
+# enrolls them into Patchhaven for patch management.
 #
 # Usage:
 #   1. Set environment variables or edit configuration below
@@ -19,8 +19,8 @@ echo "[DEBUG] Script Version: $SCRIPT_VERSION ($(date +%Y-%m-%d\ %H:%M:%S))"
 #
 # Requirements:
 #   - Must run on Proxmox host (requires 'pct' command)
-#   - Auto-enrollment token from PatchMon
-#   - Network access to PatchMon server
+#   - Auto-enrollment token from Patchhaven
+#   - Network access to Patchhaven server
 # =============================================================================
 
 # ===== CONFIGURATION =====
@@ -103,7 +103,7 @@ for cmd in curl jq; do
 done
 
 info "Configuration validated successfully"
-info "PatchMon Server: $PATCHMON_URL"
+info "Patchhaven Server: $PATCHMON_URL"
 info "Dry Run Mode: $DRY_RUN"
 echo ""
 
@@ -318,7 +318,7 @@ while read -r vmid status; do
     force_new=false
     if force_new_host_for "$vmid"; then
         force_new=true
-        warn "  FORCE_NEW_HOST: setting aside this container's PatchMon credentials and host_id, a new host will be created"
+        warn "  FORCE_NEW_HOST: setting aside this container's Patchhaven credentials and host_id, a new host will be created"
         if ! set_aside_dir=$(timeout 10 pct exec "$vmid" -- sh -c "$(declare -f set_aside_identity); set_aside_identity /etc/patchmon" </dev/null 2>/dev/null); then
             error "  ✗ Could not move the existing configuration out of /etc/patchmon in $friendly_name"
             failed_containers["$vmid"]="$friendly_name|FORCE_NEW_HOST could not set aside the old configuration|"
@@ -385,7 +385,7 @@ while read -r vmid status; do
             existing_api_key=$(identity_value "$identity" api_key)
             existing_host_id=$(identity_value "$identity" host_id)
         elif [[ -n "$(identity_value "$identity" api_id)" ]]; then
-            warn "  Existing agent configuration points at a different PatchMon server; not reusing its credentials"
+            warn "  Existing agent configuration points at a different Patchhaven server; not reusing its credentials"
         fi
     fi
 
@@ -393,7 +393,7 @@ while read -r vmid status; do
     api_key=""
     reused_credentials=false
     if [[ -n "$existing_api_id" && -n "$existing_api_key" ]]; then
-        info "  Found existing credentials ($existing_api_id), checking them with PatchMon..."
+        info "  Found existing credentials ($existing_api_id), checking them with Patchhaven..."
         cred_code=$(curl $CURL_FLAGS -o /dev/null -w "%{http_code}" \
             -H "X-API-ID: $existing_api_id" \
             -H "X-API-KEY: $existing_api_key" \
@@ -420,8 +420,8 @@ while read -r vmid status; do
     fi
 
     if [[ "$reused_credentials" != "true" ]]; then
-        # Call PatchMon auto-enrollment API
-        info "  Enrolling $friendly_name in PatchMon..."
+        # Call Patchhaven auto-enrollment API
+        info "  Enrolling $friendly_name in Patchhaven..."
         if [[ -n "$existing_host_id" ]]; then
             info "  Sending existing host_id $existing_host_id"
         fi
@@ -473,8 +473,8 @@ while read -r vmid status; do
                 ;;
             host_reporting)
                 put_back_identity
-                warn "  ⊘ $friendly_name is already reporting to PatchMon${existing_name:+ as $existing_name}; skipping"
-                warn "    Usually a cloned container, or credentials regenerated in PatchMon but not applied. Reinstall with the host's install command, or set FORCE_NEW_HOST=true to enrol it as a separate host."
+                warn "  ⊘ $friendly_name is already reporting to Patchhaven${existing_name:+ as $existing_name}; skipping"
+                warn "    Usually a cloned container, or credentials regenerated in Patchhaven but not applied. Reinstall with the host's install command, or set FORCE_NEW_HOST=true to enrol it as a separate host."
                 ((skipped_count++)) || true
                 echo ""
                 sleep 1
@@ -482,8 +482,8 @@ while read -r vmid status; do
                 ;;
             host_not_reenrollable)
                 put_back_identity
-                warn "  ⊘ $friendly_name was added to PatchMon another way${existing_name:+ as $existing_name}; skipping"
-                warn "    Use the install command on the host's page in PatchMon."
+                warn "  ⊘ $friendly_name was added to Patchhaven another way${existing_name:+ as $existing_name}; skipping"
+                warn "    Use the install command on the host's page in Patchhaven."
                 ((skipped_count++)) || true
                 echo ""
                 sleep 1
@@ -492,10 +492,10 @@ while read -r vmid status; do
             already_enrolled)
                 put_back_identity
                 if [[ "$force_new" == "true" ]]; then
-                    warn "  ⊘ FORCE_NEW_HOST: PatchMon already has a host with this container's machine ID and name${existing_name:+ ($existing_name)}: the container it was cloned from, or a host an earlier FORCE_NEW_HOST run already created for it. Do not remove it. If it is the original, give this container its own /etc/machine-id or a HOST_PREFIX; if it is this container's new host, rerun without FORCE_NEW_HOST"
+                    warn "  ⊘ FORCE_NEW_HOST: Patchhaven already has a host with this container's machine ID and name${existing_name:+ ($existing_name)}: the container it was cloned from, or a host an earlier FORCE_NEW_HOST run already created for it. Do not remove it. If it is the original, give this container its own /etc/machine-id or a HOST_PREFIX; if it is this container's new host, rerun without FORCE_NEW_HOST"
                 else
-                    warn "  ⊘ $friendly_name is already enrolled in PatchMon${existing_name:+ as $existing_name}; skipping"
-                    warn "    Remove the host in PatchMon before it can be enrolled again"
+                    warn "  ⊘ $friendly_name is already enrolled in Patchhaven${existing_name:+ as $existing_name}; skipping"
+                    warn "    Remove the host in Patchhaven before it can be enrolled again"
                 fi
                 ((skipped_count++)) || true
                 echo ""
@@ -504,7 +504,7 @@ while read -r vmid status; do
                 ;;
             retry_later)
                 put_back_identity
-                error "  ✗ PatchMon asked to retry later (HTTP 429) for $friendly_name"
+                error "  ✗ Patchhaven asked to retry later (HTTP 429) for $friendly_name"
                 failed_containers["$vmid"]="$friendly_name|HTTP 429, retry on the next run|$body"
                 ((failed_count++)) || true
                 echo ""
@@ -568,8 +568,8 @@ while read -r vmid status; do
         info "  ✓ curl already installed"
     fi
 
-    # Install PatchMon agent in container
-    info "  Installing PatchMon agent..."
+    # Install Patchhaven agent in container
+    info "  Installing Patchhaven agent..."
     
     if [[ "$FORCE_INSTALL" == "true" ]]; then
         info "  Using force mode - will bypass broken packages"
@@ -595,7 +595,7 @@ while read -r vmid status; do
     " 2>&1 </dev/null) || install_exit_code=$?
 
     # Check both exit code AND success message in output for reliability
-    if [[ $install_exit_code -eq 0 ]] || [[ "$install_output" == *"PatchMon Agent installation completed successfully"* ]]; then
+    if [[ $install_exit_code -eq 0 ]] || [[ "$install_output" == *"Patchhaven Agent installation completed successfully"* ]]; then
         if [[ "$reused_credentials" == "true" ]]; then
             info "  ✓ Agent repaired with its existing credentials in $friendly_name"
         else
@@ -726,7 +726,7 @@ if [[ ${#dpkg_error_containers[@]} -gt 0 ]]; then
                     rm -f patchmon-install.sh
                 " 2>&1 </dev/null) || install_exit_code=$?
                 
-                if [[ $install_exit_code -eq 0 ]] || [[ "$install_output" == *"PatchMon Agent installation completed successfully"* ]]; then
+                if [[ $install_exit_code -eq 0 ]] || [[ "$install_output" == *"Patchhaven Agent installation completed successfully"* ]]; then
                     info "  ✓ Agent installed successfully in $name"
                     ((recovered_count++)) || true
                     ((enrolled_count++)) || true

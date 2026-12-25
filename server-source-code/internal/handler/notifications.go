@@ -481,8 +481,8 @@ func (h *NotificationsHandler) TestDestination(w http.ResponseWriter, r *http.Re
 	err := h.emit.EnqueueToDestination(r.Context(), d, th, req.DestinationID, notifications.Event{
 		Type:          "test",
 		Severity:      "informational",
-		Title:         "PatchMon test notification",
-		Message:       "This is a test message from PatchMon notification settings.",
+		Title:         "Patchhaven test notification",
+		Message:       "This is a test message from Patchhaven notification settings.",
 		ReferenceType: "test",
 		ReferenceID:   uuid.New().String(),
 		Metadata:      map[string]interface{}{"source": "manual_test"},
@@ -603,8 +603,8 @@ func (h *NotificationsHandler) TestSMTP(w http.ResponseWriter, r *http.Request) 
 	}
 	msg := mailer.Message{
 		To:       cfg.To,
-		Subject:  "PatchMon SMTP test",
-		HTMLBody: `<p>If you can read this, your SMTP configuration works.</p><p style="color:#888;font-size:12px;">Sent by PatchMon</p>`,
+		Subject:  "Patchhaven SMTP test",
+		HTMLBody: `<p>If you can read this, your SMTP configuration works.</p><p style="color:#888;font-size:12px;">Sent by Patchhaven</p>`,
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)

@@ -863,7 +863,7 @@ const Integrations = () => {
 										Proxmox hosts.
 									</p>
 									<a
-										href="https://patchmon.net/docs/patchmon-api-integrations-guide#proxmox-lxc-auto-enrollment-guide"
+										href="https://github.com/vmhomelab/PatchMon/blob/main/docs/api-integrations-guide.md#proxmox-lxc-auto-enrollment-guide"
 										target="_blank"
 										rel="noopener noreferrer"
 										className="inline-flex items-center gap-2 px-3 py-2 bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 text-white rounded-lg text-sm transition-colors"
@@ -1072,7 +1072,7 @@ const Integrations = () => {
 										infrastructure.
 									</p>
 									<a
-										href="https://patchmon.net/docs/patchmon-api-integrations-guide#auto-enrolment-api-docs"
+										href="https://github.com/vmhomelab/PatchMon/blob/main/docs/api-integrations-guide.md#auto-enrolment-api-docs"
 										target="_blank"
 										rel="noopener noreferrer"
 										className="inline-flex items-center gap-2 px-3 py-2 bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 text-white rounded-lg text-sm transition-colors"
@@ -1267,12 +1267,12 @@ const Integrations = () => {
 										</h4>
 									</div>
 									<p className="text-sm text-secondary-600 dark:text-white mb-3">
-										Programmatic access to PatchMon data with granular
+										Programmatic access to Patchhaven data with granular
 										scope-based permissions.
 									</p>
 									<div className="flex flex-wrap gap-2">
 										<a
-											href="https://patchmon.net/docs/patchmon-api-integrations-guide#integration-api-documentation"
+											href="https://github.com/vmhomelab/PatchMon/blob/main/docs/api-integrations-guide.md#integration-api-documentation"
 											target="_blank"
 											rel="noopener noreferrer"
 											className="inline-flex items-center gap-2 px-3 py-2 bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 text-white rounded-lg text-sm transition-colors"
@@ -1309,7 +1309,7 @@ const Integrations = () => {
 											GetHomepage Widget Integration
 										</h3>
 										<p className="text-xs md:text-sm text-secondary-600 dark:text-white">
-											Create API keys to display PatchMon statistics in your
+											Create API keys to display Patchhaven statistics in your
 											GetHomepage dashboard
 										</p>
 									</div>
@@ -1446,7 +1446,7 @@ const Integrations = () => {
 										How to Use GetHomepage Integration
 									</h3>
 									<a
-										href="https://patchmon.net/docs/patchmon-api-integrations-guide#gethomepage-dashboard-card"
+										href="https://github.com/vmhomelab/PatchMon/blob/main/docs/api-integrations-guide.md#gethomepage-dashboard-card"
 										target="_blank"
 										rel="noopener noreferrer"
 										className="px-4 py-2 bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 text-white rounded-lg flex items-center gap-2 transition-colors w-full sm:w-auto justify-center sm:justify-start"
@@ -1469,9 +1469,9 @@ const Integrations = () => {
 
 								<div className="mt-4 p-3 bg-primary-100 dark:bg-primary-900/40 rounded border border-primary-200 dark:border-primary-700">
 									<pre className="text-xs text-primary-800 dark:text-primary-300 whitespace-pre-wrap overflow-x-auto font-mono">
-										{`- PatchMon:
+										{`- Patchhaven:
     href: ${server_url}
-    description: PatchMon Statistics
+    description: Patchhaven Statistics
     icon: ${server_url}/assets/logo_square_default.svg
     widget:
       type: customapi
@@ -1562,7 +1562,7 @@ const Integrations = () => {
 										Docker Inventory Collection
 									</h3>
 									<p className="text-xs md:text-sm text-secondary-600 dark:text-white">
-										Docker monitoring is now built into the PatchMon Go agent
+										Docker monitoring is now built into the Patchhaven Go agent
 									</p>
 								</div>
 							</div>
@@ -1576,9 +1576,9 @@ const Integrations = () => {
 											Automatic Docker Discovery
 										</h4>
 										<p className="text-xs md:text-sm text-primary-800 dark:text-primary-300 mb-3">
-											The PatchMon Go agent automatically discovers Docker when
-											it's available on your host and collects comprehensive
-											inventory information:
+											The Patchhaven Go agent automatically discovers Docker
+											when it's available on your host and collects
+											comprehensive inventory information:
 										</p>
 										<ul className="list-disc list-inside space-y-2 text-xs md:text-sm text-primary-800 dark:text-primary-300 ml-2">
 											<li>
@@ -1613,7 +1613,7 @@ const Integrations = () => {
 								</h4>
 								<ol className="list-decimal list-inside space-y-3 text-xs md:text-sm text-secondary-700 dark:text-white">
 									<li>
-										Install the PatchMon Go agent on your host (see the Hosts
+										Install the Patchhaven Go agent on your host (see the Hosts
 										page for installation instructions)
 									</li>
 									<li>
@@ -1622,7 +1622,7 @@ const Integrations = () => {
 									</li>
 									<li>
 										During each collection cycle, the agent gathers Docker
-										inventory data and sends it to the PatchMon server
+										inventory data and sends it to the Patchhaven server
 									</li>
 									<li>
 										View your complete Docker inventory (containers, images,
@@ -1666,7 +1666,7 @@ const Integrations = () => {
 									<div className="text-xs md:text-sm text-blue-800 dark:text-blue-200">
 										<p className="font-semibold mb-2">Requirements:</p>
 										<ul className="list-disc list-inside space-y-1 ml-2">
-											<li>PatchMon Go agent must be installed and running</li>
+											<li>Patchhaven Go agent must be installed and running</li>
 											<li>Docker daemon must be installed and running</li>
 											<li>
 												Agent must have access to the Docker socket (
@@ -1707,7 +1707,7 @@ const Integrations = () => {
 
 							<div className="bg-secondary-50 dark:bg-secondary-800/50 rounded-lg border border-secondary-200 dark:border-secondary-700 p-4 md:p-6">
 								<p className="text-sm text-secondary-600 dark:text-white mb-4">
-									Export your PatchMon host list in the{" "}
+									Export your Patchhaven host list in the{" "}
 									<a
 										href="https://docs.checkmk.com/latest/en/hosts_setup.html#import"
 										target="_blank"
@@ -1754,7 +1754,7 @@ const Integrations = () => {
 								</div>
 								<p className="text-xs text-secondary-500 dark:text-white mb-4">
 									When enabled, the CSV includes all attributes from the Checkmk
-									import docs (section 6.1). PatchMon only fills hostname,
+									import docs (section 6.1). Patchhaven only fills hostname,
 									alias, IPv4, and agent; other columns are empty for you to
 									edit in Checkmk or before re-import.
 								</p>
@@ -2437,9 +2437,9 @@ const Integrations = () => {
 															const base64Creds = btoa(
 																`${new_token.token_key}:${new_token.token_secret}`,
 															);
-															const config = `- PatchMon:
+															const config = `- Patchhaven:
     href: ${server_url}
-    description: PatchMon Statistics
+    description: Patchhaven Statistics
     icon: ${server_url}/assets/logo_square_default.svg
     widget:
       type: customapi
@@ -2476,9 +2476,9 @@ const Integrations = () => {
 														const base64Creds = btoa(
 															`${new_token.token_key}:${new_token.token_secret}`,
 														);
-														return `- PatchMon:
+														return `- Patchhaven:
     href: ${server_url}
-    description: PatchMon Statistics
+    description: Patchhaven Statistics
     icon: ${server_url}/assets/logo_square_default.svg
     widget:
       type: customapi

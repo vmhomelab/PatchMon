@@ -133,7 +133,7 @@ func ParseZypperPlan(out []byte) (ZypperPlan, error) {
 
 func isZypperPackage(s ZypperSolvable) bool { return s.Type == "" || s.Type == "package" }
 
-// Refused returns the steps PatchMon does not apply automatically: downgrades and
+// Refused returns the steps Patchhaven does not apply automatically: downgrades and
 // architecture or vendor changes.
 func (p ZypperPlan) Refused() []string {
 	var out []string

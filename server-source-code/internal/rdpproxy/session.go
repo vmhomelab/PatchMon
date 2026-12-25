@@ -501,7 +501,7 @@ func (s *Sessions) CloseAgentSessions(apiID string, cutoff time.Time) int {
 	}
 	s.mu.RUnlock()
 	for _, sess := range victims {
-		sess.signalAgentReady(AgentResult{Connected: false, ErrorMsg: "The PatchMon agent disconnected"})
+		sess.signalAgentReady(AgentResult{Connected: false, ErrorMsg: "The Patchhaven agent disconnected"})
 		sess.cleanup(ReasonAgentGone, true)
 	}
 	return len(victims)

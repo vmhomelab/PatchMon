@@ -89,7 +89,6 @@ func NewServer(opts asynq.RedisClientOpt, registry *agentregistry.Registry, db *
 			QueuePatchSchedules:              2,
 			QueueContainerAutoUpdates:        2,
 			QueueVMSnapshots:                 1,
-			QueueMetricsSend:                 1,
 		},
 	})
 
@@ -164,7 +163,6 @@ func Mux(opts MuxOpts) *asynq.ServeMux {
 	mux.Handle(TypeVMSnapshots, wrap(TypeVMSnapshots, NewVMSnapshotsHandler(db, opts.PoolCache, snapshots, log)))
 	mux.Handle(TypePatchSchedules, wrap(TypePatchSchedules, NewPatchSchedulesHandler(registry, db, opts.PoolCache, opts.QueueClient, opts.ResolveTimezone, log)))
 	mux.Handle(TypeContainerAutoUpdates, wrap(TypeContainerAutoUpdates, NewContainerAutoUpdatesHandler(registry, db, opts.PoolCache, opts.ResolveTimezone, log)))
-	mux.Handle(TypeMetricsSend, wrap(TypeMetricsSend, NewMetricsSendHandler(db, opts.PoolCache, opts.ServerVersion, log)))
 	return mux
 }
 
@@ -341,11 +339,6 @@ func NewScheduler(opts asynq.RedisClientOpt, db *database.DB, log *slog.Logger) 
 		asynq.Unique(vmSnapshotsUniqueWindow),
 		asynq.Timeout(vmSnapshotsTimeout),
 		asynq.MaxRetry(0)); err != nil {
-		return nil, err
-	}
-
-	metricsSendTask := asynq.NewTask(TypeMetricsSend, nil)
-	if _, err := scheduler.Register("0 6 * * *", metricsSendTask, asynq.Queue(QueueMetricsSend), asynq.Retention(AutomationRetention)); err != nil {
 		return nil, err
 	}
 

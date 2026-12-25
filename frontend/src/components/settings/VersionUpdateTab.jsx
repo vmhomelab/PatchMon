@@ -114,7 +114,7 @@ const VersionUpdateTab = () => {
 					Version Information
 				</h3>
 				<p className="text-sm text-secondary-600 dark:text-white mb-6">
-					Current server version and latest updates from GitHub repository.
+					Current server version and latest release on Docker Hub.
 					{versionInfo.checking && (
 						<span className="ml-2 text-blue-600 dark:text-blue-400">
 							🔄 Checking for updates...
@@ -133,10 +133,9 @@ const VersionUpdateTab = () => {
 								Show GitHub Version / Release Notes on Login Screen
 							</label>
 							<p className="text-xs text-secondary-500 dark:text-white mt-1">
-								When enabled, the login screen will display the latest GitHub
-								release version and release notes information. When disabled,
-								the installed server version is not shown to signed-out
-								visitors.
+								When enabled, the login screen will display the latest release
+								version and release notes information. When disabled, the
+								installed server version is not shown to signed-out visitors.
 							</p>
 						</div>
 						<button
@@ -203,7 +202,7 @@ const VersionUpdateTab = () => {
 											rel="noopener noreferrer"
 											className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300"
 										>
-											View on GitHub{" "}
+											View on Docker Hub{" "}
 											<ExternalLink className="h-3 w-3 inline ml-1" />
 										</a>
 									</div>
@@ -231,12 +230,12 @@ const VersionUpdateTab = () => {
 								</span>
 								<div className="flex items-center gap-2">
 									<a
-										href="https://github.com/PatchMon/PatchMon"
+										href="https://github.com/vmhomelab/PatchMon"
 										target="_blank"
 										rel="noopener noreferrer"
 										className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm font-mono"
 									>
-										PatchMon/PatchMon{" "}
+										vmhomelab/PatchMon{" "}
 										<ExternalLink className="h-3 w-3 inline ml-1" />
 									</a>
 								</div>

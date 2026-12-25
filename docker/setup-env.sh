@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Creates or updates .env for the PatchMon Docker stack. Must keep working as:
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/setup-env.sh)"
+# Creates or updates .env for the Patchhaven Docker stack. Must keep working as:
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/setup-env.sh)"
 #   ./setup-env.sh
 
 set -e
@@ -8,7 +8,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-UPSTREAM="${UPSTREAM:-https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main}"
+UPSTREAM="${UPSTREAM:-https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main}"
 
 if [ -t 0 ]; then
   PROMPT_FD=0
@@ -120,7 +120,7 @@ echo ""
 
 if [ -n "$PROMPT_FD" ]; then
 echo "=== CORS Origin Configuration ==="
-echo "PatchMon runs on port 3000 by default. If using a reverse proxy or different host, enter the full URL you will use to access it."
+echo "Patchhaven runs on port 3000 by default. If using a reverse proxy or different host, enter the full URL you will use to access it."
 echo ""
 
 current_proxy=$(env_get TRUST_PROXY)
@@ -128,7 +128,7 @@ default_proxy=n
 if [ "$current_proxy" = "true" ]; then
   default_proxy=y
 fi
-ask "Will you be accessing PatchMon via a reverse proxy (nginx, Caddy, etc.)? (y/n) [$default_proxy]: " use_proxy
+ask "Will you be accessing Patchhaven via a reverse proxy (nginx, Caddy, etc.)? (y/n) [$default_proxy]: " use_proxy
 use_proxy=${use_proxy:-$default_proxy}
 if [ "$use_proxy" = "y" ] || [ "$use_proxy" = "Y" ]; then
   TRUST_PROXY_VALUE="true"
@@ -183,11 +183,11 @@ if [ ${#cors_origins[@]} -eq 0 ]; then
   cors_origins=("http://localhost:3000")
 fi
 
-echo "PatchMon runs on port 3000 by default. Include the port in your URL unless you are"
+echo "Patchhaven runs on port 3000 by default. Include the port in your URL unless you are"
 echo "terminating it at a reverse proxy on a standard port (e.g. https://patchmon.example.com)."
 echo "Examples:  http://192.168.1.10:3000   https://patchmon.local:3000   https://patchmon.example.com"
 echo ""
-ask "What URL will you use to access PatchMon? [${cors_origins[0]}]: " input_url
+ask "What URL will you use to access Patchhaven? [${cors_origins[0]}]: " input_url
 if [ -n "$input_url" ]; then
   cors_origins=("$input_url")
 fi
@@ -248,7 +248,7 @@ echo "  - DNS records are configured to point your domain(s) to this host"
 echo "  - If using a reverse proxy (nginx, Caddy, Traefik, etc.), configure"
 echo "    it to forward traffic to this host on port 3000"
 echo ""
-echo "Access your PatchMon server using the following URL(s):"
+echo "Access your Patchhaven server using the following URL(s):"
 if [ -n "${CORS_VALUE:-}" ]; then
   IFS=',' read -ra _display_origins <<< "$CORS_VALUE"
   for _url in "${_display_origins[@]}"; do
@@ -258,7 +258,7 @@ else
   echo "  (no CORS_ORIGIN configured, edit .env before starting)"
 fi
 echo ""
-echo "Start PatchMon with:"
+echo "Start Patchhaven with:"
 echo ""
 echo "  docker compose up -d"
 echo ""
@@ -266,7 +266,7 @@ echo "Edit .env to configure PORT if needed (default: 3000)."
 else
   echo "No terminal available, so the interactive prompts were skipped."
   echo "CORS_ORIGIN was left at: $(env_get CORS_ORIGIN)"
-  echo "Set it to the URL you will use to access PatchMon by editing .env, or run this script from a terminal."
+  echo "Set it to the URL you will use to access Patchhaven by editing .env, or run this script from a terminal."
   echo ""
   echo "NOTE: Before starting for the first time, ensure DNS and any reverse proxy"
   echo "are configured to point to this host before running:"

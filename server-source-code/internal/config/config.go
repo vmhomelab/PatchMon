@@ -26,7 +26,7 @@ import (
 var DefaultVersion = "0.0.0"
 
 // Config holds application configuration loaded from environment.
-// Uses same variable names as PatchMon/server for compatibility.
+// Uses same variable names as Patchhaven/server for compatibility.
 type Config struct {
 	// Database
 	DatabaseURL          string
@@ -99,7 +99,7 @@ type Config struct {
 	EnableHSTS bool
 	TrustProxy bool
 	// TrustedProxyRanges lists CIDRs (or bare IPs) of reverse proxies in front of
-	// PatchMon. Env-only: exposing this in the settings UI would let an admin
+	// Patchhaven. Env-only: exposing this in the settings UI would let an admin
 	// widen it to 0.0.0.0/0 and restore X-Forwarded-For spoofing.
 	TrustedProxyRanges []string
 	// Rate limits (env -> DB -> default)
@@ -171,7 +171,7 @@ type Config struct {
 	// SSG (SCAP Security Guide) content directory for compliance scanning
 	SSGContentDir string
 
-	// AdminMode restricts context-facing features (env var page, newsletter opt-in).
+	// AdminMode restricts context-facing features (env var page).
 	// Set ADMIN_MODE=on in .env for managed/multi-context deployments.
 	AdminMode bool
 
@@ -179,7 +179,7 @@ type Config struct {
 	BillingPortalURL string
 
 	// BillingServiceURL is the base URL of the internal billing service (e.g. http://billing:8082).
-	// Used by the PatchMon-native Billing page to proxy subscription and portal requests.
+	// Used by the Patchhaven-native Billing page to proxy subscription and portal requests.
 	// Only meaningful when AdminMode is on.
 	BillingServiceURL string
 
@@ -281,16 +281,16 @@ func Load() (*Config, error) {
 		MaxLoginAttempts:   getEnvInt("MAX_LOGIN_ATTEMPTS", 5),
 		LockoutDurationMin: getEnvInt("LOCKOUT_DURATION_MINUTES", 15),
 		EnableHSTS:         getEnv("ENABLE_HSTS", "") == "true",
-		// Default true: PatchMon's officially supported deployment is Docker
+		// Default true: Patchhaven's officially supported deployment is Docker
 		// behind a reverse proxy (Traefik, Caddy, nginx, NPM), where the proxy
 		// terminates TLS and sends X-Forwarded-Proto / X-Forwarded-For. With
 		// this off, OIDC's HTTPS gate rejects requests, real client IPs do not
 		// reach the audit log, and rate limiting keys on the proxy's IP.
-		// Set TRUST_PROXY=false explicitly only when PatchMon is exposed
+		// Set TRUST_PROXY=false explicitly only when Patchhaven is exposed
 		// directly to the internet without a reverse proxy.
 		TrustProxy: getEnv("TRUST_PROXY", "true") != "false",
 		// Comma-separated CIDRs or bare IPs of the reverse proxies in front of
-		// PatchMon. Empty is the correct value for a single proxy (the default
+		// Patchhaven. Empty is the correct value for a single proxy (the default
 		// Docker deployment); set it when proxies are chained, e.g. Cloudflare
 		// in front of Nginx Proxy Manager.
 		TrustedProxyRanges:          splitAndTrim(getEnv("TRUSTED_PROXY_RANGES", "")),

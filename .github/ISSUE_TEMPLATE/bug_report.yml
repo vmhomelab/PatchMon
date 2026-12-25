@@ -11,11 +11,10 @@ body:
   - type: dropdown
     id: installation_method
     attributes:
-      label: What is the installation method of your PatchMon server?
+      label: What is the installation method of your Patchhaven server?
       options:
         - ""
         - Docker
-        - Proxmox-community script
         - Other
     validations:
       required: true
@@ -23,8 +22,8 @@ body:
   - type: input
     id: patchmon_version
     attributes:
-      label: What is the version of your PatchMon server?
-      placeholder: "e.g. 1.4.0"
+      label: What is the version of your Patchhaven server?
+      placeholder: "e.g. 2.2.0"
     validations:
       required: true
 

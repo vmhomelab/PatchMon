@@ -75,7 +75,7 @@ const UninstallUpdateModal = ({ kb, host, packageId, onClose }) => {
 					<p className="text-sm text-secondary-700 dark:text-white mb-4">
 						The host loses the fixes this update contains, including security
 						fixes. This can take up to an hour and usually needs a restart to
-						finish. PatchMon does not restart the host by itself.
+						finish. Patchhaven does not restart the host by itself.
 					</p>
 
 					{!host && (

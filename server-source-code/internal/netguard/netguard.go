@@ -32,7 +32,7 @@ func ValidateOutboundURL(raw string) error {
 }
 
 // ValidateLocalURL applies the rules of ValidateOutboundURL but permits loopback,
-// for services an admin runs next to PatchMon, such as a local AI model.
+// for services an admin runs next to Patchhaven, such as a local AI model.
 func ValidateLocalURL(raw string) error {
 	return validateURL(raw, ipBlockedLocal)
 }

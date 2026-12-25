@@ -223,7 +223,7 @@ func (u *containerUpdater) checkReplaceable(in *container.InspectResponse) error
 	case in.State.Paused:
 		return fmt.Errorf("%s is paused, unpause it first", name)
 	case u.hostname != "" && u.hostname == shortID(in.ID):
-		return errors.New("the PatchMon agent runs in this container and cannot replace itself")
+		return errors.New("the Patchhaven agent runs in this container and cannot replace itself")
 	}
 	return nil
 }

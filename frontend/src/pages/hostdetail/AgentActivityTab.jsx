@@ -54,7 +54,6 @@ const COMMON_JOB_OPTIONS = [
 	{ value: "scheduled_report_run", label: "Scheduled Report Run" },
 	{ value: "update-threshold-monitor", label: "Update Threshold Monitor" },
 	{ value: "host-status-monitor", label: "Host Status Monitor" },
-	{ value: "metrics-send", label: "Metrics Send" },
 	{ value: "agent-reports-cleanup", label: "Agent Reports Cleanup" },
 	{ value: "patch-run-cleanup", label: "Patch Run Cleanup" },
 	{ value: "compliance-scan-cleanup", label: "Compliance Scan Cleanup" },

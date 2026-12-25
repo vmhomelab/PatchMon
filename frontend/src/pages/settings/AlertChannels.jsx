@@ -292,7 +292,7 @@ const statusBadge = (status) => {
 	);
 };
 
-/* Shows which payload PatchMon will send to the webhook URL as it is typed. */
+/* Shows which payload Patchhaven will send to the webhook URL as it is typed. */
 const WebhookFormatHint = ({ url }) => {
 	const format = useMemo(() => detectWebhookFormat(url), [url]);
 	const meta = webhookFormatLabel(format);
@@ -590,7 +590,7 @@ const DestinationModal = ({
 								<p className="text-sm text-danger-700 dark:text-danger-300">
 									This connection is not encrypted, so the username and password
 									are sent in cleartext. Anyone on the network path between
-									PatchMon and this relay can read them. Only do this on a
+									Patchhaven and this relay can read them. Only do this on a
 									trusted local network.
 								</p>
 								<button
@@ -608,9 +608,10 @@ const DestinationModal = ({
 								</button>
 								{insecureAuthBlocked && (
 									<p className="mt-2 text-sm text-danger-700 dark:text-danger-300">
-										Until this is ticked, PatchMon will not authenticate over an
-										unencrypted connection and sending will fail. Alternatively,
-										clear the credentials or choose STARTTLS / Implicit TLS.
+										Until this is ticked, Patchhaven will not authenticate over
+										an unencrypted connection and sending will fail.
+										Alternatively, clear the credentials or choose STARTTLS /
+										Implicit TLS.
 									</p>
 								)}
 							</div>

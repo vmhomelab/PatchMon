@@ -1,14 +1,14 @@
 #!/bin/bash
-# PatchMon Docker setup. Must keep working as:
-#   curl -fsSL https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/setup-docker.sh | sudo bash
-#   curl -fsSL https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/setup-docker.sh | sudo bash -s -- --update
+# Patchhaven Docker setup. Must keep working as:
+#   curl -fsSL https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/setup-docker.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/setup-docker.sh | sudo bash -s -- --update
 #   sudo ./setup-docker.sh [--update]
 # Supports: Ubuntu 20.04+, Debian 11+, RHEL/CentOS Stream/Rocky/Alma 8+, Fedora 38+
 
 set -euo pipefail
 
 PATCHMON_DIR="/opt/patchmon"
-UPSTREAM="${UPSTREAM:-https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main}"
+UPSTREAM="${UPSTREAM:-https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main}"
 MIN_DOCKER_VERSION="24"
 
 BOLD='\033[1m'
@@ -103,8 +103,8 @@ for arg in "$@"; do
     --help|-h)
       echo "Usage: setup-docker.sh [--update]"
       echo ""
-      echo "  (no args)   Full installation: Docker + PatchMon"
-      echo "  --update    Pull latest image and restart PatchMon"
+      echo "  (no args)   Full installation: Docker + Patchhaven"
+      echo "  --update    Pull latest image and restart Patchhaven"
       exit 0
       ;;
   esac
@@ -112,7 +112,7 @@ done
 
 if [ "$MODE" = "update" ]; then
   echo ""
-  echo -e "${BOLD}PatchMon Update${NC}"
+  echo -e "${BOLD}Patchhaven Update${NC}"
   echo "════════════════════════════════════════════════════════════════"
   echo ""
 
@@ -121,10 +121,10 @@ if [ "$MODE" = "update" ]; then
   elif [ -f "./docker-compose.yml" ] && grep -q "patchmon-server" ./docker-compose.yml 2>/dev/null; then
     PATCHMON_DIR="$(pwd)"
   else
-    fail "Cannot find PatchMon installation. Expected docker-compose.yml in $PATCHMON_DIR or current directory."
+    fail "Cannot find Patchhaven installation. Expected docker-compose.yml in $PATCHMON_DIR or current directory."
   fi
 
-  info "PatchMon directory: $PATCHMON_DIR"
+  info "Patchhaven directory: $PATCHMON_DIR"
 
   SERVER_IMAGE="$(server_image)"
   [ -n "$SERVER_IMAGE" ] || fail "Cannot read the server image from docker-compose.yml."
@@ -132,7 +132,7 @@ if [ "$MODE" = "update" ]; then
   info "Server image: $SERVER_IMAGE"
   info "Image ID before pull: $BEFORE_ID"
 
-  info "Pulling latest PatchMon image..."
+  info "Pulling latest Patchhaven image..."
   docker compose pull server
 
   AFTER_ID="$(image_id "$SERVER_IMAGE")"
@@ -143,7 +143,7 @@ if [ "$MODE" = "update" ]; then
     warn "The server is not running. Starting it..."
     docker compose up -d
   elif ! same_image "$SERVER_IMAGE" "$RUNNING_ID"; then
-    info "Running container uses $RUNNING_ID. Restarting PatchMon on the pulled image..."
+    info "Running container uses $RUNNING_ID. Restarting Patchhaven on the pulled image..."
     docker compose up -d
   else
     ok "Already running the latest image."
@@ -151,7 +151,7 @@ if [ "$MODE" = "update" ]; then
     exit 0
   fi
 
-  info "Waiting for PatchMon to become healthy..."
+  info "Waiting for Patchhaven to become healthy..."
   TIMEOUT=60
   ELAPSED=0
   while [ $ELAPSED -lt $TIMEOUT ]; do
@@ -166,7 +166,7 @@ if [ "$MODE" = "update" ]; then
     warn "Server hasn't reported healthy within ${TIMEOUT}s. Check logs:"
     echo "  docker compose logs -f server"
   else
-    ok "PatchMon updated and running."
+    ok "Patchhaven updated and running."
   fi
 
   echo ""
@@ -176,12 +176,12 @@ if [ "$MODE" = "update" ]; then
 fi
 
 echo ""
-echo -e "${BOLD}PatchMon Full Docker Setup${NC}"
+echo -e "${BOLD}Patchhaven Full Docker Setup${NC}"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
 
 if [ -f "$PATCHMON_DIR/docker-compose.yml" ] && grep -q "patchmon-server" "$PATCHMON_DIR/docker-compose.yml" 2>/dev/null; then
-  warn "PatchMon is already installed at $PATCHMON_DIR"
+  warn "Patchhaven is already installed at $PATCHMON_DIR"
   echo ""
   if [ -n "$PROMPT_FD" ]; then
     ask "Do you want to reinstall? This will NOT delete your data volumes or the secrets in .env. (y/n) [n]: " reinstall
@@ -192,7 +192,7 @@ if [ -f "$PATCHMON_DIR/docker-compose.yml" ] && grep -q "patchmon-server" "$PATC
       exit 0
     fi
   else
-    fail "PatchMon already installed. To update, run: $(update_command)"
+    fail "Patchhaven already installed. To update, run: $(update_command)"
   fi
 fi
 
@@ -287,7 +287,7 @@ else
 fi
 
 echo ""
-echo -e "${BOLD}Step 3: PatchMon Setup${NC}"
+echo -e "${BOLD}Step 3: Patchhaven Setup${NC}"
 echo "────────────────────────────────────────────────────────────────"
 
 mkdir -p "$PATCHMON_DIR"
@@ -322,7 +322,7 @@ docker compose pull
 ok "All images pulled"
 
 echo ""
-echo -e "${BOLD}Step 6: Starting PatchMon${NC}"
+echo -e "${BOLD}Step 6: Starting Patchhaven${NC}"
 echo "────────────────────────────────────────────────────────────────"
 
 docker compose up -d
@@ -350,13 +350,13 @@ fi
 
 echo ""
 echo "════════════════════════════════════════════════════════════════"
-echo -e "${GREEN}${BOLD} PatchMon is running!${NC}"
+echo -e "${GREEN}${BOLD} Patchhaven is running!${NC}"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
 
 CORS_VAL=$(grep -E "^CORS_ORIGIN=" "$PATCHMON_DIR/.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || echo "http://localhost:3000")
 IFS=',' read -ra URLS <<< "$CORS_VAL"
-echo "  Open PatchMon at:"
+echo "  Open Patchhaven at:"
 for url in "${URLS[@]}"; do
   echo -e "    ${CYAN}→ $url${NC}"
 done
@@ -375,5 +375,5 @@ echo "    Stop:           docker compose -f $PATCHMON_DIR/docker-compose.yml dow
 echo "    Start:          docker compose -f $PATCHMON_DIR/docker-compose.yml up -d"
 echo "    Update:         $(update_command)"
 echo ""
-echo "  Documentation:    https://patchmon.net/docs"
+echo "  Documentation:    https://github.com/vmhomelab/PatchMon/tree/main/docs"
 echo ""

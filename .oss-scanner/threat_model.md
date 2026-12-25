@@ -1,6 +1,6 @@
 # Threat model
 
-PatchMon monitors and patches other people's machines. The server is a single Go binary with an embedded web UI. An agent on each host dials out to that server, reports installed packages, and can be told to apply updates or open a remote session. A vulnerability here can reach every host an operator monitors.
+Patchhaven monitors and patches other people's machines. The server is a single Go binary with an embedded web UI. An agent on each host dials out to that server, reports installed packages, and can be told to apply updates or open a remote session. A vulnerability here can reach every host an operator monitors.
 
 This file is the scope and severity guide for an automated scan. It follows `SECURITY.md`, with one refinement: a finding that crosses from one user, host, or installation into another stays in scope even when the caller is an administrator of one installation or a compromised enrolled host.
 
@@ -62,7 +62,7 @@ We asked for email at high and above. Spend the report on critical and high. A m
 
 - A report that needs an existing administrator of one installation, or an already compromised host, and stays inside that installation and that host. A cross into another user, another host, or another installation is still in scope, including when the caller is that administrator or that compromised host.
 - A dependency issue that is already public and is waiting on an upstream fix. Mention it if you like. It is not a new finding in this code.
-- The marketing site at `patchmon.net`, social engineering, and anything outside this repository.
+- Social engineering, and anything outside this repository.
 - Style, speculative hardening, and denial of service by filling a disk with an administrator's own logs.
 - Generated code under `server-source-code/internal/db/`.
 

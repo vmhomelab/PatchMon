@@ -5,7 +5,7 @@ import { resolveLogoPath } from "../utils/logoPaths";
 
 const Logo = ({
 	className = "h-8 w-auto",
-	alt = "PatchMon Logo",
+	alt = "Patchhaven Logo",
 	...props
 }) => {
 	const { isDark } = useTheme();

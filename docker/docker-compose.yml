@@ -1,18 +1,18 @@
 # =============================================================================
-# PatchMon Docker Compose - Production
+# Patchhaven Docker Compose - Production
 # =============================================================================
 # To set up your environment, run the setup script:
 #
-#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/setup-env.sh)"
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/setup-env.sh)"
 #
 # This will download env.example, generate secrets, and create your .env file.
 # Alternatively, copy env.example to .env and fill in the values manually.
 #
-# Then start PatchMon:
+# Then start Patchhaven:
 #
 #   docker compose up -d
 #
-# See the PatchMon documentation for full configuration details.
+# See the Patchhaven documentation for full configuration details.
 # =============================================================================
 
 name: patchmon
@@ -20,7 +20,7 @@ name: patchmon
 services:
 
   server:
-    image: ghcr.io/patchmon/patchmon-server:latest
+    image: vmhomelabde/patchhaven-server:latest
     restart: unless-stopped
     # Stable identity for the agent presence registry. Without this the server
     # identifies itself by the container hostname, which Docker derives from the

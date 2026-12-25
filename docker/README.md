@@ -1,25 +1,23 @@
-# PatchMon Docker
+# Patchhaven Docker
 
 ## Overview
 
-PatchMon is a containerised application that monitors system patches and updates. The application consists of four main services:
+Patchhaven is a containerised application that monitors system patches and updates. The application consists of four main services:
 
 - **Database**: PostgreSQL 17
-- **Redis**: Redis 7 for BullMQ job queues and caching
+- **Redis**: Redis 7 for job queues and caching
 - **Server**: Go API server with embedded frontend (serves both API and static files)
 - **guacd**: Apache Guacamole daemon for in-browser RDP (Windows hosts)
 
 ## Images
 
-- **Server**: [ghcr.io/patchmon/patchmon-server](https://github.com/patchmon/patchmon.net/pkgs/container/patchmon-server)
+- **Server**: [vmhomelabde/patchhaven-server](https://hub.docker.com/r/vmhomelabde/patchhaven-server)
 
 ### Tags
 
-- `latest`: The latest stable release of PatchMon
+- `latest`: The latest stable release of Patchhaven
 - `x.y.z`: Full version tags (e.g. `1.2.3`) - Use this for exact version pinning.
-- `x.y`: Minor version tags (e.g. `1.2`) - Use this to get the latest patch release in a minor version series.
-- `x`: Major version tags (e.g. `1`) - Use this to get the latest minor and patch release in a major version series.
-- `edge`: The latest development build in main branch. This tag may often be unstable and is intended only for testing and development purposes.
+- `dev`: The latest development build from the `dev` branch. It may be unstable and is intended only for testing.
 
 ## Quick Start
 
@@ -31,10 +29,10 @@ Run the setup script from an empty directory. It will download `docker-compose.y
 
 ```bash
 mkdir patchmon && cd patchmon
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/setup-env.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/setup-env.sh)"
 ```
 
-Once the script finishes, start PatchMon:
+Once the script finishes, start Patchhaven:
 
 ```bash
 docker compose up -d
@@ -47,8 +45,8 @@ Access the application at the URL you configured (default: `http://localhost:300
 1. Download the Docker Compose file and environment example:
    ```bash
    mkdir patchmon && cd patchmon
-   curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/docker-compose.yml
-   curl -fsSL -o env.example https://raw.githubusercontent.com/PatchMon/PatchMon/refs/heads/main/docker/env.example
+   curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/docker-compose.yml
+   curl -fsSL -o env.example https://raw.githubusercontent.com/vmhomelab/PatchMon/refs/heads/main/docker/env.example
    ```
 
 2. Create your `.env` file from the example:
@@ -65,7 +63,7 @@ Access the application at the URL you configured (default: `http://localhost:300
    sed -i "s/^AI_ENCRYPTION_KEY=.*/AI_ENCRYPTION_KEY=$(openssl rand -hex 64)/" .env
    ```
 
-4. Edit `.env` and configure the required variables. See `env.example` for the full list and [patchmon.net/docs](https://patchmon.net/docs/patchmon-operator-guide#patchmon-environment-variables-reference) for detailed explanations.
+4. Edit `.env` and configure the required variables. See `env.example` for the full list and [the operator guide](https://github.com/vmhomelab/PatchMon/blob/main/docs/operator-guide.md#patchmon-environment-variables-reference) for detailed explanations.
 
 5. Start the application:
    ```bash
@@ -80,7 +78,7 @@ The `docker-compose.yml` reads all configuration from your `.env` file. You do n
 
 By default, the compose file uses the `latest` tag for the server image.
 
-This means you can update PatchMon to the latest version as easily as:
+This means you can update Patchhaven to the latest version as easily as:
 
 ```bash
 docker compose pull
@@ -94,7 +92,7 @@ This command will:
 
 ### Version-Specific Updates
 
-If you'd like to pin your Docker deployment of PatchMon to a specific version, you can do this in the compose file.
+If you'd like to pin your Docker deployment of Patchhaven to a specific version, you can do this in the compose file.
 
 When you do this, updating to a new version requires manually updating the image tags in the compose file yourself:
 
@@ -102,7 +100,7 @@ When you do this, updating to a new version requires manually updating the image
    ```yaml
    services:
      server:
-       image: ghcr.io/patchmon/patchmon-server:1.2.3  # Update version here
+       image: vmhomelabde/patchhaven-server:1.2.3  # Update version here
       ...
    ```
 
@@ -113,7 +111,7 @@ When you do this, updating to a new version requires manually updating the image
    ```
 
 > [!TIP]
-> Check the [releases page](https://github.com/PatchMon/PatchMon/releases) for version-specific changes and migration notes.
+> Check the [commits on `main`](https://github.com/vmhomelab/PatchMon/commits/main) for what changed.
 
 ## Configuration
 
@@ -121,7 +119,7 @@ All configuration is managed through the `.env` file.
 
 **For the full list of available variables**, see `env.example` in this directory.
 
-**For detailed explanations** of each variable (defaults, usage, and examples), see the [PatchMon Environment Variables Reference](https://patchmon.net/docs/patchmon-operator-guide#patchmon-environment-variables-reference) at patchmon.net/docs.
+**For detailed explanations** of each variable (defaults, usage, and examples), see the [Patchhaven Environment Variables Reference](https://github.com/vmhomelab/PatchMon/blob/main/docs/operator-guide.md#patchmon-environment-variables-reference).
 
 ### Volumes
 
@@ -141,7 +139,7 @@ If you wish to bind any of their respective container paths to a host path rathe
 ## Docker Swarm Deployment
 
 > [!NOTE]
-> This section covers deploying PatchMon to a Docker Swarm cluster. For standard Docker Compose deployments on a single host, use the production deployment guide above.
+> This section covers deploying Patchhaven to a Docker Swarm cluster. For standard Docker Compose deployments on a single host, use the production deployment guide above.
 
 ### Network Configuration
 
@@ -157,7 +155,7 @@ All services (database, redis, and server) connect to this internal network, all
 
 **Important**: If you're using an external reverse proxy network (like `traefik-net`), ensure that:
 
-1. All PatchMon services remain on the `patchmon-internal` network for internal communication
+1. All Patchhaven services remain on the `patchmon-internal` network for internal communication
 2. The server service can be configured to also bind to the reverse proxy network if needed
 3. Service names resolve correctly within the same network
 
@@ -181,7 +179,7 @@ Example modification for Swarm:
 ```yaml
 services:
   server:
-    image: ghcr.io/patchmon/patchmon-server:latest
+    image: vmhomelabde/patchhaven-server:latest
     networks:
       - patchmon-internal
     deploy:
@@ -213,7 +211,7 @@ This typically occurs when:
 
 # Development
 
-This section is for developers who want to contribute to PatchMon or run it in development mode.
+This section is for developers who want to contribute to Patchhaven or run it in development mode.
 
 ## Development Setup
 
@@ -221,7 +219,7 @@ For development with live reload and source code mounting:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/PatchMon/PatchMon.git
+   git clone https://github.com/vmhomelab/PatchMon.git
    cd PatchMon
    ```
 
@@ -249,21 +247,21 @@ The development compose file (`docker/docker-compose.dev.yml`):
 
 Both Dockerfiles use multi-stage builds with separate development and production targets.
 
-**Note:** When using locally-built images (e.g. `patchmon-server:dev`), do **not** run `docker compose pull` for the full stack—Compose will try to pull that name from Docker Hub and fail (it exists only on your machine). Use `docker compose up -d` so Compose uses your local image, or run `docker compose pull database redis` if you only want to refresh Postgres/Redis.
+**Note:** When using locally-built images (e.g. `patchhaven-server:dev`), do **not** run `docker compose pull` for the full stack—Compose will try to pull that name from Docker Hub and fail (it exists only on your machine). Use `docker compose up -d` so Compose uses your local image, or run `docker compose pull database redis` if you only want to refresh Postgres/Redis.
 
 **Server agent binaries:** The server image includes agent scripts and prebuilt binaries. To build locally, run `make build-all-for-docker` in `agent-source-code/` first so `agents-prebuilt/` is populated.
 
 ```bash
 # Build development image
-docker build -f docker/server.Dockerfile --target development --provenance=false --sbom=false -t patchmon-server:dev .
+docker build -f docker/server.Dockerfile --target development --provenance=false --sbom=false -t patchhaven-server:dev .
 
 # Build production image (default target)
-docker build -f docker/server.Dockerfile --provenance=false --sbom=false -t patchmon-server:latest .
+docker build -f docker/server.Dockerfile --provenance=false --sbom=false -t patchhaven-server:latest .
 ```
 
 ## Pushing to Your Own Docker Hub Account
 
-The workflow **Push image to Docker Hub** builds the server image for amd64 and arm64 and pushes it to `<your account>/patchmon-server`. It is meant for forks and only runs when you start it.
+The workflow **Push image to Docker Hub** builds the server image for amd64 and arm64 and pushes it to `<your account>/patchhaven-server`. It only runs when you start it. The same image also goes to `<your account>/patchmon-server`, the name used before the project was renamed, so older installations keep getting updates.
 
 1. On Docker Hub, create a personal access token with **Read & Write** access.
 2. On GitHub, open **Settings > Secrets and variables > Actions** and add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
@@ -306,7 +304,7 @@ The development setup exposes additional ports for debugging:
 
 1. **Initial Setup**: Clone repository and start development environment
    ```bash
-   git clone https://github.com/PatchMon/PatchMon.git
+   git clone https://github.com/vmhomelab/PatchMon.git
    cd PatchMon
    docker compose -f docker/docker-compose.dev.yml up -d --build
    ```

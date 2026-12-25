@@ -207,7 +207,7 @@
 }
 
 /*
- * Static triangle mesh background. Ported from patchmon.net marketing site.
+ * Static triangle mesh background.
  * The root app uses a `.dark` class on <html>; base rules target dark mode, and
  * `html:not(.dark)` overrides swap in the light-variant SVG.
  */

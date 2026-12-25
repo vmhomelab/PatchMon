@@ -359,11 +359,10 @@ func (h *DiscordHandler) Callback(w http.ResponseWriter, r *http.Request) {
 			DiscordUsername: &discordUser.Username,
 			DiscordAvatar:   avatarPtr,
 		}
-		AutoSubscribeIfHosted(r.Context(), h.cfg != nil && h.cfg.AdminMode, h.users, h.log, user)
 	}
 
 	// Never adopt an account that already holds a credential: mailbox control
-	// would otherwise be enough to take it over, and PatchMon has no
+	// would otherwise be enough to take it over, and Patchhaven has no
 	// self-service password reset. Those users link from Settings instead.
 	if user != nil && user.DiscordID == nil && discordUser.Verified && discordUser.Email != "" {
 		hasOtherCredential := user.TfaEnabled || user.PasswordHash != nil

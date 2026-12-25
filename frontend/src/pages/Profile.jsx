@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	AlertCircle,
-	Bell,
 	CheckCircle,
 	Clock,
 	Copy,
@@ -32,11 +31,8 @@ import { FORM_INPUT_CLASS } from "../components/FormInput";
 import { useAuth } from "../contexts/AuthContext";
 import { THEME_PRESETS, useColorTheme } from "../contexts/ColorThemeContext";
 import { useConfirm } from "../contexts/ConfirmContext";
-import { useSettings } from "../contexts/SettingsContext";
 import { useTheme } from "../contexts/ThemeContext";
-import { useToast } from "../contexts/ToastContext";
 import {
-	authAPI,
 	discordAPI,
 	formatDate,
 	isCorsError,
@@ -56,34 +52,9 @@ const Profile = () => {
 	const { user, updateProfile, changePassword, refetchUser } = useAuth();
 	const { toggleTheme, isDark } = useTheme();
 	const { colorTheme, setColorTheme } = useColorTheme();
-	const { settings: publicSettings } = useSettings();
-	const { success: toastSuccess, error: toastError } = useToast();
 	const [activeTab, setActiveTab] = useState("profile");
 	const [isLoading, setIsLoading] = useState(false);
 	const [message, setMessage] = useState({ type: "", text: "" });
-	const [newsletterLoading, setNewsletterLoading] = useState(false);
-
-	// Self-hosted only — hidden under SaaS/managed (admin_mode === true)
-	const showNewsletterSection = !publicSettings?.admin_mode;
-	const isNewsletterSubscribed = !!user?.newsletter_subscribed;
-	const newsletterSubscribedAt = user?.newsletter_subscribed_at;
-
-	const handleNewsletterSubscribe = async () => {
-		setNewsletterLoading(true);
-		try {
-			await authAPI.subscribeNewsletter();
-			await refetchUser?.();
-			toastSuccess("Subscribed to release & product notifications");
-		} catch (err) {
-			const apiMessage = err?.response?.data?.error;
-			toastError(
-				apiMessage || "Could not subscribe right now. Please try again.",
-			);
-		} finally {
-			setNewsletterLoading(false);
-		}
-	};
-
 	// Check if user is OIDC user
 	const isOIDCUser = user?.oidc_sub || user?.oidc_provider;
 
@@ -668,69 +639,6 @@ const Profile = () => {
 									</div>
 								)}
 							</form>
-
-							{/* Email notifications (self-hosted only) */}
-							{showNewsletterSection && (
-								<div className="card p-4 sm:p-6">
-									<div className="flex items-start gap-3 mb-4">
-										<Bell className="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
-										<div>
-											<h3 className="text-lg font-medium text-secondary-900 dark:text-white">
-												Email notifications
-											</h3>
-											<p className="text-sm text-secondary-600 dark:text-white mt-1">
-												Stay informed about new releases and product updates.
-											</p>
-										</div>
-									</div>
-
-									<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-secondary-200 dark:border-secondary-600">
-										<div className="flex items-center gap-3 flex-wrap">
-											{isNewsletterSubscribed ? (
-												<span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-													Subscribed
-												</span>
-											) : (
-												<span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-secondary-100 text-secondary-800 dark:bg-secondary-700 dark:text-secondary-200">
-													Not subscribed
-												</span>
-											)}
-											{isNewsletterSubscribed && newsletterSubscribedAt && (
-												<span className="text-xs text-secondary-500 dark:text-white">
-													since {formatDate(newsletterSubscribedAt)}
-												</span>
-											)}
-										</div>
-										{isNewsletterSubscribed ? (
-											<span className="text-xs text-secondary-600 dark:text-secondary-300 sm:text-right">
-												To unsubscribe, email{" "}
-												<a
-													href="mailto:support@patchmon.net"
-													className="text-primary-600 dark:text-primary-400 hover:underline"
-												>
-													support@patchmon.net
-												</a>
-											</span>
-										) : (
-											<button
-												type="button"
-												onClick={handleNewsletterSubscribe}
-												disabled={newsletterLoading}
-												className="btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-											>
-												{newsletterLoading ? (
-													<>
-														<RefreshCw className="h-4 w-4 animate-spin" />
-														Subscribing...
-													</>
-												) : (
-													"Subscribe"
-												)}
-											</button>
-										)}
-									</div>
-								</div>
-							)}
 						</div>
 					)}
 
@@ -1192,7 +1100,7 @@ const TfaTab = () => {
 	};
 
 	const downloadBackupCodes = () => {
-		const content = `PatchMon Backup Codes\n\n${backupCodes.map((code, index) => `${index + 1}. ${code}`).join("\n")}\n\nKeep these codes safe! Each code can only be used once.`;
+		const content = `Patchhaven Backup Codes\n\n${backupCodes.map((code, index) => `${index + 1}. ${code}`).join("\n")}\n\nKeep these codes safe! Each code can only be used once.`;
 		const blob = new Blob([content], { type: "text/plain" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");

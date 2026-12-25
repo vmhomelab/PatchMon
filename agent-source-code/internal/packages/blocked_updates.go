@@ -20,7 +20,7 @@ func KBNumber(kb string) (string, bool) {
 	return n, kbNumberPattern.MatchString(n)
 }
 
-// blockedUpdatesPath holds the KB numbers PatchMon must not let Windows install again. They
+// blockedUpdatesPath holds the KB numbers Patchhaven must not let Windows install again. They
 // are kept on disk because an update can only be hidden once Windows offers it again, which
 // is usually after the restart that completes its removal.
 func blockedUpdatesPath() string {

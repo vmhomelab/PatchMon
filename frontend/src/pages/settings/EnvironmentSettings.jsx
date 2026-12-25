@@ -289,7 +289,7 @@ const EnvironmentSettings = () => {
 				<div className="flex flex-col items-start gap-0.5">
 					<span
 						className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap"
-						title={`${v.key} is set in .env, which takes priority over the database. Change it in .env and restart PatchMon.`}
+						title={`${v.key} is set in .env, which takes priority over the database. Change it in .env and restart Patchhaven.`}
 					>
 						<Lock className="h-3.5 w-3.5" />
 						Set in .env
@@ -374,7 +374,7 @@ const EnvironmentSettings = () => {
 					<p className="text-sm text-secondary-500 dark:text-secondary-400 mt-1">
 						Variables marked &quot;Set in .env&quot; already have a value in the
 						.env file, which takes priority, so they cannot be changed here.
-						Edit or remove them in .env and restart the PatchMon server.
+						Edit or remove them in .env and restart the Patchhaven server.
 					</p>
 					<p className="text-sm text-secondary-500 dark:text-secondary-400 mt-1">
 						Most changes apply straight away. After saving you will be told if a

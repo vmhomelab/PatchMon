@@ -1,9 +1,4 @@
-// Tier feature matrix — hardcoded from
-// docs/research/per-host-pricing/10-tiers-v2-starter-plus-max.md §1.
-//
-// Kept in lockstep with `patchmon.net-new-website/src/data/tiers.ts` and
-// the module catalog in `multi-tenancy/go-manager/internal/modules/catalog.go`.
-// If the marketing tier table changes, update this file too.
+// Tier feature matrix, taken over from PatchMon. Only the billing page reads it.
 
 export const TIER_ORDER = ["starter", "plus", "max"];
 

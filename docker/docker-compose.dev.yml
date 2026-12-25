@@ -56,7 +56,7 @@ services:
       context: ..
       dockerfile: docker/server.Dockerfile
       target: development
-      tags: [patchmon-server:dev]
+      tags: [patchhaven-server:dev]
     restart: unless-stopped
     # See the note in docker-compose.yml: a stable hostname keeps the agent
     # presence registry able to recognise its own records across a rebuild,

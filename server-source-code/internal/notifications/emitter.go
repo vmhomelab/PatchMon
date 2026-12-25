@@ -305,7 +305,7 @@ func (e *Emitter) EnqueueToDestination(ctx context.Context, d *database.DB, tena
 }
 
 // injectAppLink clones the event metadata and adds an app_link field with a
-// clickable URL pointing to the relevant PatchMon page.
+// clickable URL pointing to the relevant Patchhaven page.
 func (e *Emitter) injectAppLink(ctx context.Context, d *database.DB, ev Event) map[string]interface{} {
 	// Clone metadata so we don't mutate the caller's map.
 	meta := make(map[string]interface{}, len(ev.Metadata)+1)

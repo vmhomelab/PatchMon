@@ -8,7 +8,7 @@ import {
 import { useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { authAPI, settingsAPI } from "../utils/api";
+import { settingsAPI } from "../utils/api";
 import { WizardCommunityLinks } from "./CommunityLinks";
 import FormInput, { FORM_INPUT_CLASS } from "./FormInput";
 import WizardTfaSetup from "./WizardTfaSetup";
@@ -49,16 +49,13 @@ const ALL_STEP_LABELS = [
 	"Create Admin Account",
 	"Multi-Factor Authentication",
 	"Confirm URL",
-	"Stay Updated",
-	"Contact & Follow",
+	"Get Help",
 ];
 
-const getStepLabels = (showNewsletter, adminMode) => {
-	let labels = ALL_STEP_LABELS;
-	if (!showNewsletter) labels = labels.filter((l) => l !== "Stay Updated");
-	if (adminMode) labels = labels.filter((l) => l !== "Confirm URL");
-	return labels;
-};
+const getStepLabels = (adminMode) =>
+	adminMode
+		? ALL_STEP_LABELS.filter((l) => l !== "Confirm URL")
+		: ALL_STEP_LABELS;
 
 // Parse URL into protocol, host, port
 const parseServerUrl = (url) => {
@@ -100,15 +97,10 @@ const FirstTimeWizard = () => {
 		serverHost: "localhost",
 		serverPort: 3001,
 		ignoreSslSelfSigned: false,
-		newsletterSubscribed: false,
-		newsletterName: "",
-		newsletterEmail: "",
-		honeypot: "",
 	});
 	const [_touched, setTouched] = useState({});
 	const [fieldErrors, setFieldErrors] = useState({});
 	const [passwordPolicy, setPasswordPolicy] = useState(DEFAULT_PASSWORD_POLICY);
-	const [showNewsletter, setShowNewsletter] = useState(true);
 	const [adminMode, setAdminMode] = useState(false);
 	// Guard against user clicking through to step 2's Next button before login-settings
 	// has resolved — without this, adminMode could still be false and we'd route to the
@@ -127,7 +119,6 @@ const FirstTimeWizard = () => {
 	const hostId = useId();
 	const portId = useId();
 	const ignoreSslId = useId();
-	const stayUpdatedId = useId();
 
 	// Fetch password policy and current URL
 	useEffect(() => {
@@ -147,9 +138,6 @@ const FirstTimeWizard = () => {
 						require_number: data.password_policy.require_number !== false,
 						require_special: data.password_policy.require_special !== false,
 					});
-				}
-				if (data.show_newsletter === false) {
-					setShowNewsletter(false);
 				}
 				if (data.admin_mode === true) {
 					setAdminMode(true);
@@ -316,38 +304,27 @@ const FirstTimeWizard = () => {
 		passwordPolicy,
 	);
 
-	const stepLabels = getStepLabels(showNewsletter, adminMode);
+	const stepLabels = getStepLabels(adminMode);
 	const totalSteps = stepLabels.length;
-	// Map internal step (1-5) to visual position, accounting for skipped steps.
-	// In admin mode, step 3 (Confirm URL) is skipped. When newsletter is hidden, step 4 is skipped.
-	let displayStep = step;
-	if (adminMode && step > 3) displayStep -= 1;
-	if (!showNewsletter && step > 4) displayStep -= 1;
+	// Map internal step (1-4) to visual position. In admin mode, step 3 (Confirm URL)
+	// is skipped.
+	const displayStep = adminMode && step > 3 ? step - 1 : step;
 
-	// Advance from MFA step (2) to the next visible step: 3 normally, 5 in admin mode.
-	const mfaAdvanceStep = adminMode ? 5 : 3;
+	// Advance from MFA step (2) to the next visible step.
+	const mfaAdvanceStep = adminMode ? 4 : 3;
 
 	const handleNext = () => {
 		if (step === 1 && !validateStep1()) return;
-		if (step === 2 && adminMode) {
-			// Skip Confirm URL (3) and Stay Updated (4, always hidden in admin mode).
-			setStep(5);
+		if (step === 2) {
+			setStep(mfaAdvanceStep);
 			return;
 		}
-		if (!showNewsletter && step === 3) {
-			setStep(5);
-			return;
-		}
-		if (step < 5) setStep((s) => s + 1);
+		if (step < 4) setStep((s) => s + 1);
 	};
 
 	const handleBack = () => {
-		if (adminMode && step === 5) {
+		if (adminMode && step === 4) {
 			setStep(2);
-			return;
-		}
-		if (!showNewsletter && step === 5) {
-			setStep(3);
 			return;
 		}
 		if (step > 1) setStep((s) => s - 1);
@@ -471,18 +448,6 @@ const FirstTimeWizard = () => {
 				}
 			}
 
-			// 3. Newsletter subscribe (optional). Uses the authenticated endpoint so
-			// the server also flips users.newsletter_subscribed=true — that way the
-			// Release Notes modal will not re-prompt the user on the first release.
-			if (wizardData.newsletterSubscribed) {
-				setSetupStatus("Subscribing to newsletter...");
-				try {
-					await authAPI.subscribeNewsletter();
-				} catch {
-					// Non-fatal; continue
-				}
-			}
-
 			gotoDashboard(setupData);
 		} catch (err) {
 			setSetupError(err.message || "Something went wrong");
@@ -503,7 +468,7 @@ const FirstTimeWizard = () => {
 	};
 
 	const handleAccessDashboard = () => {
-		if (step === 5) {
+		if (step === 4) {
 			runSetup(false);
 		}
 	};
@@ -522,7 +487,7 @@ const FirstTimeWizard = () => {
 							<div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600" />
 						</div>
 						<h2 className="text-xl font-bold text-secondary-900 dark:text-white mb-2">
-							Setting up PatchMon
+							Setting up Patchhaven
 						</h2>
 						<p className="text-secondary-600 dark:text-secondary-300 mb-6">
 							{setupStatus}
@@ -598,7 +563,7 @@ const FirstTimeWizard = () => {
 									Create Admin Account
 								</h1>
 								<p className="text-secondary-600 dark:text-secondary-300">
-									Set up your administrator account to manage PatchMon
+									Set up your administrator account to manage Patchhaven
 								</p>
 							</div>
 
@@ -978,88 +943,16 @@ const FirstTimeWizard = () => {
 						</>
 					)}
 
-					{/* Step 4: Stay Updated */}
+					{/* Step 4: Get Help */}
 					{step === 4 && (
 						<>
 							<div className="text-center mb-6">
 								<h1 className="text-2xl font-bold text-secondary-900 dark:text-white mb-2">
-									Stay Updated
+									Get Help
 								</h1>
 								<p className="text-secondary-600 dark:text-secondary-300">
-									Opt-in to receive security and important information about
-									your PatchMon instance (optional).
-								</p>
-							</div>
-							<div className="flex items-start justify-between gap-4 p-4 bg-secondary-50 dark:bg-secondary-800/50 rounded-lg border border-secondary-200 dark:border-secondary-600">
-								<div className="flex-1">
-									<span
-										id={stayUpdatedId}
-										className="text-sm font-medium text-secondary-900 dark:text-secondary-100"
-									>
-										Opt-in to stay updated with security and important
-										information about PatchMon instance
-									</span>
-									{wizardData.newsletterSubscribed && (
-										<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary-600 dark:text-secondary-400">
-											<span>
-												Using:{" "}
-												{`${wizardData.firstName} ${wizardData.lastName}`.trim() ||
-													" -"}
-											</span>
-											<span className="text-secondary-400 dark:text-secondary-300">
-												•
-											</span>
-											<span>{wizardData.email || " -"}</span>
-										</div>
-									)}
-								</div>
-								<button
-									type="button"
-									role="switch"
-									aria-checked={wizardData.newsletterSubscribed}
-									aria-labelledby={stayUpdatedId}
-									onClick={() =>
-										updateWizardData({
-											newsletterSubscribed: !wizardData.newsletterSubscribed,
-										})
-									}
-									className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-md border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 ${
-										wizardData.newsletterSubscribed
-											? "bg-primary-600 dark:bg-primary-500"
-											: "bg-secondary-200 dark:bg-secondary-600"
-									}`}
-								>
-									<span
-										className={`pointer-events-none inline-block h-5 w-5 transform rounded-md bg-white shadow ring-0 transition duration-200 ease-in-out ${
-											wizardData.newsletterSubscribed
-												? "translate-x-5"
-												: "translate-x-0"
-										}`}
-									/>
-								</button>
-							</div>
-							{/* Honeypot - hidden */}
-							<input
-								type="text"
-								name="62f7db5ee090a53e362464fbe0341d7154a992bb"
-								value={wizardData.honeypot}
-								onChange={(e) => updateWizardData({ honeypot: e.target.value })}
-								className="hidden"
-								tabIndex={-1}
-								autoComplete="off"
-							/>
-						</>
-					)}
-
-					{/* Step 5: Contact & Follow */}
-					{step === 5 && (
-						<>
-							<div className="text-center mb-6">
-								<h1 className="text-2xl font-bold text-secondary-900 dark:text-white mb-2">
-									Get in Touch
-								</h1>
-								<p className="text-secondary-600 dark:text-secondary-300">
-									Join our community and stay connected.
+									The documentation, the source code and the place to report
+									bugs.
 								</p>
 							</div>
 							<WizardCommunityLinks />
@@ -1083,7 +976,7 @@ const FirstTimeWizard = () => {
 									Back
 								</button>
 							)}
-							{step < 5 ? (
+							{step < 4 ? (
 								<button
 									type="button"
 									onClick={handleNext}

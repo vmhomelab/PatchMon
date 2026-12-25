@@ -8,7 +8,7 @@ import (
 )
 
 func TestMatchTOTPStep(t *testing.T) {
-	secret, _, err := GenerateTOTPSecret("PatchMon", "t")
+	secret, _, err := GenerateTOTPSecret("Patchhaven", "t")
 	if err != nil {
 		t.Fatal(err)
 	}

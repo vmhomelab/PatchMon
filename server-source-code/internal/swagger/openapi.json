@@ -1,9 +1,9 @@
 {
 	"openapi": "3.0.3",
 	"info": {
-		"title": "PatchMon Integration API",
+		"title": "Patchhaven Integration API",
 		"version": "1.0.0",
-		"description": "PatchMon API documentation for integrations. Covers scoped credentials, GetHomepage widget, agent endpoints, and auto-enrollment. For full application documentation, see: https://patchmon.net/docs/patchmon-api-integrations-guide#integration-api-documentation"
+		"description": "Patchhaven API documentation for integrations. Covers scoped credentials, GetHomepage widget, agent endpoints, and auto-enrollment. For full application documentation, see: https://github.com/vmhomelab/PatchMon/blob/main/docs/api-integrations-guide.md#integration-api-documentation"
 	},
 	"servers": [
 		{
@@ -46,7 +46,7 @@
 				"type": "http",
 				"scheme": "bearer",
 				"bearerFormat": "JWT",
-				"description": "PatchMon user session token, sent as a Bearer token or in the token cookie set at login. Used by web UI endpoints."
+				"description": "Patchhaven user session token, sent as a Bearer token or in the token cookie set at login. Used by web UI endpoints."
 			}
 		}
 	},
@@ -73,7 +73,7 @@
 		},
 		{
 			"name": "Hosts (web UI)",
-			"description": "Host actions used by the PatchMon web UI (signed-in user session)"
+			"description": "Host actions used by the Patchhaven web UI (signed-in user session)"
 		}
 	],
 	"paths": {
@@ -832,7 +832,7 @@
 			"get": {
 				"tags": ["GetHomepage"],
 				"summary": "Get homepage widget statistics",
-				"description": "Returns widget statistics for GetHomepage dashboard (total hosts, outdated packages, security updates, OS distribution, etc.). The host counters match the equivalent cards on the PatchMon dashboard: total_hosts counts every host, including ones created but not yet enrolled. Requires Basic Auth with GetHomepage credentials.",
+				"description": "Returns widget statistics for GetHomepage dashboard (total hosts, outdated packages, security updates, OS distribution, etc.). The host counters match the equivalent cards on the Patchhaven dashboard: total_hosts counts every host, including ones created but not yet enrolled. Requires Basic Auth with GetHomepage credentials.",
 				"security": [{ "basicAuth": [] }],
 				"responses": {
 					"200": {
@@ -934,7 +934,7 @@
 			"get": {
 				"tags": ["Agent / Install"],
 				"summary": "Get agent install script",
-				"description": "Returns the PatchMon agent installation script. Requires X-API-ID and X-API-KEY headers.",
+				"description": "Returns the Patchhaven agent installation script. Requires X-API-ID and X-API-KEY headers.",
 				"parameters": [
 					{
 						"name": "X-API-ID",
@@ -1019,7 +1019,7 @@
 									"autoUpdateDisabled": false,
 									"autoUpdateDisabledReason": "",
 									"downloadUrl": "/api/v1/hosts/agent/download?arch=amd64&os=linux",
-									"releaseNotes": "PatchMon Agent v1.4.5",
+									"releaseNotes": "Patchhaven Agent v1.4.5",
 									"minServerVersion": null,
 									"architecture": "amd64",
 									"agentType": "go",
@@ -1701,7 +1701,7 @@
 								"examples": {
 									"host_reporting": {
 										"value": {
-											"error": "This host is already reporting to PatchMon. If its agent is broken, reinstall it with the install command on the host's page, or regenerate its credentials.",
+											"error": "This host is already reporting to Patchhaven. If its agent is broken, reinstall it with the install command on the host's page, or regenerate its credentials.",
 											"code": "host_reporting",
 											"friendly_name": "webserver",
 											"host_id": "550e8400-e29b-41d4-a716-446655440000"
@@ -1709,7 +1709,7 @@
 									},
 									"host_not_reenrollable": {
 										"value": {
-											"error": "This host was added to PatchMon another way and cannot be re-enrolled with this token. Use the install command on the host's page.",
+											"error": "This host was added to Patchhaven another way and cannot be re-enrolled with this token. Use the install command on the host's page.",
 											"code": "host_not_reenrollable",
 											"host_id": "550e8400-e29b-41d4-a716-446655440000"
 										}

@@ -39,7 +39,7 @@ func WindowsAgentCanPatch(agentVersion *string) bool {
 }
 
 // WindowsAgentTooOldMessage tells the user what to do when WindowsAgentCanPatch is false.
-const WindowsAgentTooOldMessage = "Update the PatchMon agent on this host to v" + MinWindowsPatchAgentVersion + " or later to patch Windows"
+const WindowsAgentTooOldMessage = "Update the Patchhaven agent on this host to v" + MinWindowsPatchAgentVersion + " or later to patch Windows"
 
 // IsWindowsOSType applies the same Windows host test as the frontend.
 func IsWindowsOSType(osType string) bool {

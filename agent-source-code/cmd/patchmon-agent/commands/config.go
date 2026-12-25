@@ -17,14 +17,14 @@ import (
 var configCmd = &cobra.Command{
 	Use:   "config",
 	Short: "Configuration management commands",
-	Long:  "Manage configuration settings for the PatchMon agent.",
+	Long:  "Manage configuration settings for the Patchhaven agent.",
 }
 
 // configShowCmd shows current configuration
 var configShowCmd = &cobra.Command{
 	Use:   "show",
 	Short: "Show current configuration",
-	Long:  "Display the current configuration settings for the PatchMon agent.",
+	Long:  "Display the current configuration settings for the Patchhaven agent.",
 	RunE: func(_ *cobra.Command, _ []string) error {
 		return showConfig()
 	},
@@ -34,7 +34,7 @@ var configShowCmd = &cobra.Command{
 var configSetAPICmd = &cobra.Command{
 	Use:   "set-api <API_ID> <API_KEY> <SERVER_URL>",
 	Short: "Configure API credentials for this host",
-	Long: `Configure API credentials for the PatchMon server.
+	Long: `Configure API credentials for the Patchhaven server.
 
 Example:
   patchmon-agent config set-api patchmon_1a2b3c4d abcd1234567890abcdef1234567890abcdef1234567890abcdef1234567890 http://patchmon.example.com
@@ -61,7 +61,7 @@ var setAPIHostID string
 var configSyncHostIDCmd = &cobra.Command{
 	Use:   "sync-host-id",
 	Short: "Replace the host ID in config.yml with the server's",
-	Long: `Ask the PatchMon server which host these credentials belong to and write
+	Long: `Ask the Patchhaven server which host these credentials belong to and write
 that host ID to config.yml, replacing any different value already there.`,
 	Args: cobra.NoArgs,
 	RunE: func(_ *cobra.Command, _ []string) error {
@@ -86,7 +86,7 @@ func syncHostID() error {
 		return err
 	}
 	if !config.ValidHostID(resp.HostID) {
-		return fmt.Errorf("the server did not return a host ID; it needs PatchMon 2.1.4 or later")
+		return fmt.Errorf("the server did not return a host ID; it needs Patchhaven 2.1.4 or later")
 	}
 	old := cfgManager.GetHostID()
 	if old == resp.HostID {

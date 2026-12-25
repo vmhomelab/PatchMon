@@ -34,7 +34,7 @@ const SnapshotFields = ({ value, onChange, disabled = false }) => {
 		<fieldset disabled={disabled} className="space-y-3">
 			<Check
 				label="Take a snapshot of the VM before patching"
-				hint="Patching starts once the snapshot exists. PatchMon deletes it later. A snapshot is not a backup."
+				hint="Patching starts once the snapshot exists. Patchhaven deletes it later. A snapshot is not a backup."
 				checked={Boolean(keepDays)}
 				onChange={(e) =>
 					onChange({

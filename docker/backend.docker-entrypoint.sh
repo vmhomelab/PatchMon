@@ -9,7 +9,7 @@ log() {
 }
 
 # Main execution
-log "PatchMon Backend Container Starting..."
+log "Patchhaven Backend Container Starting..."
 
 # Migrations run inside the Go binary at startup
 log "Starting application..."

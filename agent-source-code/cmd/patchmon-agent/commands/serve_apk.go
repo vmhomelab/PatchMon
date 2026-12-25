@@ -197,7 +197,7 @@ func apkRefusalError(refused []packages.APKPlanStep) error {
 			causes = append(causes, cause)
 		}
 	}
-	return fmt.Errorf("apk plans changes PatchMon does not apply automatically (%s), so the plan was not applied. %s. Review the plan with apk upgrade --simulate on the host",
+	return fmt.Errorf("apk plans changes Patchhaven does not apply automatically (%s), so the plan was not applied. %s. Review the plan with apk upgrade --simulate on the host",
 		strings.Join(steps, "; "), strings.Join(causes, "; "))
 }
 

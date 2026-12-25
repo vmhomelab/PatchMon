@@ -1,5 +1,5 @@
-# PatchMon Agent Removal Script for Windows
-# This script completely removes PatchMon from the Windows system
+# Patchhaven Agent Removal Script for Windows
+# This script completely removes Patchhaven from the Windows system
 # Usage: Run PowerShell as Administrator, then:
 #        .\patchmon_remove_windows.ps1
 #        .\patchmon_remove_windows.ps1 -RemoveAll
@@ -53,11 +53,11 @@ function Write-Error-Msg {
 }
 
 Write-Host ""
-Write-Info "Starting PatchMon Agent Removal..."
+Write-Info "Starting Patchhaven Agent Removal..."
 Write-Host ""
 
 # Step 1: Stop and remove Windows Service
-Write-Info "Stopping PatchMon service..."
+Write-Info "Stopping Patchhaven service..."
 $serviceStopped = $false
 
 try {
@@ -103,10 +103,10 @@ try {
 }
 
 # Step 2: Stop any running agent processes
-Write-Info "Stopping any running PatchMon processes..."
+Write-Info "Stopping any running Patchhaven processes..."
 $processes = Get-Process -Name "patchmon-agent" -ErrorAction SilentlyContinue
 if ($processes) {
-    Write-Warn "Found $($processes.Count) running PatchMon process(es), stopping them..."
+    Write-Warn "Found $($processes.Count) running Patchhaven process(es), stopping them..."
     $processes | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
 
@@ -118,7 +118,7 @@ if ($processes) {
         Write-Success "All processes stopped"
     }
 } else {
-    Write-Info "No running PatchMon processes found"
+    Write-Info "No running Patchhaven processes found"
 }
 
 # Step 3: Remove agent binary
@@ -160,16 +160,16 @@ if ($binaryRemoved) {
 }
 
 # Step 4: Remove from PATH
-Write-Info "Removing PatchMon from system PATH..."
+Write-Info "Removing Patchhaven from system PATH..."
 try {
     $currentPath = [Environment]::GetEnvironmentVariable("Path", [EnvironmentVariableTarget]::Machine)
     if ($currentPath -like "*$InstallPath*") {
-        Write-Warn "Removing PatchMon from system PATH..."
+        Write-Warn "Removing Patchhaven from system PATH..."
         $newPath = ($currentPath -split ';' | Where-Object { $_ -ne $InstallPath }) -join ';'
         [Environment]::SetEnvironmentVariable("Path", $newPath, [EnvironmentVariableTarget]::Machine)
         Write-Success "Removed from PATH"
     } else {
-        Write-Info "PatchMon not found in system PATH"
+        Write-Info "Patchhaven not found in system PATH"
     }
 } catch {
     Write-Warn "Failed to remove from PATH: $_"

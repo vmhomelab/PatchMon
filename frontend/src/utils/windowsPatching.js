@@ -13,7 +13,7 @@ export const UNPATCHABLE_REASON_TEXT = {
 	winget_pinned:
 		"Pinned with winget pin; remove the pin on the host to update it",
 	store_app:
-		"Microsoft Store app: update the PatchMon agent on this host to v2.1.9 or later to patch it",
+		"Microsoft Store app: update the Patchhaven agent on this host to v2.1.9 or later to patch it",
 	pacman_partial_upgrade: PACMAN_SELECTED_PATCH_UNSUPPORTED,
 };
 
@@ -50,7 +50,7 @@ export const FEATURE_UPGRADE_WARNING =
 	"Feature upgrades download several GB, can take over an hour and need one or more restarts to finish.";
 
 export const RESTART_NOT_AUTOMATIC =
-	"The host may need a restart afterwards. PatchMon does not restart it.";
+	"The host may need a restart afterwards. Patchhaven does not restart it.";
 
 export const RESTART_REQUIRED_BANNER =
 	"A restart is required to finish installing updates.";

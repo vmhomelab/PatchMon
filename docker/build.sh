@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Build the PatchMon server Docker image locally.
+# Build the Patchhaven server Docker image locally.
 #
 # The git tag is the single source of truth for the version. Nothing in the
 # repo declares one, so the version has to be passed into the image build.
@@ -49,8 +49,7 @@ done
 # update that can never satisfy it.
 #
 # Local builds always produce a bare release version. The only deliberate
-# pre-releases are the ones CI mints: for edge images, in
-# .github/actions/release-context, and for the dev tag, in
+# pre-releases are the ones CI mints: for the dev tag, in
 # .github/workflows/dockerhub.yml (2.0.3-dev.61).
 if [ -z "$VERSION" ]; then
   VERSION="$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
@@ -106,8 +105,7 @@ mkdir -p server-source-code/cmd/server/static/frontend
 cp -r frontend/dist server-source-code/cmd/server/static/frontend/
 
 # The image copies these in rather than compiling; both platforms it supports
-# are built so `docker build --platform` works either way. Community counts are
-# left out, so a local image shows the compiled-in defaults.
+# are built so `docker build --platform` works either way.
 echo "==> Building server binaries for embed"
 mkdir -p server-prebuilt
 for arch in amd64 arm64; do
@@ -123,11 +121,11 @@ if [ "$NO_IMAGE" = "true" ]; then
   exit 0
 fi
 
-echo "==> Building image patchmon-server:${IMAGE_TAG}"
+echo "==> Building image patchhaven-server:${IMAGE_TAG}"
 docker build \
   -f docker/server.Dockerfile \
-  -t "patchmon-server:${IMAGE_TAG}" \
+  -t "patchhaven-server:${IMAGE_TAG}" \
   .
 
 echo ""
-echo "Built patchmon-server:${IMAGE_TAG} reporting version ${VERSION}"
+echo "Built patchhaven-server:${IMAGE_TAG} reporting version ${VERSION}"

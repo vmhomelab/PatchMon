@@ -54,7 +54,7 @@ func (h *TfaHandler) Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	secret, otpauthURL, err := util.GenerateTOTPSecret("PatchMon", "PatchMon ("+user.Username+")")
+	secret, otpauthURL, err := util.GenerateTOTPSecret("Patchhaven", "Patchhaven ("+user.Username+")")
 	if err != nil {
 		if h.log != nil {
 			h.log.Error("tfa setup generate secret", "error", err)

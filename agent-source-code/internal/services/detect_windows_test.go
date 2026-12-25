@@ -16,11 +16,11 @@ func TestWindowsLive(t *testing.T) {
 	if err != nil || len(services) == 0 {
 		t.Fatalf("running services: %v, %v", services, err)
 	}
-	states, err := m.States(t.Context(), append(namesOf(services), "PatchMonDoesNotExist"))
+	states, err := m.States(t.Context(), append(namesOf(services), "PatchhavenDoesNotExist"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if states[services[0].Name] == "" || states["PatchMonDoesNotExist"] != models.ServiceRemoved {
+	if states[services[0].Name] == "" || states["PatchhavenDoesNotExist"] != models.ServiceRemoved {
 		t.Errorf("states = %v", states)
 	}
 }

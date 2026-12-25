@@ -64,8 +64,6 @@ const (
 	QueueUpdateThresholdMonitor  = "update-threshold-monitor"
 	TypePatchRunCleanup          = "patch-run-cleanup"
 	QueuePatchRunCleanup         = "patch-run-cleanup"
-	TypeMetricsSend              = "metrics-send"
-	QueueMetricsSend             = "metrics-send"
 	TypeAgentReportsCleanup      = "agent-reports-cleanup"
 	QueueAgentReportsCleanup     = "agent-reports-cleanup"
 	// TypePackageStatsRefresh runs `REFRESH MATERIALIZED VIEW CONCURRENTLY

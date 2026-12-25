@@ -21,7 +21,7 @@ import (
 // AgentVersionRe parses a version out of an agent binary's own output. Dropping
 // the pre-release group makes the server advertise 2.0.3 to an agent reporting
 // 2.0.3-rc.61, which then re-downloads itself on every check.
-const AgentVersionRe = `(?i)(?:PatchMon Agent v|patchmon-agent v|version )?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)`
+const AgentVersionRe = `(?i)(?:Patchhaven Agent v|PatchMon Agent v|patchmon-agent v|version )?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)`
 
 var (
 	agentVersionRe = regexp.MustCompile(AgentVersionRe)

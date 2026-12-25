@@ -37,7 +37,7 @@ func newPatchExclusions(ctx context.Context, pkgManager string, patterns, select
 	}
 	switch {
 	case pkgManager == "pkg":
-		return x, cleanup, fmt.Errorf("PatchMon cannot leave out packages on FreeBSD yet, and these are excluded from updates: %s. Nothing was installed", strings.Join(x.names, ", "))
+		return x, cleanup, fmt.Errorf("packages cannot be left out on FreeBSD yet, and these are excluded from updates: %s. Nothing was installed", strings.Join(x.names, ", "))
 	case ucsUpgrade:
 		return x, cleanup, fmt.Errorf("univention-upgrade cannot leave out packages, and these are excluded from updates: %s. Nothing was installed. Select the packages to update instead", strings.Join(x.names, ", "))
 	case pkgManager == "apt" || pkgManager == "zypper":

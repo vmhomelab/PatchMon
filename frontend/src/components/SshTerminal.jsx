@@ -40,7 +40,7 @@ const WindowsSshNote = () => (
 			built-in Administrator is disabled by default and its name is localised on
 			non-English installs, so use your own admin account.{" "}
 			<a
-				href="https://patchmon.net/docs/patchmon-admin-guide#web-ssh-terminal-windows"
+				href="https://github.com/vmhomelab/PatchMon/blob/main/docs/admin-guide.md#web-ssh-terminal-windows"
 				target="_blank"
 				rel="noopener noreferrer"
 				className="inline-flex items-center min-h-[44px] md:min-h-0 font-medium underline hover:text-white"
@@ -957,8 +957,8 @@ const SshTerminal = ({ host, isOpen, onClose, embedded = false }) => {
 											>
 												<div className="text-xs font-medium text-white mb-2">
 													{host?.agent_version
-														? "Reinstall PatchMon Agent"
-														: "Install PatchMon Agent"}
+														? "Reinstall Patchhaven Agent"
+														: "Install Patchhaven Agent"}
 												</div>
 												<div className="flex gap-1">
 													<code className="flex-1 px-2 py-1 text-xs bg-secondary-900 text-secondary-200 rounded border border-secondary-700 font-mono break-all">
@@ -1066,7 +1066,7 @@ const SshTerminal = ({ host, isOpen, onClose, embedded = false }) => {
 										Proxy via Agent
 									</span>
 									<a
-										href="https://patchmon.net/docs/patchmon-operator-guide#ssh-proxy-ssh-proxy-enabled"
+										href="https://github.com/vmhomelab/PatchMon/blob/main/docs/operator-guide.md#ssh-proxy-ssh-proxy-enabled"
 										target="_blank"
 										rel="noopener noreferrer"
 										title="SSH Proxy documentation"

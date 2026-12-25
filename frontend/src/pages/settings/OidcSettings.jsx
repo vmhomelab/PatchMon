@@ -15,9 +15,9 @@ import { useToast } from "../../contexts/ToastContext";
 import { oidcAPI, permissionsAPI } from "../../utils/api";
 
 const SSO_FALLBACK_DOCS_URL =
-	"https://patchmon.net/docs/patchmon-operator-guide#sso-provider-unreachable-password-login";
+	"https://github.com/vmhomelab/PatchMon/blob/main/docs/operator-guide.md#sso-provider-unreachable-password-login";
 
-// Map PatchMon role to OIDC form field (backend supports these 5 + default)
+// Map Patchhaven role to OIDC form field (backend supports these 5 + default)
 const ROLE_TO_OIDC_FIELD = {
 	superadmin: "oidc_superadmin_group",
 	admin: "oidc_admin_group",
@@ -341,7 +341,7 @@ const OidcSettings = () => {
 					{/* Sync roles */}
 					<ToggleCard
 						label="Sync roles from IdP"
-						description="Map IdP groups to PatchMon roles"
+						description="Map IdP groups to Patchhaven roles"
 						checked={form.oidc_sync_roles}
 						onChange={() =>
 							handleFieldChange("oidc_sync_roles", !form.oidc_sync_roles)
@@ -418,7 +418,7 @@ const OidcSettings = () => {
 						<p className="text-sm font-medium text-amber-800 dark:text-amber-200">
 							Trust unverified email is on. Anyone who can set their own email
 							address at your identity provider can sign in as an existing
-							PatchMon user. Only leave this on if you control who can change
+							Patchhaven user. Only leave this on if you control who can change
 							addresses in your directory.
 						</p>
 					</div>
@@ -427,8 +427,8 @@ const OidcSettings = () => {
 					<div className="mt-4 p-3 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
 						<p className="text-sm font-medium text-amber-800 dark:text-amber-200">
 							Superadmins with two-factor authentication can sign in with a
-							password whenever PatchMon cannot reach your identity provider.
-							Anyone who can cut PatchMon off from your provider, and holds a
+							password whenever Patchhaven cannot reach your identity provider.
+							Anyone who can cut Patchhaven off from your provider, and holds a
 							superadmin password and second factor, can use that to get in.
 						</p>
 					</div>
@@ -678,7 +678,7 @@ const OidcSettings = () => {
 				{showRoleMapping && (
 					<div className="px-4 pb-4 border-t border-secondary-200 dark:border-secondary-700 pt-4">
 						<p className="text-sm text-secondary-500 dark:text-secondary-400 mb-4">
-							Map IdP group names to PatchMon roles. Users are assigned the
+							Map IdP group names to Patchhaven roles. Users are assigned the
 							highest matching role. Default role is used when no group matches.
 						</p>
 						{form.oidc_sync_roles && !form.oidc_superadmin_group?.trim() && (
@@ -699,7 +699,7 @@ const OidcSettings = () => {
 								<thead className="bg-secondary-50 dark:bg-secondary-700">
 									<tr>
 										<th className="px-4 py-3 text-left text-xs font-medium text-secondary-500 dark:text-secondary-300 uppercase tracking-wider">
-											PatchMon Role
+											Patchhaven Role
 										</th>
 										<th className="px-4 py-3 text-left text-xs font-medium text-secondary-500 dark:text-secondary-300 uppercase tracking-wider">
 											OIDC Mapped Role (IdP Group Name)

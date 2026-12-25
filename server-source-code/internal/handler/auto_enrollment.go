@@ -554,7 +554,7 @@ const (
 	reenrolCodeCooldown         = "reenrol_cooldown"
 	enrolCodeMachineIDMatch     = "machine_id_match"
 	reenrolCooldownPeriod       = 60 * time.Second
-	reenrolHostReportingMessage = "This host is already reporting to PatchMon. If its agent is broken, reinstall it with the install command on the host's page, or regenerate its credentials."
+	reenrolHostReportingMessage = "This host is already reporting to Patchhaven. If its agent is broken, reinstall it with the install command on the host's page, or regenerate its credentials."
 )
 
 func decideReenrol(existing *models.Host, tokenID, machineID string, agentSeen bool, now time.Time) reenrolOutcome {
@@ -599,7 +599,7 @@ func (h *AutoEnrollmentHandler) reenrolExistingHost(ctx context.Context, w http.
 		switch outcome {
 		case reenrolNotReenrollable:
 			code = reenrolCodeNotReenrollable
-			message = "This host was added to PatchMon another way and cannot be re-enrolled with this token. Use the install command on the host's page."
+			message = "This host was added to Patchhaven another way and cannot be re-enrolled with this token. Use the install command on the host's page."
 		case reenrolCooldown:
 			status, code = http.StatusTooManyRequests, reenrolCodeCooldown
 			message = "Credentials for this host were re-issued less than a minute ago. Try again shortly."
@@ -910,7 +910,7 @@ func buildEnrollmentScript(script []byte, scriptType string, env enrollmentScrip
 		forceInstall = "true"
 	}
 
-	envBlock := shebang + "\n# PatchMon Auto-Enrollment Configuration (Auto-generated)\n" +
+	envBlock := shebang + "\n# Patchhaven Auto-Enrollment Configuration (Auto-generated)\n" +
 		"export PATCHMON_URL=\"" + env.ServerURL + "\"\n" +
 		"export AUTO_ENROLLMENT_KEY=\"" + env.TokenKey + "\"\n" +
 		"export AUTO_ENROLLMENT_SECRET=\"" + env.TokenSecret + "\"\n" +

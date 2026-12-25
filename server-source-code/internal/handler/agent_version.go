@@ -12,8 +12,6 @@ import (
 	"github.com/PatchMon/PatchMon/server-source-code/internal/util"
 )
 
-const agentDNSDomain = "agent.vcheck.patchmon.net"
-
 // AgentVersionHandler handles agent version routes.
 //
 // Version sources:
@@ -21,10 +19,9 @@ const agentDNSDomain = "agent.vcheck.patchmon.net"
 //     also what the server will hand to Windows/FreeBSD/Darwin agents (all
 //     platform binaries are built from the same commit), so it is the
 //     authoritative "latest the agent can receive from this server".
-//   - upstreamVersion: a DNS TXT record at agent.vcheck.patchmon.net, used as a
-//     "is there a newer release upstream than this server has" signal for the
-//     admin UI. It is NOT used as the agent's update target because a stale or
-//     unresolvable record used to produce "0.0.0" for agents.
+//   - upstreamVersion: the newest published release, used as an "is there a
+//     newer release than this server has" signal for the admin UI. It is NOT
+//     the agent's update target: agents only get the binaries of this server.
 type AgentVersionHandler struct {
 	agentsDir string
 	log       *slog.Logger
@@ -59,28 +56,13 @@ func (h *AgentVersionHandler) getCurrentAgentVersion(ctx context.Context) string
 	return version
 }
 
-// getLatestVersionFromDNS performs DNS TXT lookup for agent version (matches Node checkVersionFromDNS).
-func (h *AgentVersionHandler) getLatestVersionFromDNS(ctx context.Context) (string, error) {
-	v, err := util.LookupVersionFromDNS(agentDNSDomain)
-	if err != nil {
-		return "", err
-	}
-	v = strings.TrimSpace(strings.Trim(v, "\"'"))
-	// Validate semver format (x.y.z)
-	if !util.HasVersionPrefix(v) {
-		return "", fmt.Errorf("invalid version format: %s", v)
-	}
-	return v, nil
-}
-
 // GetVersionInfo returns:
 //   - currentVersion: the agent version this server has bundled on disk.
 //   - latestVersion:  what the agent should consider "latest" — the bundled
-//     binary version. Historically this was the DNS TXT record, which produced
-//     "0.0.0" whenever the record was stale or unresolvable and then tricked
-//     agents into "updating" to a nonsense version.
-//   - upstreamVersion: DNS TXT value (when resolvable), for the admin UI to
-//     flag "your PatchMon server is behind upstream".
+//     binary version. It is never the published release: agents can
+//     only get what this server has.
+//   - upstreamVersion: newest published release (when it can be looked up),
+//     for the admin UI to flag "your Patchhaven server is out of date".
 //   - hasUpdate / updateStatus: whether the server itself is behind upstream.
 func (h *AgentVersionHandler) GetVersionInfo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -90,21 +72,19 @@ func (h *AgentVersionHandler) GetVersionInfo(w http.ResponseWriter, r *http.Requ
 		h.currentVersion = h.getCurrentAgentVersion(ctx)
 	}
 
-	// Upstream from DNS - refresh if stale or never checked. A WARN is
-	// intentional: silently falling back used to produce "0.0.0" downstream.
+	// Published release - refresh if stale or never checked.
 	now := time.Now()
 	if h.upstreamVersion == "" || h.lastChecked == nil || now.Sub(*h.lastChecked) > 5*time.Minute {
-		if v, err := h.getLatestVersionFromDNS(ctx); err == nil {
+		if v, err := util.LatestReleaseVersion(ctx); err == nil {
 			h.upstreamVersion = v
 			h.lastChecked = &now
 		} else {
-			h.log.Warn("agent version: upstream DNS lookup failed, falling back to bundled binary version", "domain", agentDNSDomain, "error", err)
+			h.log.Warn("agent version: release lookup failed, falling back to bundled binary version", "error", err)
 		}
 	}
 
 	// latestVersion returned to agents is always the bundled binary — never the
-	// DNS value — so a missing/invalid DNS record cannot mislead the agent's
-	// self-update logic.
+	// published release, which this server may not have yet.
 	latestVersion := h.currentVersion
 
 	// Server-vs-upstream staleness, for the admin UI.
@@ -128,7 +108,7 @@ func (h *AgentVersionHandler) GetVersionInfo(w http.ResponseWriter, r *http.Requ
 	case h.currentVersion != "" && h.upstreamVersion == "":
 		// "github-unavailable" is kept for wire compat with the shipped frontend
 		// bundle (AgentManagementTab.jsx keys on this exact string). It no longer
-		// reflects the true source (DNS TXT), but the user-facing semantics —
+		// reflects the true source, but the user-facing semantics —
 		// "we can't compare to upstream right now" — still hold.
 		updateStatus = "github-unavailable"
 	default:
@@ -219,16 +199,16 @@ func (h *AgentVersionHandler) ServeAgentDownload(w http.ResponseWriter, r *http.
 	serveAgentBinary(w, r, binaryPath, info, f)
 }
 
-// CheckForUpdates refreshes the upstream version from DNS and reports whether
+// CheckForUpdates refreshes the published version and reports whether
 // this server's bundled binary is behind upstream. Agents get the bundled
 // binary regardless, so `latestVersion` in the response is always the bundled
 // version (what the agent will receive on download).
 func (h *AgentVersionHandler) CheckForUpdates(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	v, err := h.getLatestVersionFromDNS(ctx)
+	v, err := util.LatestReleaseVersion(ctx)
 	now := time.Now()
 	if err != nil {
-		h.log.Warn("agent version: DNS check failed", "domain", agentDNSDomain, "error", err)
+		h.log.Warn("agent version: release lookup failed", "error", err)
 		JSON(w, http.StatusOK, map[string]interface{}{
 			"latestVersion":   h.currentVersion,
 			"upstreamVersion": h.upstreamVersion,

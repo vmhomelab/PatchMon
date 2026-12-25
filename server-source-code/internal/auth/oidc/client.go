@@ -102,7 +102,7 @@ func normaliseIssuerURL(issuer string) (string, bool) {
 
 // ProbeDiscovery fetches the discovery document. Only a transport failure or a
 // 5xx counts as unreachable: any other answer means the provider is up, even if
-// PatchMon is misconfigured against it.
+// Patchhaven is misconfigured against it.
 func (c *Client) ProbeDiscovery(ctx context.Context, hc *http.Client) (unreachable bool, reason string) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(c.cfg.IssuerURL, "/")+discoveryPath, nil)
 	if err != nil {
